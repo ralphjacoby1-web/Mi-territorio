@@ -19,6 +19,27 @@ npm run build    # chequea los tipos y arma dist/
 npm run lint
 ```
 
+## Supabase (una sola vez)
+
+1. Creá un proyecto en [supabase.com](https://supabase.com) (región São Paulo, que es la más cercana).
+2. En **SQL Editor**, pegá y corré `supabase/migrations/20261221000000_base_usuarios.sql`.
+   Crea PostGIS, las tablas `congregaciones` y `usuarios` y los permisos por fila.
+3. En **SQL Editor**, cargá la congregación:
+   ```sql
+   insert into congregaciones (nombre, ciudad) values ('Mi congregación', 'Mi ciudad') returning id;
+   ```
+4. Copiá `.env.example` como `.env.local` y completalo con **Project Settings > API Keys**.
+5. Creá los usuarios de prueba (el primero de cada congregación tiene que ser encargado):
+   ```bash
+   node --env-file=.env.local scripts/crear-usuario.mjs --usuario encargado.prueba --nombre "Encargado de prueba" --rol encargado --congregacion 1 --contrasena "..."
+   node --env-file=.env.local scripts/crear-usuario.mjs --usuario conductor.prueba --nombre "Conductor de prueba" --rol conductor --congregacion 1 --contrasena "..."
+   ```
+6. En Vercel, **Settings > Environment Variables**: `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
+   La clave secreta (`SUPABASE_SECRET_KEY`) no va nunca en Vercel.
+
+Quién ve qué: cada uno ve su usuario y su congregación; el encargado ve y edita (nombre, rol,
+activo) a los usuarios de su congregación. Siempre queda al menos un encargado activo por congregación.
+
 ## Estado
 
-Fase 0: la base del proyecto y la pantalla de login (todavía sin conectar). Supabase y el ingreso real llegan en las fases 1 y 2.
+Fase 1: base de datos en Supabase (congregaciones y usuarios). La pantalla de login se conecta en la fase 2.
