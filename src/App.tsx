@@ -1,4 +1,5 @@
-import { LoginScreen, type LoginState } from 'ralph-login'
+import { LoginScreen, RMonogram, type LoginState } from 'ralph-login'
+import arte from 'ralph-login/login-art.png'
 import 'ralph-login/styles.css'
 import { useColorScheme } from './use-color-scheme'
 import { lightTheme } from './theme'
@@ -14,10 +15,10 @@ export default function App() {
     <LoginScreen
       action={login}
       identifier="username"
-      logo={<img src="/favicon.svg" alt="" width={48} height={48} />}
+      logo={<RMonogram title="Mi territorio" />}
       title="Mi territorio"
       subtitle="Entrá con tu usuario y contraseña."
-      image={null}
+      image={arte}
       labels={{ submit: 'Entrar', submitting: 'Entrando…' }}
       theme={scheme === 'light' ? lightTheme : undefined}
     />
