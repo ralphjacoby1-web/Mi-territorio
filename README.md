@@ -12,11 +12,13 @@ Sistema para ver territorios de predicación.
 
 ## Correr en la compu
 
+Se usa [pnpm](https://pnpm.io). Si no lo tenés: `npm install -g pnpm` (o `corepack enable`).
+
 ```bash
-npm install
-npm run dev      # abre http://localhost:5173
-npm run build    # chequea los tipos y arma dist/
-npm run lint
+pnpm install
+pnpm dev      # abre http://localhost:5173
+pnpm build    # chequea los tipos y arma dist/
+pnpm lint
 ```
 
 ## Supabase (una sola vez)
@@ -53,4 +55,8 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/prueba scripts/probar-d
 
 ## Estado
 
-Fase 1: base de datos en Supabase (congregaciones y usuarios). La pantalla de login se conecta en la fase 2.
+Fases 2 y 3: el login está conectado a Supabase (con nombre de usuario), la sesión queda guardada
+y sigue andando sin internet, y cada rol ve su menú. Las pantallas del menú dicen en qué entrega llegan.
+Si faltan las variables de Supabase, la app muestra una pantalla que explica qué configurar.
+
+Pruebas: `pnpm test` (usa un Supabase simulado, no hace falta uno de verdad).
