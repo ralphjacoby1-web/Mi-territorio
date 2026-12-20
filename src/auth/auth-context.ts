@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { LoginAction } from 'ralph-login'
 import type { Perfil } from './perfil'
 
@@ -8,6 +9,8 @@ export type EstadoSesion =
   | { estado: 'con-sesion'; perfil: Perfil }
 
 export type Auth = EstadoSesion & {
+  /** El cliente de Supabase, para que las pantallas consulten la base. */
+  client: SupabaseClient
   /** La acción que se le pasa a la pantalla de login. */
   ingresar: LoginAction
   cerrarSesion: () => Promise<void>

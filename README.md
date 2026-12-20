@@ -28,9 +28,11 @@ pnpm lint
    - `20261221000000_base_usuarios.sql`: PostGIS, `congregaciones` y `usuarios`.
    - `20261222000000_tablas_modelo_v2.sql`: el resto de las tablas del modelo relacional v2,
      con los permisos de la matriz de permisos por rol.
-3. En **SQL Editor**, cargá la congregación:
+   - `20261223000000_mapa_territorios.sql`: la función que usa el mapa de territorios.
+3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
+   "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
-   insert into congregaciones (nombre, ciudad) values ('Mi congregación', 'Mi ciudad') returning id;
+   select id from congregaciones where nombre = 'Norte Pinamar';
    ```
 4. Copiá `.env.example` como `.env.local` y completalo con **Project Settings > API Keys**.
 5. Creá los usuarios de prueba (el primero de cada congregación tiene que ser encargado):
@@ -44,9 +46,22 @@ pnpm lint
 Quién ve qué: sigue la "Matriz de permisos por rol" (carpeta Modelado). Nadie ve datos de otra
 congregación, y siempre queda al menos un encargado activo por congregación.
 
+### Territorios
+
+Los límites de Norte Pinamar están en `supabase/datos/territorios-norte-pinamar.geojson`: se pasaron
+del plano de septiembre 2025 y se ubicaron sobre las calles de OpenStreetMap, así que pueden correrse
+unos 30 a 60 metros. Para corregir uno, abrí el GeoJSON en [geojson.io](https://geojson.io), mové los
+puntos, guardalo y regenerá la carga:
+
+```bash
+node scripts/generar-seed-territorios.mjs supabase/datos/territorios-norte-pinamar.geojson "Norte Pinamar" "Pinamar" > supabase/seeds/territorios-norte-pinamar.sql
+```
+
+La carga se puede correr de nuevo: actualiza los límites sin duplicar territorios.
+
 ### Probar los permisos
 
-Las migraciones y 72 pruebas de la matriz de permisos corren solas en GitHub en cada PR que toca
+Las migraciones, 72 pruebas de la matriz de permisos y las pruebas de la carga de territorios corren solas en GitHub en cada PR que toca
 `supabase/`. Para correrlas en tu compu hace falta un Postgres con PostGIS:
 
 ```bash
@@ -58,5 +73,7 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/prueba scripts/probar-d
 Fases 2 y 3: el login está conectado a Supabase (con nombre de usuario), la sesión queda guardada
 y sigue andando sin internet, y cada rol ve su menú. Las pantallas del menú dicen en qué entrega llegan.
 Si faltan las variables de Supabase, la app muestra una pantalla que explica qué configurar.
+El **Mapa de territorios** ya anda: muestra los territorios de la congregación sobre OpenStreetMap,
+con su número, y se puede buscar uno por número.
 
 Pruebas: `pnpm test` (usa un Supabase simulado, no hace falta uno de verdad).

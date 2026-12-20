@@ -12,12 +12,15 @@ export function supabaseFalso({
   cuentas = [],
   sesionDe,
   sinInternet = false,
+  territorios = [],
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
   sesionDe?: string
   /** Si es true, la consulta del perfil falla como si no hubiera internet. */
   sinInternet?: boolean
+  /** Lo que devuelve la función territorios_mapa. */
+  territorios?: unknown[]
 } = {}) {
   let actual = cuentas.find((c) => c.email === sesionDe) ?? null
   const usuario = () => (actual?.perfil ? { id: actual.perfil.id } : actual ? { id: 'sin-perfil' } : null)
@@ -56,7 +59,13 @@ export function supabaseFalso({
     return consulta
   })
 
-  return { client: { auth, from } as unknown as SupabaseClient, auth, from }
+  const rpc = vi.fn(async (funcion: string) => {
+    if (funcion !== 'territorios_mapa') return { data: null, error: new Error(`No existe ${funcion}`) }
+    if (sinInternet) return { data: null, error: new Error('Failed to fetch') }
+    return { data: territorios, error: null }
+  })
+
+  return { client: { auth, from, rpc } as unknown as SupabaseClient, auth, from, rpc }
 }
 
 export const conductor: Cuenta = {

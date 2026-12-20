@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corre todas las migraciones y las pruebas de permisos en un Postgres con PostGIS.
+# Corre todas las migraciones, las pruebas de permisos y la carga de territorios en un Postgres con PostGIS.
 # Uso: DATABASE_URL=postgres://usuario:clave@localhost:5432/base scripts/probar-db.sh
 set -euo pipefail
 : "${DATABASE_URL:?Falta DATABASE_URL}"
@@ -10,3 +10,4 @@ for migracion in supabase/migrations/*.sql; do
   psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$migracion"
 done
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -o /dev/null -f supabase/tests/permisos.sql
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -o /dev/null -f supabase/tests/territorios.sql

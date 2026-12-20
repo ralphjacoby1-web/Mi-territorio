@@ -1,13 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { MENU } from './menu'
 import { FaltaConfigurar } from './pages/FaltaConfigurar'
 import { InicioPage } from './pages/InicioPage'
 import { LoginPage } from './pages/LoginPage'
+import { MapaPage } from './pages/MapaPage'
 import { ProximamentePage } from './pages/ProximamentePage'
 import { RutaProtegida } from './pages/RutaProtegida'
 import type { Rol } from './auth/perfil'
+
+/** Pantallas del menú que ya están hechas; el resto muestra "Próximamente". */
+const PANTALLAS_LISTAS: Record<string, ReactNode> = {
+  '/mapa': <MapaPage />,
+}
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {
@@ -30,8 +37,8 @@ export function Rutas() {
         <Route index element={<InicioPage />} />
       </Route>
       {pantallas.map(({ opcion, roles }) => (
-        <Route key={opcion.ruta} element={<RutaProtegida roles={roles} />}>
-          <Route path={opcion.ruta} element={<ProximamentePage opcion={opcion} />} />
+        <Route key={opcion.ruta} element={<RutaProtegida roles={roles} ancha={opcion.ruta === '/mapa'} />}>
+          <Route path={opcion.ruta} element={PANTALLAS_LISTAS[opcion.ruta] ?? <ProximamentePage opcion={opcion} />} />
         </Route>
       ))}
       <Route path="*" element={<Navigate to="/" replace />} />

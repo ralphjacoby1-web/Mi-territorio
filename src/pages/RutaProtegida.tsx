@@ -4,7 +4,7 @@ import { NOMBRE_ROL } from '../menu'
 import type { Rol } from '../auth/perfil'
 
 /** Deja pasar solo si hay sesión (y, si se pide, solo a ciertos roles). */
-export function RutaProtegida({ roles }: { roles?: Rol[] }) {
+export function RutaProtegida({ roles, ancha = false }: { roles?: Rol[]; /** Usa todo el ancho (para el mapa). */ ancha?: boolean }) {
   const auth = useAuth()
 
   if (auth.estado === 'cargando') return <Cargando />
@@ -29,7 +29,7 @@ export function RutaProtegida({ roles }: { roles?: Rol[] }) {
           Cerrar sesión
         </button>
       </header>
-      <main className="mx-auto max-w-3xl px-5 py-6">
+      <main className={ancha ? 'px-3 py-4 sm:px-5' : 'mx-auto max-w-3xl px-5 py-6'}>
         <Outlet />
       </main>
     </div>
