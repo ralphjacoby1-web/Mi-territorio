@@ -1,13 +1,14 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-if (!url || !key) {
-  throw new Error('Faltan VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY (ver .env.example).')
-}
-
-/** Cliente de Supabase para la app. La sesión queda guardada en el navegador. */
-export const supabase = createClient(url, key, {
-  auth: { persistSession: true, autoRefreshToken: true },
-})
+/**
+ * Cliente de Supabase para la app, o null si faltan las variables de entorno
+ * (en ese caso la app muestra una pantalla que explica qué configurar).
+ * La sesión queda guardada en el navegador, así que sigue entrando sin internet.
+ */
+export const supabase: SupabaseClient | null =
+  url && key
+    ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
+    : null

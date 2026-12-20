@@ -1,0 +1,22 @@
+import { createContext, useContext } from 'react'
+import type { LoginAction } from 'ralph-login'
+import type { Perfil } from './perfil'
+
+export type EstadoSesion =
+  | { estado: 'cargando' }
+  | { estado: 'sin-sesion' }
+  | { estado: 'con-sesion'; perfil: Perfil }
+
+export type Auth = EstadoSesion & {
+  /** La acción que se le pasa a la pantalla de login. */
+  ingresar: LoginAction
+  cerrarSesion: () => Promise<void>
+}
+
+export const AuthContext = createContext<Auth | null>(null)
+
+export function useAuth(): Auth {
+  const auth = useContext(AuthContext)
+  if (!auth) throw new Error('useAuth tiene que usarse dentro de <AuthProvider>.')
+  return auth
+}
