@@ -48,10 +48,12 @@ congregación, y siempre queda al menos un encargado activo por congregación.
 
 ### Territorios
 
-Los límites de Norte Pinamar están en `supabase/datos/territorios-norte-pinamar.geojson`: se pasaron
-del plano de septiembre 2025 y se ubicaron sobre las calles de OpenStreetMap, así que pueden correrse
-unos 30 a 60 metros. Para corregir uno, abrí el GeoJSON en [geojson.io](https://geojson.io), mové los
-puntos, guardalo y regenerá la carga:
+Los límites de Norte Pinamar están en `supabase/datos/territorios-norte-pinamar.geojson`. Cada
+territorio es un grupo de manzanas enteras: las manzanas salen de las calles de OpenStreetMap (vía
+Overture Maps) y cada borde va por el eje de una calle real. Qué manzana va en qué territorio se sacó
+del plano de septiembre 2025, así que conviene que el encargado de territorios revise cada uno. Para
+corregir uno a mano, abrí el GeoJSON en [geojson.io](https://geojson.io), cambiá los puntos,
+guardalo y regenerá la carga:
 
 ```bash
 node scripts/generar-seed-territorios.mjs supabase/datos/territorios-norte-pinamar.geojson "Norte Pinamar" "Pinamar" > supabase/seeds/territorios-norte-pinamar.sql
