@@ -76,7 +76,7 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
     setSesion({ estado: 'sin-sesion' })
   }, [client])
 
-  const valor = useMemo<Auth>(() => ({ ...sesion, ingresar, cerrarSesion }), [sesion, ingresar, cerrarSesion])
+  const valor = useMemo<Auth>(() => ({ ...sesion, client, ingresar, cerrarSesion }), [sesion, client, ingresar, cerrarSesion])
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>
 }

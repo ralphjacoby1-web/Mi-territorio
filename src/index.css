@@ -11,3 +11,18 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 18px;
 }
+
+/* Número de cada territorio en el mapa: sin el globo del tooltip de Leaflet. */
+.leaflet-tooltip.numero-territorio {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font-weight: 700;
+  font-size: 13px;
+  color: #1e3a8a;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+}
+.leaflet-tooltip.numero-territorio::before {
+  display: none;
+}
