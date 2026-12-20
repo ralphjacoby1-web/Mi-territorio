@@ -18,7 +18,13 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      # La imagen trae PostGIS ya instalado en public; Supabase lo instala en extensions.
+      # Se usa una base nueva desde template0 para que quede igual que en Supabase.
+      - name: Base nueva
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres -T template0 prueba
       - name: Migraciones y pruebas de permisos
         env:
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/prueba
         run: scripts/probar-db.sh
