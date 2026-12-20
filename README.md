@@ -12,11 +12,13 @@ Sistema para ver territorios de predicación.
 
 ## Correr en la compu
 
+Se usa [pnpm](https://pnpm.io). Si no lo tenés: `npm install -g pnpm` (o `corepack enable`).
+
 ```bash
-npm install
-npm run dev      # abre http://localhost:5173
-npm run build    # chequea los tipos y arma dist/
-npm run lint
+pnpm install
+pnpm dev      # abre http://localhost:5173
+pnpm build    # chequea los tipos y arma dist/
+pnpm lint
 ```
 
 ## Supabase (una sola vez)
