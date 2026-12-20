@@ -7,13 +7,46 @@ import { AuthProvider } from '../auth/AuthProvider'
 import { conductor, encargado, supabaseFalso } from '../test/supabase-falso'
 
 // Leaflet necesita un navegador de verdad; acá alcanza con ver qué le llega al mapa.
-vi.mock('../mapa/MapaTerritorios', () => ({
-  MapaTerritorios: ({ territorios, enfocado }: { territorios: { numero: number }[]; enfocado: number | null }) => (
-    <div data-testid="mapa" data-enfocado={enfocado ?? ''}>
-      {territorios.map((t) => t.numero).join(',')}
-    </div>
-  ),
-}))
+// Leaflet necesita un navegador de verdad; acá alcanza con ver qué le llega al mapa
+// y simular los toques del usuario.
+vi.mock('../mapa/MapaTerritorios', async () => {
+  const { useImperativeHandle } = await import('react')
+  return {
+    MapaTerritorios: ({
+      territorios,
+      enfocado,
+      onElegir,
+      edicion,
+      onCambio,
+      control,
+    }: {
+      territorios: { numero: number }[]
+      enfocado: number | null
+      onElegir: (n: number) => void
+      edicion?: { tipo: string }
+      onCambio?: () => void
+      control?: React.Ref<unknown>
+    }) => {
+      useImperativeHandle(control, () => ({ limite: () => editado, deshacerCambios: () => {} }))
+      return (
+        <div>
+          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'}>
+            {territorios.map((t) => t.numero).join(',')}
+          </div>
+          {territorios.map((t) => (
+            <button key={t.numero} type="button" onClick={() => onElegir(t.numero)}>
+              Tocar el {t.numero}
+            </button>
+          ))}
+          <button type="button" onClick={() => onCambio?.()}>
+            Mover un vértice
+          </button>
+        </div>
+      )
+    },
+  }
+})
+const editado = { type: 'Polygon', coordinates: [[[-56.8, -37.1], [-56.79, -37.1], [-56.79, -37.11], [-56.8, -37.1]]] }
 
 const cuadrado = (x: number) => ({
   type: 'Polygon',
@@ -59,6 +92,61 @@ describe('Mapa de territorios', () => {
     await user.type(await screen.findByPlaceholderText('Número de territorio'), '999')
     await user.click(screen.getByRole('button', { name: 'Ver' }))
     expect(screen.getByText('No hay un territorio 999.')).toBeInTheDocument()
+  })
+
+  it('el conductor no ve el modo edición', async () => {
+    abrir({ cuentas: [conductor], sesionDe: conductor.email, territorios })
+    await screen.findByText('2 territorios')
+    expect(screen.queryByRole('button', { name: 'Editar mapa' })).not.toBeInTheDocument()
+  })
+
+  it('el encargado corrige un territorio y lo guarda', async () => {
+    const { rpc } = abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    expect(screen.getByText('Tocá el territorio que querés corregir, o dibujá uno nuevo.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    expect(screen.getByRole('heading', { name: 'Editando el territorio 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Borrar lados' }))
+    expect(screen.getByRole('button', { name: 'Borrar lados' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Mover un vértice' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(rpc).toHaveBeenCalledWith('guardar_limite_territorio', { p_numero: 2, p_limite: editado })
+    expect(await screen.findByText('Se guardó el territorio 2.')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-edicion', 'elegir')
+  })
+
+  it('el encargado dibuja un territorio nuevo', async () => {
+    const { rpc } = abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.type(screen.getByPlaceholderText('Número nuevo'), '2')
+    await user.click(screen.getByRole('button', { name: 'Dibujar territorio' }))
+    expect(screen.getByText('El territorio 2 ya está en el mapa. Tocalo para corregirlo.')).toBeInTheDocument()
+
+    await user.clear(screen.getByPlaceholderText('Número nuevo'))
+    await user.type(screen.getByPlaceholderText('Número nuevo'), '3')
+    await user.click(screen.getByRole('button', { name: 'Dibujar territorio' }))
+    expect(screen.getByRole('heading', { name: 'Dibujando el territorio 3' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mover un vértice' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_limite_territorio', { p_numero: 3, p_limite: editado })
+    expect(await screen.findByText('3 territorios')).toBeInTheDocument()
+  })
+
+  it('el encargado quita un territorio del mapa después de confirmar', async () => {
+    const { rpc } = abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 1' }))
+    await user.click(screen.getByRole('button', { name: 'Quitar del mapa' }))
+    expect(rpc).not.toHaveBeenCalledWith('quitar_limite_territorio', expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Sí, quitarlo' }))
+    expect(rpc).toHaveBeenCalledWith('quitar_limite_territorio', { p_numero: 1 })
+    expect(await screen.findByText('1 territorio')).toBeInTheDocument()
   })
 
   it('sin territorios cargados lo dice', async () => {

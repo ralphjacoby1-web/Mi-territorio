@@ -11,3 +11,4 @@ for migracion in supabase/migrations/*.sql; do
 done
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -o /dev/null -f supabase/tests/permisos.sql
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -o /dev/null -f supabase/tests/territorios.sql
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -o /dev/null -f supabase/tests/editar-territorios.sql

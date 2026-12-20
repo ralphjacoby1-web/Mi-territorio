@@ -29,6 +29,7 @@ pnpm lint
    - `20261222000000_tablas_modelo_v2.sql`: el resto de las tablas del modelo relacional v2,
      con los permisos de la matriz de permisos por rol.
    - `20261223000000_mapa_territorios.sql`: la función que usa el mapa de territorios.
+   - `20261224000000_editar_territorios.sql`: las funciones del modo edición del mapa.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -60,6 +61,13 @@ node scripts/generar-seed-territorios.mjs supabase/datos/territorios-norte-pinam
 ```
 
 La carga se puede correr de nuevo: actualiza los límites sin duplicar territorios.
+
+También se pueden corregir desde la app: el encargado entra a **Mapa**, toca **Editar mapa** y elige
+un territorio. Puede mover, agregar y borrar vértices, mover o borrar lados, dibujar un territorio
+nuevo o quitar uno del mapa (sin perder su historial). Los cambios se guardan en Supabase con
+`guardar_limite_territorio` y `quitar_limite_territorio`, que validan que el límite sea un polígono
+que no se cruce con sí mismo. Ojo: si después se vuelve a correr la carga, pisa los cambios hechos
+desde la app.
 
 ### Probar los permisos
 
