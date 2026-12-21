@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { cargarCalles, esquinasRecomendadas, type Calles, type Esquina } from '../calles/calles'
+import { AvisoRecientes, ConfirmarRecientes } from '../historial/AvisoRecientes'
+import { DIAS_MISMA_FRANJA, franjaDe, recientesDe, textoReciente, usosDe, type Uso } from '../historial/historial'
 import type { Territorio } from '../mapa/territorios'
 import { boton, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
 import { MapaSalida } from '../salidas/MapaSalida'
-import { fechaDeSalida, guardarLugar, textoDeError, type Grupo, type Lugar, type Persona, type TerritorioPersonal } from '../salidas/salidas'
+import {
+  cargarSalidas,
+  fechaDeSalida,
+  guardarLugar,
+  textoDeError,
+  type Grupo,
+  type Lugar,
+  type Persona,
+  type Salida,
+  type TerritorioPersonal,
+} from '../salidas/salidas'
 import {
   DIAS,
   diaDe,
@@ -65,8 +77,24 @@ export function EditorSemana({
   })
   const arriba = useRef<HTMLDivElement>(null)
   const [calles, setCalles] = useState<Calles | null>(null)
+  const [cercanas, setCercanas] = useState<Salida[]>([])
+  const [sinCercanas, setSinCercanas] = useState(false)
+  /** Los avisos que se están por confirmar; si cambian, se vuelve a preguntar. */
+  const [preguntando, setPreguntando] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    // Las salidas de alrededor, para avisar si un territorio se trabajó hace poco.
+    let vigente = true
+    cargarSalidas(auth.client, { desde: sumarDias(lunes, 1 - DIAS_MISMA_FRANJA), hasta: sumarDias(lunes, 5 + DIAS_MISMA_FRANJA) }).then(
+      (s) => vigente && setCercanas(s),
+      () => vigente && setSinCercanas(true),
+    )
+    return () => {
+      vigente = false
+    }
+  }, [auth.client, lunes])
 
   useEffect(() => {
     // Sin las calles no hay esquinas recomendadas, pero la semana se arma igual.
@@ -83,8 +111,28 @@ export function EditorSemana({
   const completas = filas.filter((f) => faltaEnFila(f).length === 0).length
   const lista = filas.length > 0 && completas === filas.length
 
-  async function guardar() {
+  const usosGuardados = useMemo(() => usosDe(cercanas.filter((s) => !filas.some((f) => f.salidaId === s.id))), [cercanas, filas])
+  /** Los usos que ve una salida: las guardadas de alrededor y las otras de esta semana. */
+  function usosPara(clave: string): Uso[] {
+    const deLaSemana = filas
+      .filter((f) => f.clave !== clave && !f.telefono)
+      .map((f) => ({ fecha: f.fecha, hora: f.hora, conductor: conductores.find((c) => c.id === f.conductorId)?.nombre ?? '', territorios: f.territorios }))
+    return [...usosGuardados, ...deLaSemana]
+  }
+  const porConfirmar = filas.flatMap((f) => {
+    if (f.telefono) return []
+    // Lo que ya estaba así en la semana guardada no se vuelve a preguntar.
+    const antes = f.salidaId == null ? undefined : filasIniciales.find((x) => x.clave === f.clave)
+    const mismaFranja = antes != null && franjaDe(antes.hora) === franjaDe(f.hora)
+    return recientesDe(f.territorios, f.fecha, f.hora, usosPara(f.clave))
+      .filter((r) => !(mismaFranja && antes.territorios.includes(r.numero)))
+      .map((r) => `${DIAS[diaDe(f.fecha) - 1]} ${f.hora}: ${textoReciente(r, f.fecha)}`)
+  })
+
+  async function guardar(confirmado = false) {
     setError('')
+    if (porConfirmar.length > 0 && !confirmado) return setPreguntando(porConfirmar.join())
+    setPreguntando('')
     setGuardando(true)
     try {
       await guardarSemana(auth.client, lunes, filas, numeroAId)
@@ -166,7 +214,7 @@ export function EditorSemana({
             <EditorFila
               key={f.clave}
               fila={f}
-              otras={filas.filter((o) => o.clave !== f.clave)}
+              usos={usosPara(f.clave)}
               {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo }}
               onCambiar={(c) => cambiar(f.clave, c)}
             />
@@ -176,6 +224,14 @@ export function EditorSemana({
       </section>
 
       <div className="sticky bottom-0 z-[600] -mx-3 flex flex-wrap items-center gap-3 border-t border-neutral-200 bg-white px-3 py-3 sm:-mx-5 sm:px-5 dark:border-neutral-800 dark:bg-neutral-950">
+        {preguntando !== '' && preguntando === porConfirmar.join() && (
+          <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(true)} onRevisar={() => setPreguntando('')} />
+        )}
+        {sinCercanas && (
+          <p className="w-full text-base text-amber-800 dark:text-amber-300">
+            No se pudieron cargar las otras semanas: el aviso de territorios trabajados hace poco mira solo esta.
+          </p>
+        )}
         <p role="status" className="w-full text-lg font-medium sm:w-auto">
           {filas.length === 0
             ? 'Todavía no hay salidas.'
@@ -296,7 +352,7 @@ function Telefono({ activo, onCambiar }: { activo: boolean; onCambiar: (v: boole
 
 function EditorFila({
   fila,
-  otras,
+  usos,
   territorios,
   lugares,
   grupos,
@@ -307,7 +363,7 @@ function EditorFila({
   onCambiar,
 }: {
   fila: FilaSemana
-  otras: FilaSemana[]
+  usos: Uso[]
   territorios: Territorio[]
   lugares: Lugar[]
   grupos: Grupo[]
@@ -339,7 +395,6 @@ function EditorFila({
 
   const avisos = fila.territorios.flatMap((n) => {
     const lista: string[] = []
-    if (otras.some((o) => !o.telefono && o.territorios.includes(n))) lista.push(`El ${n} está en otra salida de esta semana.`)
     const p = personales.find((x) => x.numero === n && !x.fecha_devolucion)
     if (p) lista.push(`El ${n} lo tiene ${p.publicador} en forma personal.`)
     return lista
@@ -502,6 +557,21 @@ function EditorFila({
             <li key={a}>{a}</li>
           ))}
         </ul>
+      )}
+      {!fila.telefono && (
+        <AvisoRecientes
+          recientes={recientesDe(fila.territorios, fila.fecha, fila.hora, usos)}
+          fecha={fila.fecha}
+          hora={fila.hora}
+          territorios={territorios}
+          usos={usos}
+          excluidos={[...fila.territorios, ...personales.filter((p) => !p.fecha_devolucion).map((p) => p.numero)]}
+          onReemplazar={(n, por) => {
+            const nuevos = fila.territorios.map((x) => (x === n ? por : x))
+            setTexto(nuevos.join('-'))
+            onCambiar({ territorios: nuevos })
+          }}
+        />
       )}
       {error && (
         <p role="alert" className="text-base text-red-700 dark:text-red-400">

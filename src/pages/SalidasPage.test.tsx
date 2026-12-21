@@ -165,6 +165,48 @@ describe('Salidas (encargado)', () => {
     expect(await screen.findByText('Se guardaron los cambios.')).toBeInTheDocument()
   })
 
+  it('avisa si un territorio se trabajó hace poco, recomienda otro y pide confirmar sin bloquear', async () => {
+    const user = userEvent.setup()
+    const hace3 = { ...salidaDeLuis, fecha: hoyLocal(new Date(Date.now() - 3 * 86_400_000)) }
+    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [hace3] })
+    await user.click(await screen.findByRole('button', { name: 'Una salida suelta' }))
+    await user.selectOptions(screen.getByLabelText('Conductor'), 'u-juan')
+    await user.click(screen.getByRole('button', { name: 'Tocar el 3' }))
+    expect(screen.getByText(/^El 3 se trabajó el .* 3 días antes \(salida de Luis Díaz\)\.$/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Crear salida' }))
+    expect(rpc).not.toHaveBeenCalledWith('guardar_salida', expect.anything())
+    const pregunta = screen.getByRole('alertdialog')
+    await user.click(within(pregunta).getByRole('button', { name: 'Revisar' }))
+    await user.click(screen.getByRole('button', { name: 'Usar el 2 en lugar del 3' }))
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-elegidos', '2')
+
+    await user.click(screen.getByRole('button', { name: 'Tocar el 3' }))
+    await user.click(screen.getByRole('button', { name: 'Crear salida' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, guardar igual' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_salida', expect.objectContaining({ p_territorios: [20, 30] }))
+    expect(await screen.findByText('Se creó la salida.')).toBeInTheDocument()
+  })
+
+  it('el encargado cierra una salida que quedó abierta y la puede reabrir', async () => {
+    const user = userEvent.setup()
+    const { salidas } = abrir('/salidas', {
+      cuentas: [encargado],
+      sesionDe: encargado.email,
+      salidas: [{ ...salidaDeLuis, fecha: hoyLocal(new Date(Date.now() - 86_400_000)) }],
+    })
+    await user.click(await screen.findByText(/Falta cerrar 1 salida/))
+    await user.click(screen.getByRole('button', { name: 'Cerrar salida' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar y cerrar' }))
+    await vi.waitFor(() => expect(screen.queryByText(/Falta cerrar/)).not.toBeInTheDocument())
+    expect(salidas[0].cerrada).toBe(true)
+    await user.click(screen.getByLabelText('Ver también las que ya pasaron'))
+    expect(await screen.findByText('Cerrada ✓')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cambiar' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reabrir' }))
+    expect(await screen.findByRole('button', { name: 'Cerrar salida' })).toBeInTheDocument()
+  })
+
   it('borra una salida después de confirmar', async () => {
     const user = userEvent.setup()
     const { salidas } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [salidaDeLuis] })
@@ -210,6 +252,18 @@ describe('Mis salidas (conductor)', () => {
     expect(rpc).toHaveBeenCalledWith('salidas_lista', expect.objectContaining({ p_solo_mias: true }))
     expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-elegidos', '1')
     expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-lugar', '7')
+  })
+
+  it('cierra una salida que ya pasó y saca el territorio que no se hizo', async () => {
+    const user = userEvent.setup()
+    const ayer = { ...salidaDeJuan, fecha: hoyLocal(new Date(Date.now() - 86_400_000)), territorios: [{ id: 10, numero: 1 }, { id: 20, numero: 2 }] }
+    const { rpc } = abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, salidas: [ayer] })
+    const falta = await screen.findByRole('region', { name: 'Falta cerrar' })
+    await user.click(within(falta).getByRole('button', { name: 'Cerrar salida' }))
+    await user.click(within(falta).getByRole('button', { name: 'Territorio 2' }))
+    await user.click(within(falta).getByRole('button', { name: 'Guardar y cerrar' }))
+    expect(rpc).toHaveBeenCalledWith('cerrar_salida', { p_id: 2, p_no_trabajados: [20] })
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Falta cerrar' })).not.toBeInTheDocument())
   })
 
   it('sin salidas lo dice', async () => {

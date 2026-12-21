@@ -14,6 +14,7 @@ export function TarjetaSalida({
   elegida?: boolean
   children?: ReactNode
 }) {
+  const noTrabajados = salida.cerrada ? salida.territorios.filter((t) => t.trabajado === false) : []
   return (
     <article
       aria-label={`Salida de las ${horaCorta(salida.hora)}`}
@@ -41,6 +42,12 @@ export function TarjetaSalida({
         <dd>{salida.toda_congregacion ? 'Toda la congregación' : salida.grupos.length ? salida.grupos.map((g) => g.nombre).join(', ') : 'Sin grupos'}</dd>
         <dt className="text-neutral-600 dark:text-neutral-400">Territorios</dt>
         <dd className="font-semibold">{salida.por_telefono ? 'Teléfono' : salida.territorios.length ? salida.territorios.map((t) => t.numero).join(', ') : 'Sin asignar'}</dd>
+        {noTrabajados.length > 0 && (
+          <>
+            <dt className="text-neutral-600 dark:text-neutral-400">Sin trabajar</dt>
+            <dd>{noTrabajados.map((t) => t.numero).join(', ')}</dd>
+          </>
+        )}
       </dl>
       {children}
     </article>

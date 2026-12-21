@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
 import type { Territorio } from '../mapa/territorios'
+import { AvisoRecientes, ConfirmarRecientes } from '../historial/AvisoRecientes'
+import { franjaDe, recientesDe, textoReciente, usosDe } from '../historial/historial'
 import { MapaSalida } from './MapaSalida'
 import {
   crearGrupo,
@@ -25,7 +27,7 @@ type Props = {
   lugares: Lugar[]
   grupos: Grupo[]
   conductores: Persona[]
-  /** Las otras salidas, para avisar si un territorio ya está tomado ese día. */
+  /** Las otras salidas, para avisar si un territorio ya está tomado ese día o se trabajó hace poco. */
   otras: Salida[]
   personales: TerritorioPersonal[]
   onLugarNuevo: (l: Lugar) => void
@@ -64,6 +66,8 @@ export function FormularioSalida({
   const [grupoNuevo, setGrupoNuevo] = useState('')
   const [numeroAgregar, setNumeroAgregar] = useState('')
   const [guardando, setGuardando] = useState(false)
+  /** Los avisos que se están por confirmar; si cambian, se vuelve a preguntar. */
+  const [preguntando, setPreguntando] = useState('')
   const [error, setError] = useState('')
 
   const delDia = otras.filter((o) => o.fecha === fecha && o.id !== salida?.id)
@@ -74,12 +78,16 @@ export function FormularioSalida({
 
   const avisos = numeros.flatMap((n) => {
     const lista: string[] = []
-    const o = enOtraSalida.get(n)
-    if (o) lista.push(`El ${n} ya está en la salida de las ${horaCorta(o.hora)} de ${o.conductor}.`)
     const p = personalPorNumero.get(n)
     if (p) lista.push(`El ${n} lo tiene ${p.publicador} en forma personal.`)
     return lista
   })
+
+  const usos = usosDe(otras.filter((o) => o.id !== salida?.id))
+  const recientes = recientesDe(numeros, fecha, hora, usos)
+  // Lo que ya estaba así en la salida guardada no se vuelve a preguntar.
+  const mismoMomento = salida != null && salida.fecha === fecha && franjaDe(salida.hora) === franjaDe(hora || salida.hora)
+  const porConfirmar = recientes.filter((r) => !(mismoMomento && salida.territorios.some((t) => t.numero === r.numero))).map((r) => textoReciente(r, fecha))
 
   function tocarTerritorio(numero: number) {
     setNumeros((ns) => (ns.includes(numero) ? ns.filter((x) => x !== numero) : [...ns, numero].sort((a, b) => a - b)))
@@ -130,11 +138,13 @@ export function FormularioSalida({
     }
   }
 
-  async function guardar(e: FormEvent) {
-    e.preventDefault()
+  async function guardar(e: { preventDefault: () => void } | null, confirmado = false) {
+    e?.preventDefault()
     if (!fecha || !hora) return setError('Poné la fecha y la hora de la salida.')
     if (!conductorId) return setError('Elegí quién conduce la salida.')
     setError('')
+    if (porConfirmar.length > 0 && !confirmado) return setPreguntando(porConfirmar.join())
+    setPreguntando('')
     setGuardando(true)
     try {
       const ids = numeros.map((n) => territorios.find((t) => t.numero === n)?.id).filter((x): x is number => x != null)
@@ -157,7 +167,7 @@ export function FormularioSalida({
   const lugarElegido = lugares.find((l) => l.id === lugarId)
 
   return (
-    <form onSubmit={guardar} aria-label={salida ? 'Cambiar la salida' : 'Nueva salida'} className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
+    <form onSubmit={(e: FormEvent) => void guardar(e)} aria-label={salida ? 'Cambiar la salida' : 'Nueva salida'} className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
       <div className="flex flex-col gap-4">
         <h2 className="text-2xl font-bold">{salida ? 'Cambiar la salida' : 'Nueva salida'}</h2>
         <div className="grid grid-cols-2 gap-3">
@@ -312,8 +322,20 @@ export function FormularioSalida({
               ))}
             </ul>
           )}
+          <AvisoRecientes
+            recientes={recientes}
+            fecha={fecha}
+            hora={hora}
+            territorios={territorios}
+            usos={usos}
+            excluidos={[...numeros, ...personalPorNumero.keys()]}
+            onReemplazar={(n, por) => setNumeros((ns) => [...ns.filter((x) => x !== n), por].sort((a, b) => a - b))}
+          />
         </fieldset>
 
+        {preguntando !== '' && preguntando === porConfirmar.join() && (
+          <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(null, true)} onRevisar={() => setPreguntando('')} />
+        )}
         {error && (
           <p role="alert" className="text-lg text-red-700 dark:text-red-400">
             {error}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { CerrarSalida } from '../historial/CerrarSalida'
+import { DIAS_MISMA_FRANJA, sePuedeCerrar } from '../historial/historial'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
 import { FormularioSalida } from '../salidas/FormularioSalida'
 import { TarjetaSalida } from '../salidas/TarjetaSalida'
@@ -53,7 +55,7 @@ export function SalidasPage() {
     let vigente = true
     Promise.all([
       cargarTerritorios(auth.client),
-      cargarSalidas(auth.client, { desde: hoyLocal() }),
+      cargarSalidas(auth.client, { desde: desdeReciente() }),
       cargarLugares(auth.client),
       cargarGrupos(auth.client),
       cargarConductores(auth.client),
@@ -71,7 +73,7 @@ export function SalidasPage() {
 
   const recargarSalidas = useCallback(
     async (anteriores = conAnteriores) => {
-      const salidas = await cargarSalidas(auth.client, { desde: anteriores ? null : hoyLocal() })
+      const salidas = await cargarSalidas(auth.client, { desde: anteriores ? null : desdeReciente() })
       setDatos((d) => (d ? { ...d, salidas } : d))
     },
     [auth.client, conAnteriores],
@@ -108,7 +110,9 @@ export function SalidasPage() {
     )
 
   const porFecha = new Map<string, Salida[]>()
-  for (const s of datos.salidas) porFecha.set(s.fecha, [...(porFecha.get(s.fecha) ?? []), s])
+  const visibles = conAnteriores ? datos.salidas : datos.salidas.filter((s) => s.fecha >= hoyLocal())
+  const sinCerrar = conAnteriores ? [] : datos.salidas.filter((s) => s.fecha < hoyLocal() && sePuedeCerrar(s))
+  for (const s of visibles) porFecha.set(s.fecha, [...(porFecha.get(s.fecha) ?? []), s])
 
   return (
     <>
@@ -205,7 +209,27 @@ export function SalidasPage() {
               {mensaje.texto}
             </p>
           )}
-          {datos.salidas.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Agregar salidas de la semana" para empezar.</p>}
+          {visibles.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Agregar salidas de la semana" para empezar.</p>}
+          {sinCerrar.length > 0 && (
+            <details className="mb-6 rounded-2xl border border-neutral-300 p-4 dark:border-neutral-700">
+              <summary className="cursor-pointer text-xl font-semibold">
+                Falta cerrar {sinCerrar.length} {sinCerrar.length === 1 ? 'salida' : 'salidas'} de las últimas dos semanas
+              </summary>
+              <p className="my-2 text-base text-neutral-600 dark:text-neutral-400">
+                Mientras no se cierran, cuentan como trabajadas con todos sus territorios.
+              </p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {sinCerrar.map((s) => (
+                  <div key={s.id}>
+                    <p className="mb-1 text-lg font-semibold">{fechaDeSalida(s.fecha)}</p>
+                    <TarjetaSalida salida={s}>
+                      <CerrarSalida salida={s} onCambio={() => recargarSalidas()} />
+                    </TarjetaSalida>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
           <div className="flex flex-col gap-6">
             {[...porFecha].map(([fecha, salidas]) => (
               <section key={fecha} aria-label={fechaDeSalida(fecha)}>
@@ -213,12 +237,13 @@ export function SalidasPage() {
                 <div className="grid gap-3 md:grid-cols-2">
                   {salidas.map((s) => (
                     <TarjetaSalida key={s.id} salida={s}>
+                      <CerrarSalida salida={s} onCambio={() => recargarSalidas()} />
                       <div className="mt-3 flex flex-wrap gap-2">
                         {s.semana_id != null ? (
                           <Link to={`/planilla?semana=${s.fecha}`} className={`${boton} inline-flex items-center`}>
                             Cambiar en la planilla
                           </Link>
-                        ) : borrando === s.id ? (
+                        ) : s.cerrada ? null : borrando === s.id ? (
                           <>
                             <span className="self-center text-lg">¿Borrar esta salida?</span>
                             <button type="button" className={botonPeligro} onClick={() => void borrar(s.id)}>
@@ -256,6 +281,11 @@ export function SalidasPage() {
       )}
     </>
   )
+}
+
+/** Se traen también las últimas dos semanas: hacen falta para el aviso de territorios recientes y para cerrarlas. */
+function desdeReciente(): string {
+  return sumarDias(hoyLocal(), -DIAS_MISMA_FRANJA)
 }
 
 /** El lunes de la primera semana, desde esta, que todavía no está armada. */

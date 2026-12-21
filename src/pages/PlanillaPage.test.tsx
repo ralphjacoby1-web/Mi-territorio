@@ -148,6 +148,24 @@ describe('Planilla', () => {
     expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
   })
 
+  it('avisa antes de crear la semana si un territorio se repite o se trabajó la semana anterior', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir({ fijas: [fijas[0]], salidas: [{ ...salida, fecha: '2026-12-09', semana_id: null }] })
+    await user.selectOptions(await screen.findByLabelText('Conductor'), 'u-juan')
+    await user.type(screen.getByLabelText('Territorios'), '4')
+    expect(await screen.findByText(/^El 4 .*miércoles 9\/12 a la tarde/)).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Lugar de encuentro'), '7')
+    await user.click(screen.getByRole('button', { name: 'Crear la semana' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lunes 18:00: El 4')
+    expect(rpc).not.toHaveBeenCalledWith('guardar_semana', expect.anything())
+
+    await user.click(screen.getByRole('button', { name: 'Usar el 5 en lugar del 4' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Territorios')).toHaveValue('5')
+    await user.click(screen.getByRole('button', { name: 'Crear la semana' }))
+    expect(await screen.findByRole('row', { name: /Lunes 18:00 .* 5$/ })).toBeInTheDocument()
+  })
+
   it('el conductor no entra', async () => {
     abrir({ cuentas: [conductor], sesionDe: conductor.email })
     expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()

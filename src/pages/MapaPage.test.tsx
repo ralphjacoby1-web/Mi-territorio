@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -215,6 +215,11 @@ describe('Mapa de territorios', () => {
     abrir({
       cuentas: [conductor],
       sesionDe: conductor.email,
+      historial: {
+        [(territorios[0] as { id: number }).id]: [
+          { salida_id: 1, fecha: hace(10), hora: '09:30:00', conductor: 'Luis Díaz', lugar: 'Salón', grupos: ['Grupo 1'], toda_congregacion: false, cerrada: false },
+        ],
+      },
       territorios: [
         { ...territorios[0], tipo: 'Casas', tipo_id: 1, tipo_color: '#16a34a', ultima_vez: hace(10), plazo_aviso_dias: 120 },
         { ...territorios[1], ultima_vez: hace(150), plazo_aviso_dias: 120 },
@@ -226,6 +231,7 @@ describe('Mapa de territorios', () => {
     expect(ficha).toHaveTextContent('Casas')
     expect(ficha).toHaveTextContent('hace 10 días')
     expect(ficha).not.toHaveTextContent('Hace más de')
+    expect(await within(ficha).findByText(/Luis Díaz/)).toHaveTextContent('Salón · Grupo 1 · sin cerrar')
 
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
     const otra = screen.getByRole('region', { name: 'Ficha del territorio 2' })
