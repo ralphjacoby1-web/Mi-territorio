@@ -3,6 +3,7 @@ import arte from 'ralph-login/login-art.png'
 import 'ralph-login/styles.css'
 import { Navigate } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { MENSAJES } from '../auth/mensajes'
 import { lightTheme } from '../theme'
 import { BotonTema } from '../BotonTema'
 import { useTema } from '../tema'
@@ -20,7 +21,7 @@ export function LoginPage() {
         identifier="username"
         logo={<RMonogram title="Mi territorio" />}
         title="Mi territorio"
-        subtitle="Entrá con tu usuario y contraseña."
+        subtitle={auth.estado === 'sin-sesion' && auth.porInactividad ? MENSAJES.inactividad : 'Entrá con tu usuario y contraseña.'}
         image={arte}
         labels={{ submit: 'Entrar', submitting: 'Entrando…' }}
         theme={scheme === 'light' ? lightTheme : undefined}

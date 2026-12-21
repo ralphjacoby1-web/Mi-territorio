@@ -5,7 +5,7 @@ import type { Perfil } from './perfil'
 
 export type EstadoSesion =
   | { estado: 'cargando' }
-  | { estado: 'sin-sesion' }
+  | { estado: 'sin-sesion'; /** Se cerró sola por falta de uso. */ porInactividad?: boolean }
   | { estado: 'con-sesion'; perfil: Perfil }
 
 export type Auth = EstadoSesion & {

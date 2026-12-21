@@ -2,11 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type Rol = 'encargado' | 'conductor'
 
-/** Los datos del usuario que entró, de la tabla usuarios. */
+/** Los datos del usuario que entró, de la tabla usuarios (el nombre de usuario no se puede leer desde la app). */
 export type Perfil = {
   id: string
   nombre: string
-  usuario: string
   rol: Rol
   activo: boolean
   congregacion: { id: number; nombre: string } | null
@@ -25,7 +24,7 @@ type Fila = Omit<Perfil, 'congregacion'> & {
 export async function cargarPerfil(client: SupabaseClient, userId: string): Promise<Perfil | null> {
   const { data, error } = await client
     .from('usuarios')
-    .select('id, nombre, usuario, rol, activo, congregacion:congregaciones(id, nombre)')
+    .select('id, nombre, rol, activo, congregacion:congregaciones(id, nombre)')
     .eq('id', userId)
     .maybeSingle<Fila>()
 
@@ -55,13 +54,5 @@ function guardarPerfil(perfil: Perfil) {
     localStorage.setItem(CLAVE_CACHE, JSON.stringify(perfil))
   } catch {
     // Sin lugar o sin permiso: no pasa nada, solo no queda para usar sin internet.
-  }
-}
-
-export function borrarPerfilGuardado() {
-  try {
-    localStorage.removeItem(CLAVE_CACHE)
-  } catch {
-    // nada
   }
 }

@@ -5,7 +5,9 @@ import { signInWithUsername } from 'ralph-login/supabase'
 import { DOMINIO_USUARIOS } from '../lib/usuarios'
 import { AuthContext, type Auth, type EstadoSesion } from './auth-context'
 import { MENSAJES } from './mensajes'
-import { borrarPerfilGuardado, cargarPerfil, type Perfil } from './perfil'
+import { borrarDatosLocales } from './datos-locales'
+import { olvidarActividad, registrarActividad, sesionVencida, vigilarInactividad } from './inactividad'
+import { cargarPerfil, type Perfil } from './perfil'
 
 /** Devuelve el error a mostrar si el perfil no puede usar la app, o null si está todo bien. */
 function problemaConPerfil(perfil: Perfil | null): string | null {
@@ -29,18 +31,35 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
       if (!vigente) return
       if (problemaConPerfil(perfil) || !perfil) {
         await client.auth.signOut()
-        borrarPerfilGuardado()
+        borrarDatosLocales()
         if (vigente) setSesion({ estado: 'sin-sesion' })
         return
       }
       setSesion({ estado: 'con-sesion', perfil })
     }
 
-    client.auth.getSession().then(({ data }) => actualizar(data.session?.user.id))
+    async function empezar() {
+      // Si pasó demasiado tiempo desde el último uso, no se llega a mostrar nada.
+      const vencida = sesionVencida()
+      const { data } = await client.auth.getSession()
+      if (vencida && data.session) {
+        await client.auth.signOut({ scope: 'local' })
+        borrarDatosLocales()
+        if (vigente) setSesion({ estado: 'sin-sesion', porInactividad: true })
+        return
+      }
+      if (vencida) olvidarActividad()
+      await actualizar(data.session?.user.id)
+    }
+    void empezar()
 
     const { data } = client.auth.onAuthStateChange((evento, session) => {
       // El login y el cierre de sesión ya actualizan el estado por su cuenta.
-      if (evento === 'SIGNED_OUT') setSesion({ estado: 'sin-sesion' })
+      // Acá llegan los cierres de otra pestaña y las sesiones que venció Supabase.
+      if (evento === 'SIGNED_OUT') {
+        borrarDatosLocales()
+        setSesion((s) => (s.estado === 'sin-sesion' ? s : { estado: 'sin-sesion' }))
+      }
       if (evento === 'USER_UPDATED') void actualizar(session?.user.id)
     })
 
@@ -60,21 +79,29 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
       const problema = problemaConPerfil(perfil)
       if (problema || !perfil) {
         await client.auth.signOut()
-        borrarPerfilGuardado()
+        borrarDatosLocales()
         return { error: problema ?? MENSAJES.noHabilitado }
       }
+      registrarActividad()
       setSesion({ estado: 'con-sesion', perfil })
       return null
     },
     [client],
   )
 
-  const cerrarSesion = useCallback(async () => {
-    // scope local: cierra en este dispositivo aunque no haya internet.
-    await client.auth.signOut({ scope: 'local' })
-    borrarPerfilGuardado()
-    setSesion({ estado: 'sin-sesion' })
-  }, [client])
+  const cerrar = useCallback(
+    async (porInactividad: boolean) => {
+      // scope local: cierra en este dispositivo aunque no haya internet.
+      await client.auth.signOut({ scope: 'local' })
+      borrarDatosLocales()
+      setSesion({ estado: 'sin-sesion', porInactividad })
+    },
+    [client],
+  )
+  const cerrarSesion = useCallback(() => cerrar(false), [cerrar])
+
+  const adentro = sesion.estado === 'con-sesion'
+  useEffect(() => (adentro ? vigilarInactividad(() => void cerrar(true)) : undefined), [adentro, cerrar])
 
   const valor = useMemo<Auth>(() => ({ ...sesion, client, ingresar, cerrarSesion }), [sesion, client, ingresar, cerrarSesion])
 

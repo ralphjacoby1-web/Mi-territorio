@@ -38,6 +38,7 @@ pnpm lint
    - `20261230000000_avance_y_no_visitar.sql`: cuadras hechas en cada salida y direcciones "No visitar" con su punto.
    - `20270101000000_pedidos_extra.sql`: pedir, aprobar y rechazar territorios extra.
    - `20270102000000_bandeja_avisos.sql`: bandeja de avisos, plazo por territorio y la revisión diaria (activa `pg_cron`).
+   - `20270103000000_seguridad.sql`: revisión de permisos. **Correrla después de publicar la app con este cambio**: la versión anterior no puede entrar una vez corrida.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -167,9 +168,22 @@ encuentro, o en el territorio si queda a más de 1 km; con la ubicación prendid
 Si el territorio quedó a medias, primero va por lo que faltó. Se calcula en el celular (`src/recorrido/recorrido.ts`) con
 las mismas calles de las manzanas: no usa OpenRouteService ni ninguna clave, y anda sin internet.
 
+### Seguridad
+
+- **Permisos.** Los controla la base, no la pantalla: aunque alguien le pegue directo a la API de Supabase, ve lo mismo
+  que en la app. Sin sesión no se llega a ninguna tabla ni función. El nombre de usuario de los demás no se puede leer.
+- **Sesión.** Se cierra sola después de 2 horas sin uso en la compu y de 30 días en el celular
+  (`src/auth/inactividad.ts`). Al cerrarse se borra del dispositivo lo guardado para usar sin internet; las cuadras
+  marcadas que no se llegaron a mandar quedan hasta que esa persona vuelve a entrar. El corte por inactividad de
+  Supabase es solo del plan pago, por eso lo hace la app.
+- **Encabezados.** `vercel.json` obliga a usar https y limita de dónde puede cargar cosas la página. Si se cambia el
+  script de `index.html` hay que actualizar su hash ahí (una prueba avisa).
+- **Ajustes de Supabase (una sola vez).** En **Authentication > Sign In / Providers**: apagar **Allow new users to sign
+  up** (los usuarios los crea el script) y, en Email, poner 8 como largo mínimo de contraseña.
+
 ### Probar los permisos
 
-Las migraciones, 72 pruebas de la matriz de permisos y las pruebas de la carga de territorios corren solas en GitHub en cada PR que toca
+Las migraciones, las pruebas de la matriz de permisos y las pruebas de la carga de territorios corren solas en GitHub en cada PR que toca
 `supabase/`. Para correrlas en tu compu hace falta un Postgres con PostGIS:
 
 ```bash
