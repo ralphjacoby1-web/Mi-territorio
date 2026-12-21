@@ -3,15 +3,21 @@ import type { FeatureCollection } from 'geojson'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
+import { FichaTerritorio } from '../mapa/FichaTerritorio'
 import { PanelFlotante } from '../mapa/PanelFlotante'
+import { TiposTerritorio, type Asignando } from '../mapa/TiposTerritorio'
 import {
+  COLOR_SIN_TIPO,
   armarCopia,
+  asignarTipo,
   cargarTerritorios,
+  cargarTipos,
   guardarLimite,
   leerCopia,
   quitarLimite,
   restaurarCopia,
   type Territorio,
+  type Tipo,
 } from '../mapa/territorios'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; territorios: Territorio[] }
@@ -52,17 +58,77 @@ export function MapaPage() {
   const [copiaPendiente, setCopiaPendiente] = useState<{ copia: FeatureCollection; cantidad: number } | null>(null)
   const control = useRef<ControlMapa>(null)
 
+  const [tipos, setTipos] = useState<Tipo[]>([])
+  const [pestana, setPestana] = useState<'limites' | 'tipos'>('limites')
+  const [asignando, setAsignando] = useState<Asignando>(null)
+  const [filtroTipo, setFiltroTipo] = useState<'todos' | 'sin' | number>('todos')
+  const [pintarPorTipo, setPintarPorTipo] = useState(false)
+
   useEffect(() => {
     let vigente = true
     cargarTerritorios(auth.client)
       .then((territorios) => vigente && setEstado({ tipo: 'listo', territorios }))
       .catch(() => vigente && setEstado({ tipo: 'error' }))
+    // Si los tipos no se pueden traer, el mapa se ve igual (sin filtro por tipo).
+    cargarTipos(auth.client)
+      .then((t) => vigente && setTipos(t))
+      .catch(() => {})
     return () => {
       vigente = false
     }
   }, [auth.client])
 
   const territorios = estado.tipo === 'listo' ? estado.territorios : []
+  const visibles =
+    edicion.tipo !== 'nada' || filtroTipo === 'todos'
+      ? territorios
+      : territorios.filter((t) => (filtroTipo === 'sin' ? t.tipo_id == null : t.tipo_id === filtroTipo))
+  const fichaDe = edicion.tipo === 'nada' && enfocado != null ? territorios.find((t) => t.numero === enfocado) : undefined
+  const pintarTipos = edicion.tipo === 'nada' ? pintarPorTipo : edicion.tipo === 'elegir' && pestana === 'tipos'
+
+  /** Cambia el tipo de un territorio en la lista que se muestra. */
+  function ponerTipoLocal(numero: number, tipo: Tipo | null) {
+    setEstado((e) =>
+      e.tipo === 'listo'
+        ? {
+            tipo: 'listo',
+            territorios: e.territorios.map((t) =>
+              t.numero === numero ? { ...t, tipo: tipo?.nombre ?? null, tipo_id: tipo?.id ?? null, tipo_color: tipo?.color ?? null } : t,
+            ),
+          }
+        : e,
+    )
+  }
+
+  /** Después de crear, renombrar, recolorear o borrar un tipo, actualiza los territorios que lo tienen. */
+  function cambiarTipos(nuevos: Tipo[]) {
+    setTipos(nuevos)
+    const porId = new Map(nuevos.map((t) => [t.id, t]))
+    setEstado((e) =>
+      e.tipo === 'listo'
+        ? {
+            tipo: 'listo',
+            territorios: e.territorios.map((t) => {
+              if (t.tipo_id == null) return t
+              const tipo = porId.get(t.tipo_id)
+              return { ...t, tipo: tipo?.nombre ?? null, tipo_id: tipo?.id ?? null, tipo_color: tipo?.color ?? null }
+            }),
+          }
+        : e,
+    )
+    if (typeof filtroTipo === 'number' && !porId.has(filtroTipo)) setFiltroTipo('todos')
+  }
+
+  async function asignar(numero: number, tipo: Tipo | null) {
+    setMensaje(null)
+    try {
+      await asignarTipo(auth.client, numero, tipo?.id ?? null)
+      ponerTipoLocal(numero, tipo)
+      setMensaje({ ok: true, texto: tipo ? `Territorio ${numero}: ${tipo.nombre}.` : `El territorio ${numero} quedó sin tipo.` })
+    } catch (err) {
+      setMensaje({ ok: false, texto: textoDeError(err) })
+    }
+  }
   const editando = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion : null
 
   function buscar(e: FormEvent) {
@@ -87,10 +153,13 @@ export function MapaPage() {
 
   const elegir = useCallback(
     (numero: number) => {
-      if (edicion.tipo === 'elegir') empezarAEditar(numero)
+      if (edicion.tipo === 'elegir' && asignando) void asignar(numero, asignando.tipo)
+      else if (edicion.tipo === 'elegir') empezarAEditar(numero)
       else setEnfocado(numero)
     },
-    [edicion.tipo],
+    // asignar y empezarAEditar solo usan setters y el cliente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [edicion.tipo, asignando],
   )
   const alCambiar = useCallback(() => setCambiado(true), [])
 
@@ -211,6 +280,7 @@ export function MapaPage() {
   }
 
   function terminar() {
+    setAsignando(null)
     setEdicion({ tipo: 'nada' })
     setCambiado(false)
     setConfirmarQuitar(false)
@@ -294,12 +364,51 @@ export function MapaPage() {
                 )}
               </form>
               {aviso && <p className="mb-2 text-lg text-red-700 dark:text-red-400">{aviso}</p>}
+              {tipos.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <label className="flex items-center gap-2 text-lg">
+                    Tipo
+                    <select
+                      value={filtroTipo}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setFiltroTipo(v === 'todos' || v === 'sin' ? v : Number(v))
+                      }}
+                      className="rounded-full border border-neutral-300 px-4 py-2 text-lg dark:border-neutral-700 dark:bg-neutral-900"
+                    >
+                      <option value="todos">Todos</option>
+                      {tipos.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.nombre}
+                        </option>
+                      ))}
+                      <option value="sin">Sin tipo</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 text-lg">
+                    <input type="checkbox" className="size-5" checked={pintarPorTipo} onChange={(e) => setPintarPorTipo(e.target.checked)} />
+                    Pintar por tipo
+                  </label>
+                  {pintarPorTipo && (
+                    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-base" aria-label="Colores de cada tipo">
+                      {[...tipos, { id: 0, nombre: 'Sin tipo', color: COLOR_SIN_TIPO }].map((t) => (
+                        <li key={t.id} className="flex items-center gap-1.5">
+                          <span aria-hidden="true" className="inline-block size-3.5 rounded-full" style={{ background: t.color }} />
+                          {t.nombre}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {filtroTipo !== 'todos' && visibles.length === 0 && <p className="mb-2 text-lg">No hay territorios de ese tipo.</p>}
             </>
           )}
           {/* Al editar, el mapa ocupa toda la pantalla y las opciones van en un cuadro que se mueve. */}
           <div className={edicion.tipo === 'nada' ? 'relative' : 'fixed inset-0 z-[1000] bg-white dark:bg-neutral-950'}>
             <MapaTerritorios
-              territorios={territorios}
+              territorios={visibles}
+              pintarPorTipo={pintarTipos}
               enfocado={enfocado}
               onElegir={elegir}
               edicion={edicion}
@@ -307,6 +416,7 @@ export function MapaPage() {
               control={control}
               className={edicion.tipo === 'nada' ? 'h-[70vh] min-h-[420px] w-full rounded-2xl' : 'h-full w-full'}
             />
+            {fichaDe && <FichaTerritorio territorio={fichaDe} onCerrar={() => setEnfocado(null)} />}
             {edicion.tipo !== 'nada' && (
               <PanelFlotante
                 titulo={
@@ -327,6 +437,44 @@ export function MapaPage() {
                 }
               >
                 {edicion.tipo === 'elegir' && (
+                  <div className="mb-3 grid grid-cols-2 gap-1.5" role="tablist" aria-label="Qué editar">
+                    {(
+                      [
+                        ['limites', 'Límites'],
+                        ['tipos', 'Tipos'],
+                      ] as const
+                    ).map(([id, nombre]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={pestana === id}
+                        className={pestana === id ? botonChicoActivo : botonChico}
+                        onClick={() => {
+                          setPestana(id)
+                          setAsignando(null)
+                          setMensaje(null)
+                        }}
+                      >
+                        {nombre}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {edicion.tipo === 'elegir' && pestana === 'tipos' && (
+                  <TiposTerritorio
+                    client={auth.client}
+                    tipos={tipos}
+                    territorios={territorios}
+                    onTipos={cambiarTipos}
+                    asignando={asignando}
+                    onAsignando={(a) => {
+                      setAsignando(a)
+                      setMensaje(null)
+                    }}
+                  />
+                )}
+                {edicion.tipo === 'elegir' && pestana === 'limites' && (
                   <>
                     <p className="mb-2 text-sm">Tocá el territorio que querés corregir, o buscalo por número.</p>
                     <form onSubmit={buscar} className="mb-3 flex gap-2">
@@ -395,6 +543,28 @@ export function MapaPage() {
 
                 {editando && (
                   <>
+                    {edicion.tipo === 'editar' && tipos.length > 0 && (
+                      <div className="mb-2">
+                        <label htmlFor="tipo-del-territorio" className="mb-1 block text-sm font-semibold">
+                          Tipo
+                        </label>
+                        <select
+                          id="tipo-del-territorio"
+                          className={campo}
+                          disabled={cambiado || guardando}
+                          value={territorios.find((t) => t.numero === edicion.numero)?.tipo_id ?? ''}
+                          onChange={(e) => void asignar(edicion.numero, tipos.find((t) => t.id === Number(e.target.value)) ?? null)}
+                        >
+                          <option value="">Sin tipo</option>
+                          {tipos.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.nombre}
+                            </option>
+                          ))}
+                        </select>
+                        {cambiado && <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Guardá el límite antes de cambiar el tipo.</p>}
+                      </div>
+                    )}
                     {edicion.tipo === 'dibujar' && !cambiado && (
                       <p className="mb-2 text-sm">Tocá el mapa para poner cada vértice y terminá tocando el primero.</p>
                     )}

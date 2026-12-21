@@ -31,6 +31,7 @@ pnpm lint
    - `20261223000000_mapa_territorios.sql`: la función que usa el mapa de territorios.
    - `20261224000000_editar_territorios.sql`: las funciones del modo edición del mapa.
    - `20261225000000_respaldo_territorios.sql`: copias de los territorios y carga que no pisa lo editado.
+   - `20261226000000_tipos_y_ficha.sql`: tipos de territorio propios de cada congregación y datos de la ficha.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -73,6 +74,15 @@ desde la app: solo completa los que faltan o los que nunca se tocaron.
 **Copias de seguridad.** En el modo edición, **Exportar territorios** baja un GeoJSON con todos los
 territorios como están guardados, y **Cargar copia** vuelve a cargar uno (también acepta el CSV que
 se baja desde el SQL Editor de Supabase). Conviene exportar después de cada tanda de correcciones.
+La copia también guarda el tipo de cada territorio.
+
+**Tipos de territorio.** Cada congregación arma los suyos. En el modo edición, la pestaña **Tipos**
+deja crear, renombrar, cambiar de color y borrar tipos; con **Asignar** se toca cada territorio en el
+mapa para ponerle ese tipo. También se puede elegir el tipo al editar un territorio. Fuera del modo
+edición, el mapa se puede filtrar y pintar por tipo.
+
+**Ficha.** Al tocar un territorio aparece su ficha: número, tipo y la última vez que se trabajó
+(avisa si pasaron más de 4 meses).
 
 ### Probar los permisos
 
