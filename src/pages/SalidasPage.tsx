@@ -1,0 +1,251 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuth } from '../auth/auth-context'
+import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { FormularioSalida } from '../salidas/FormularioSalida'
+import { TarjetaSalida } from '../salidas/TarjetaSalida'
+import { TerritoriosPersonales } from '../salidas/TerritoriosPersonales'
+import {
+  borrarSalida,
+  cargarConductores,
+  cargarGrupos,
+  cargarLugares,
+  cargarPersonales,
+  cargarPublicadores,
+  cargarSalidas,
+  fechaDeSalida,
+  hoyLocal,
+  textoDeError,
+  type Grupo,
+  type Lugar,
+  type Persona,
+  type Publicador,
+  type Salida,
+  type TerritorioPersonal,
+} from '../salidas/salidas'
+import { boton, botonActivo, botonPeligro, botonPrincipal } from '../salidas/estilos'
+
+type Datos = {
+  territorios: Territorio[]
+  salidas: Salida[]
+  lugares: Lugar[]
+  grupos: Grupo[]
+  conductores: Persona[]
+  personales: TerritorioPersonal[]
+  publicadores: Publicador[]
+}
+
+type Vista = { tipo: 'lista' } | { tipo: 'formulario'; salida: Salida | null }
+
+/** Pantalla del encargado: armar las salidas y entregar territorios personales. */
+export function SalidasPage() {
+  const auth = useAuth()
+  const [datos, setDatos] = useState<Datos | null>(null)
+  const [error, setError] = useState(false)
+  const [pestana, setPestana] = useState<'salidas' | 'personales'>('salidas')
+  const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  const [conAnteriores, setConAnteriores] = useState(false)
+  const [borrando, setBorrando] = useState<number | null>(null)
+  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    Promise.all([
+      cargarTerritorios(auth.client),
+      cargarSalidas(auth.client, { desde: hoyLocal() }),
+      cargarLugares(auth.client),
+      cargarGrupos(auth.client),
+      cargarConductores(auth.client),
+      cargarPersonales(auth.client),
+      cargarPublicadores(auth.client),
+    ])
+      .then(([territorios, salidas, lugares, grupos, conductores, personales, publicadores]) => {
+        if (vigente) setDatos({ territorios, salidas, lugares, grupos, conductores, personales, publicadores })
+      })
+      .catch(() => vigente && setError(true))
+    return () => {
+      vigente = false
+    }
+  }, [auth.client])
+
+  const recargarSalidas = useCallback(
+    async (anteriores = conAnteriores) => {
+      const salidas = await cargarSalidas(auth.client, { desde: anteriores ? null : hoyLocal() })
+      setDatos((d) => (d ? { ...d, salidas } : d))
+    },
+    [auth.client, conAnteriores],
+  )
+
+  const recargarPersonales = useCallback(async () => {
+    const personales = await cargarPersonales(auth.client)
+    setDatos((d) => (d ? { ...d, personales } : d))
+  }, [auth.client])
+
+  async function borrar(id: number) {
+    try {
+      await borrarSalida(auth.client, id)
+      setDatos((d) => (d ? { ...d, salidas: d.salidas.filter((s) => s.id !== id) } : d))
+      setMensaje({ ok: true, texto: 'Se borró la salida.' })
+    } catch (err) {
+      setMensaje({ ok: false, texto: textoDeError(err, 'No se pudo borrar la salida.') })
+    } finally {
+      setBorrando(null)
+    }
+  }
+
+  if (error)
+    return (
+      <p role="alert" className="text-xl text-red-700 dark:text-red-400">
+        No se pudieron cargar las salidas. Revisá la conexión y volvé a entrar.
+      </p>
+    )
+  if (!datos)
+    return (
+      <p role="status" className="text-xl">
+        Cargando salidas…
+      </p>
+    )
+
+  const porFecha = new Map<string, Salida[]>()
+  for (const s of datos.salidas) porFecha.set(s.fecha, [...(porFecha.get(s.fecha) ?? []), s])
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-3xl font-bold">Salidas y asignaciones</h1>
+        <Link to="/" className="text-lg underline">
+          Volver al inicio
+        </Link>
+      </div>
+
+      {vista.tipo === 'lista' && (
+        <div role="tablist" aria-label="Qué ver" className="mb-5 flex flex-wrap gap-2">
+          <button type="button" role="tab" aria-selected={pestana === 'salidas'} onClick={() => setPestana('salidas')} className={pestana === 'salidas' ? botonActivo : boton}>
+            Salidas
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={pestana === 'personales'}
+            onClick={() => setPestana('personales')}
+            className={pestana === 'personales' ? botonActivo : boton}
+          >
+            Territorios personales
+          </button>
+        </div>
+      )}
+
+      {pestana === 'personales' && vista.tipo === 'lista' && (
+        <TerritoriosPersonales
+          territorios={datos.territorios}
+          personales={datos.personales}
+          publicadores={datos.publicadores}
+          onCambio={recargarPersonales}
+          onPublicadorNuevo={(p) =>
+            setDatos((d) => (d ? { ...d, publicadores: [...d.publicadores, p].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))
+          }
+        />
+      )}
+
+      {vista.tipo === 'formulario' && (
+        <FormularioSalida
+          salida={vista.salida}
+          fechaInicial={hoyLocal()}
+          territorios={datos.territorios}
+          lugares={datos.lugares}
+          grupos={datos.grupos}
+          conductores={datos.conductores}
+          otras={datos.salidas}
+          personales={datos.personales}
+          onLugarNuevo={(l) => setDatos((d) => (d ? { ...d, lugares: [...d.lugares, l].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
+          onGrupoNuevo={(g) => setDatos((d) => (d ? { ...d, grupos: [...d.grupos, g].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
+          onCancelar={() => setVista({ tipo: 'lista' })}
+          onGuardada={() => {
+            const eraNueva = vista.salida == null
+            void recargarSalidas().then(() => {
+              setVista({ tipo: 'lista' })
+              setMensaje({ ok: true, texto: eraNueva ? 'Se creó la salida.' : 'Se guardaron los cambios.' })
+            })
+          }}
+        />
+      )}
+
+      {pestana === 'salidas' && vista.tipo === 'lista' && (
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              className={botonPrincipal}
+              onClick={() => {
+                setMensaje(null)
+                setVista({ tipo: 'formulario', salida: null })
+              }}
+            >
+              Nueva salida
+            </button>
+            <label className="flex items-center gap-2 text-lg">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={conAnteriores}
+                onChange={(e) => {
+                  setConAnteriores(e.target.checked)
+                  void recargarSalidas(e.target.checked)
+                }}
+              />
+              Ver también las que ya pasaron
+            </label>
+          </div>
+          {mensaje && (
+            <p role={mensaje.ok ? 'status' : 'alert'} className={`mb-3 text-lg ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+              {mensaje.texto}
+            </p>
+          )}
+          {datos.salidas.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Nueva salida" para crear la primera.</p>}
+          <div className="flex flex-col gap-6">
+            {[...porFecha].map(([fecha, salidas]) => (
+              <section key={fecha} aria-label={fechaDeSalida(fecha)}>
+                <h2 className="mb-2 text-2xl font-bold">{fechaDeSalida(fecha)}</h2>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {salidas.map((s) => (
+                    <TarjetaSalida key={s.id} salida={s}>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {borrando === s.id ? (
+                          <>
+                            <span className="self-center text-lg">¿Borrar esta salida?</span>
+                            <button type="button" className={botonPeligro} onClick={() => void borrar(s.id)}>
+                              Sí, borrar
+                            </button>
+                            <button type="button" className={boton} onClick={() => setBorrando(null)}>
+                              No
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className={boton}
+                              onClick={() => {
+                                setMensaje(null)
+                                setVista({ tipo: 'formulario', salida: s })
+                              }}
+                            >
+                              Cambiar
+                            </button>
+                            <button type="button" className={boton} onClick={() => setBorrando(s.id)}>
+                              Borrar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </TarjetaSalida>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}

@@ -32,6 +32,7 @@ pnpm lint
    - `20261224000000_editar_territorios.sql`: las funciones del modo edición del mapa.
    - `20261225000000_respaldo_territorios.sql`: copias de los territorios y carga que no pisa lo editado.
    - `20261226000000_tipos_y_ficha.sql`: tipos de territorio propios de cada congregación y datos de la ficha.
+   - `20261227000000_salidas_y_asignaciones.sql`: varios grupos por salida, lugares de encuentro con su punto, armar salidas enteras, "Mis salidas" y territorios personales (entregar y devolver).
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql

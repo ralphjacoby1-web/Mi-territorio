@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { Perfil } from '../auth/perfil'
+import type { Lugar, Salida, TerritorioPersonal } from '../salidas/salidas'
 
 type Cuenta = { email: string; password: string; perfil: Omit<Perfil, 'congregacion'> | null }
 
@@ -14,6 +15,12 @@ export function supabaseFalso({
   sinInternet = false,
   territorios = [],
   tipos = [],
+  salidas = [],
+  lugares = [],
+  grupos = [],
+  conductores = [],
+  personales = [],
+  publicadores = [],
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -24,7 +31,21 @@ export function supabaseFalso({
   territorios?: unknown[]
   /** Los tipos de territorio de la congregación. */
   tipos?: { id: number; nombre: string; color: string }[]
+  /** Lo que devuelve salidas_lista (con la forma de Salida). */
+  salidas?: Salida[]
+  lugares?: Lugar[]
+  grupos?: { id: number; nombre: string }[]
+  /** Los usuarios activos de la congregación (para elegir conductor). */
+  conductores?: { id: string; nombre: string; rol: string }[]
+  personales?: TerritorioPersonal[]
+  publicadores?: { id: number; nombre: string }[]
 } = {}) {
+  const listaSalidas = [...salidas]
+  const listaLugares = [...lugares]
+  const listaGrupos = [...grupos]
+  const listaPersonales = [...personales]
+  const listaPublicadores = [...publicadores]
+  let proximoId = 500
   const listaTipos = [...tipos]
   let proximoTipo = 100
   let actual = cuentas.find((c) => c.email === sesionDe) ?? null
@@ -48,6 +69,9 @@ export function supabaseFalso({
 
   const from = vi.fn((tabla: string) => {
     if (tabla === 'tipos_territorio') return tablaTipos()
+    if (tabla === 'grupos') return tablaSimple(listaGrupos)
+    if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
+    if (tabla === 'salidas') return tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[])
     let id: string | undefined
     const consulta = {
       select: () => consulta,
@@ -55,6 +79,7 @@ export function supabaseFalso({
         id = valor
         return consulta
       },
+      order: async () => ({ data: [...conductores], error: null }),
       maybeSingle: async () => {
         if (sinInternet) return { data: null, error: new Error('Failed to fetch') }
         const cuenta = cuentas.find((c) => c.perfil?.id === id)
@@ -111,8 +136,96 @@ export function supabaseFalso({
     return consulta
   }
 
+  /** Una tabla con id y nombre: select().order(), insert().select().single() y delete().eq(). */
+  function tablaSimple(lista: { id: number; nombre?: string }[]) {
+    let fila: { nombre?: string } | null = null
+    let borrar = false
+    const consulta = {
+      select: () => consulta,
+      order: async () => (sinInternet ? { data: null, error: new Error('Failed to fetch') } : { data: [...lista], error: null }),
+      insert: (f: { nombre?: string }) => {
+        fila = f
+        return consulta
+      },
+      single: async () => {
+        const nueva = { id: proximoId++, ...fila }
+        lista.push(nueva)
+        return { data: nueva, error: null }
+      },
+      delete: () => {
+        borrar = true
+        return consulta
+      },
+      eq: async (_columna: string, valor: number) => {
+        if (borrar) {
+          const i = lista.findIndex((x) => x.id === valor)
+          if (i >= 0) lista.splice(i, 1)
+        }
+        return { data: null, error: null }
+      },
+    }
+    return consulta
+  }
+
   const rpc = vi.fn(async (funcion: string, _args?: Record<string, unknown>) => {
     if (sinInternet) return { data: null, error: new Error('Failed to fetch') }
+    const a = _args ?? {}
+    if (funcion === 'salidas_lista') {
+      const yo = usuario()?.id
+      const lista = listaSalidas.filter(
+        (s) => (!a.p_solo_mias || s.conductor_id === yo) && (a.p_desde == null || s.fecha >= (a.p_desde as string)),
+      )
+      return { data: lista, error: null }
+    }
+    if (funcion === 'guardar_salida') {
+      const id = (a.p_id as number | null) ?? proximoId++
+      const conductor = conductores.find((c) => c.id === a.p_conductor)
+      const lugar = listaLugares.find((l) => l.id === a.p_lugar) ?? null
+      const ids = (a.p_territorios as number[]) ?? []
+      const salida: Salida = {
+        id,
+        fecha: a.p_fecha as string,
+        hora: a.p_hora as string,
+        conductor_id: a.p_conductor as string,
+        conductor: conductor?.nombre ?? '',
+        lugar,
+        grupos: listaGrupos.filter((g) => ((a.p_grupos as number[]) ?? []).includes(g.id)),
+        territorios: (territorios as { id: number; numero: number }[])
+          .filter((t) => ids.includes(t.id))
+          .map((t) => ({ id: t.id, numero: t.numero })),
+      }
+      const i = listaSalidas.findIndex((s) => s.id === id)
+      if (i >= 0) listaSalidas[i] = salida
+      else listaSalidas.push(salida)
+      return { data: id, error: null }
+    }
+    if (funcion === 'lugares_encuentro_mapa') return { data: [...listaLugares], error: null }
+    if (funcion === 'guardar_lugar_encuentro') {
+      const id = proximoId++
+      listaLugares.push({ id, nombre: a.p_nombre as string, direccion: (a.p_direccion as string) || null, lat: a.p_lat as number, lng: a.p_lng as number })
+      return { data: id, error: null }
+    }
+    if (funcion === 'territorios_personales') return { data: listaPersonales.filter((p) => a.p_con_devueltos || !p.fecha_devolucion), error: null }
+    if (funcion === 'entregar_territorio_personal') {
+      if (listaPersonales.some((p) => p.numero === a.p_numero && !p.fecha_devolucion))
+        return { data: null, error: { code: '23505', message: `El territorio ${a.p_numero} ya lo tiene otro publicador.` } }
+      const t = (territorios as { id: number; numero: number }[]).find((x) => x.numero === a.p_numero)
+      const p = listaPublicadores.find((x) => x.id === a.p_publicador)
+      listaPersonales.push({
+        territorio_id: t?.id ?? 0,
+        numero: a.p_numero as number,
+        publicador_id: p?.id ?? 0,
+        publicador: p?.nombre ?? '',
+        fecha_entrega: a.p_fecha as string,
+        fecha_devolucion: null,
+      })
+      return { data: null, error: null }
+    }
+    if (funcion === 'devolver_territorio_personal') {
+      const p = listaPersonales.find((x) => x.numero === a.p_numero && !x.fecha_devolucion)
+      if (p) p.fecha_devolucion = a.p_fecha as string
+      return { data: null, error: null }
+    }
     if (funcion === 'territorios_mapa') return { data: territorios, error: null }
     if (funcion === 'guardar_limite_territorio' || funcion === 'quitar_limite_territorio' || funcion === 'asignar_tipo_territorio')
       return { data: null, error: null }
@@ -123,7 +236,16 @@ export function supabaseFalso({
     return { data: null, error: new Error(`No existe ${funcion}`) }
   })
 
-  return { client: { auth, from, rpc } as unknown as SupabaseClient, auth, from, rpc, tipos: listaTipos }
+  return {
+    client: { auth, from, rpc } as unknown as SupabaseClient,
+    auth,
+    from,
+    rpc,
+    tipos: listaTipos,
+    salidas: listaSalidas,
+    lugares: listaLugares,
+    personales: listaPersonales,
+  }
 }
 
 export const conductor: Cuenta = {

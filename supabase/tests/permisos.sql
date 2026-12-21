@@ -67,10 +67,11 @@ insert into territorios (id, congregacion_id, tipo_id, numero, limite) values
   (2, 1, 1, 2, null), (3, 2, 3, 1, null);
 insert into manzanas (id, territorio_id, numero) values (1, 1, 1), (2, 2, 1), (3, 3, 1);
 insert into cuadras (id, manzana_id, calle) values (1, 1, 'Calle 1'), (2, 2, 'Calle 2'), (3, 3, 'Calle Norte');
-insert into salidas (id, fecha, hora, conductor_id, grupo_id, lugar_encuentro_id) values
-  (1, '2026-12-26', '09:30', '00000000-0000-0000-0000-0000000000c1', 1, 1),
-  (2, '2026-12-26', '17:00', '00000000-0000-0000-0000-0000000000c2', 1, 1),
-  (3, '2026-12-26', '09:30', '00000000-0000-0000-0000-0000000000e2', 2, 3);
+insert into salidas (id, fecha, hora, conductor_id, lugar_encuentro_id) values
+  (1, '2026-12-26', '09:30', '00000000-0000-0000-0000-0000000000c1', 1),
+  (2, '2026-12-26', '17:00', '00000000-0000-0000-0000-0000000000c2', 1),
+  (3, '2026-12-26', '09:30', '00000000-0000-0000-0000-0000000000e2', 3);
+insert into salida_grupos values (1, 1), (2, 1), (3, 2);
 insert into salida_territorios values (1, 1), (2, 2), (3, 3);
 insert into publicadores (id, congregacion_id, nombre) values (1, 1, 'Publicador'), (2, 2, 'Publicador Norte');
 select setval('grupos_id_seq', 10), setval('lugares_encuentro_id_seq', 10), setval('territorios_id_seq', 10),
@@ -152,9 +153,11 @@ select pruebas.falla('update pedidos_extra set territorio_id = 1', 'del pedido s
 select pruebas.ok(pruebas.filas($$update notificaciones set resuelta = true where tipo = 'cambio_lugar'$$) = 1, 'encargado marca una notificación como resuelta');
 select pruebas.falla($$update notificaciones set mensaje = 'x'$$, 'de la notificación solo se cambia resuelta');
 
-select pruebas.ok(pruebas.filas($$insert into salidas (fecha, hora, conductor_id, grupo_id, lugar_encuentro_id) values ('2026-12-27', '09:00', '00000000-0000-0000-0000-0000000000c2', 1, 2)$$) = 1, 'encargado crea una salida');
+select pruebas.ok(pruebas.filas($$insert into salidas (fecha, hora, conductor_id, lugar_encuentro_id) values ('2026-12-27', '09:00', '00000000-0000-0000-0000-0000000000c2', 2)$$) = 1, 'encargado crea una salida');
 select pruebas.falla($$insert into salidas (fecha, hora, conductor_id) values ('2026-12-27', '09:00', '00000000-0000-0000-0000-0000000000e2')$$, 'encargado no crea salidas para otra congregación');
-select pruebas.falla($$insert into salidas (fecha, hora, conductor_id, grupo_id) values ('2026-12-27', '09:00', '00000000-0000-0000-0000-0000000000c1', 2)$$, 'encargado no usa un grupo de otra congregación');
+select pruebas.ok(pruebas.filas($$insert into grupos (id, nombre) values (4, 'Grupo 4')$$) = 1, 'encargado crea un grupo en su congregación');
+select pruebas.ok(pruebas.filas('insert into salida_grupos values (2, 4)') = 1, 'encargado pone un segundo grupo a una salida');
+select pruebas.falla('insert into salida_grupos values (1, 2)', 'encargado no usa un grupo de otra congregación');
 select pruebas.ok(pruebas.filas('insert into salida_territorios values (2, 1)') = 1, 'encargado asigna un territorio');
 select pruebas.falla('insert into salida_territorios values (2, 3)', 'encargado no asigna territorios de otra congregación');
 select pruebas.ok(pruebas.filas($$update salidas set hora = '10:00' where id = 2$$) = 1, 'encargado cambia la hora de una salida');

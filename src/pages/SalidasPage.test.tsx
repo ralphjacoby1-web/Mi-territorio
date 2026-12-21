@@ -1,0 +1,229 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import { Rutas } from '../App'
+import { AuthProvider } from '../auth/AuthProvider'
+import { hoyLocal, type Salida } from '../salidas/salidas'
+import { conductor, encargado, supabaseFalso } from '../test/supabase-falso'
+
+// Leaflet necesita un navegador de verdad: el mapa se reemplaza por botones que simulan los toques.
+vi.mock('../salidas/MapaSalida', () => ({
+  MapaSalida: ({
+    territorios,
+    seleccionados,
+    ocupados = [],
+    onTocarTerritorio,
+    marcandoPunto,
+    onMarcarPunto,
+    lugarElegido,
+  }: {
+    territorios: { numero: number }[]
+    seleccionados: number[]
+    ocupados?: number[]
+    onTocarTerritorio?: (n: number) => void
+    marcandoPunto?: boolean
+    onMarcarPunto?: (lat: number, lng: number) => void
+    lugarElegido?: number | null
+  }) => (
+    <div>
+      <div data-testid="mapa-salida" data-elegidos={seleccionados.join(',')} data-ocupados={ocupados.join(',')} data-lugar={lugarElegido ?? ''} />
+      {onTocarTerritorio &&
+        territorios.map((t) => (
+          <button key={t.numero} type="button" onClick={() => onTocarTerritorio(t.numero)}>
+            Tocar el {t.numero}
+          </button>
+        ))}
+      {marcandoPunto && (
+        <button type="button" onClick={() => onMarcarPunto?.(-37.1, -56.85)}>
+          Tocar el mapa
+        </button>
+      )}
+    </div>
+  ),
+}))
+
+const cuadrado = (x: number) => ({
+  type: 'Polygon',
+  coordinates: [[[x, -37.1], [x + 0.001, -37.1], [x + 0.001, -37.101], [x, -37.1]]],
+})
+const territorios = [1, 2, 3].map((n) => ({ id: n * 10, numero: n, nombre: null, tipo: null, limite: cuadrado(-56.9 + n / 100) }))
+
+const hoy = hoyLocal()
+const otroDia = hoyLocal(new Date(Date.now() + 5 * 86_400_000))
+const conductores = [
+  { id: 'u-juan', nombre: 'Juan Pérez', rol: 'conductor' },
+  { id: 'u-luis', nombre: 'Luis Díaz', rol: 'conductor' },
+]
+const lugares = [{ id: 7, nombre: 'Salón', direccion: 'Av. Bunge 100', lat: -37.1, lng: -56.86 }]
+const grupos = [
+  { id: 1, nombre: 'Grupo 1' },
+  { id: 2, nombre: 'Grupo 2' },
+]
+const salidaDeLuis: Salida = {
+  id: 1,
+  fecha: hoy,
+  hora: '09:30:00',
+  conductor_id: 'u-luis',
+  conductor: 'Luis Díaz',
+  lugar: lugares[0],
+  grupos: [grupos[0]],
+  territorios: [{ id: 30, numero: 3 }],
+}
+const salidaDeJuan: Salida = { ...salidaDeLuis, id: 2, fecha: otroDia, hora: '17:00:00', conductor_id: 'u-juan', conductor: 'Juan Pérez', territorios: [{ id: 10, numero: 1 }] }
+
+function abrir(ruta: string, opciones: Parameters<typeof supabaseFalso>[0]) {
+  const falso = supabaseFalso({ territorios, conductores, lugares, grupos, ...opciones })
+  const resultado = render(
+    <AuthProvider client={falso.client}>
+      <MemoryRouter initialEntries={[ruta]}>
+        <Rutas />
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+  return { ...falso, ...resultado }
+}
+
+describe('Salidas (encargado)', () => {
+  it('lista las salidas que vienen, por día', async () => {
+    abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [salidaDeLuis, salidaDeJuan] })
+    const deHoy = await screen.findByRole('region', { name: /^Hoy/ })
+    expect(within(deHoy).getByText(/Luis Díaz/)).toBeInTheDocument()
+    expect(within(deHoy).getByText('Salón')).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('crea una salida con conductor, grupos, lugar nuevo marcado en el mapa y territorios tocados', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [salidaDeLuis] })
+    await user.click(await screen.findByRole('button', { name: 'Nueva salida' }))
+
+    const form = screen.getByRole('form', { name: 'Nueva salida' })
+    await user.clear(within(form).getByLabelText('Hora'))
+    await user.type(within(form).getByLabelText('Hora'), '10:00')
+    await user.selectOptions(within(form).getByLabelText('Conductor'), 'u-juan')
+    await user.click(within(form).getByRole('button', { name: 'Grupo 2' }))
+
+    await user.click(within(form).getByRole('button', { name: 'Marcar un lugar nuevo en el mapa' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el mapa' }))
+    await user.type(within(form).getByLabelText('Nombre del lugar'), 'Plaza Central')
+    await user.click(within(form).getByRole('button', { name: 'Guardar lugar' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_lugar_encuentro', expect.objectContaining({ p_nombre: 'Plaza Central', p_lat: -37.1, p_lng: -56.85 }))
+
+    await user.click(screen.getByRole('button', { name: 'Tocar el 1' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-elegidos', '1,2')
+    // El 3 ya está en la salida de Luis de hoy.
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-ocupados', '3')
+
+    await user.click(within(form).getByRole('button', { name: 'Crear salida' }))
+    expect(rpc).toHaveBeenCalledWith(
+      'guardar_salida',
+      expect.objectContaining({ p_id: null, p_fecha: hoy, p_hora: '10:00', p_conductor: 'u-juan', p_grupos: [2], p_territorios: [10, 20] }),
+    )
+    expect(await screen.findByText('Se creó la salida.')).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByText('Plaza Central')).toBeInTheDocument()
+  })
+
+  it('pide el conductor antes de guardar', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email })
+    await user.click(await screen.findByRole('button', { name: 'Nueva salida' }))
+    await user.click(screen.getByRole('button', { name: 'Crear salida' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí quién conduce la salida.')
+    expect(rpc).not.toHaveBeenCalledWith('guardar_salida', expect.anything())
+  })
+
+  it('avisa si un territorio ya está en otra salida ese día o entregado en forma personal', async () => {
+    const user = userEvent.setup()
+    abrir('/salidas', {
+      cuentas: [encargado],
+      sesionDe: encargado.email,
+      salidas: [salidaDeLuis],
+      personales: [{ territorio_id: 20, numero: 2, publicador_id: 1, publicador: 'Marta', fecha_entrega: hoy, fecha_devolucion: null }],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Nueva salida' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 3' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    expect(screen.getByText('El 3 ya está en la salida de las 09:30 de Luis Díaz.')).toBeInTheDocument()
+    expect(screen.getByText('El 2 lo tiene Marta en forma personal.')).toBeInTheDocument()
+  })
+
+  it('cambia una salida: saca un territorio y suma otro por número', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [salidaDeLuis] })
+    await user.click(await screen.findByRole('button', { name: 'Cambiar' }))
+    const form = screen.getByRole('form', { name: 'Cambiar la salida' })
+    expect(within(form).getByLabelText('Conductor')).toHaveValue('u-luis')
+    expect(within(form).getByLabelText('Lugar de encuentro')).toHaveValue('7')
+    await user.click(within(form).getByRole('button', { name: 'Sacar el territorio 3' }))
+    await user.type(within(form).getByLabelText('Número de territorio'), '1')
+    await user.click(within(form).getByRole('button', { name: 'Sumar' }))
+    await user.click(within(form).getByRole('button', { name: 'Guardar cambios' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_salida', expect.objectContaining({ p_id: 1, p_lugar: 7, p_grupos: [1], p_territorios: [10] }))
+    expect(await screen.findByText('Se guardaron los cambios.')).toBeInTheDocument()
+  })
+
+  it('borra una salida después de confirmar', async () => {
+    const user = userEvent.setup()
+    const { salidas } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [salidaDeLuis] })
+    await user.click(await screen.findByRole('button', { name: 'Borrar' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
+    expect(await screen.findByText('Se borró la salida.')).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(salidas).toHaveLength(0)
+  })
+
+  it('entrega un territorio personal tocándolo en el mapa y después lo marca devuelto', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, publicadores: [{ id: 5, nombre: 'Marta Ruiz' }] })
+    await user.click(await screen.findByRole('tab', { name: 'Territorios personales' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    await user.selectOptions(screen.getByLabelText('Publicador'), '5')
+    await user.click(screen.getByRole('button', { name: 'Entregar' }))
+    expect(rpc).toHaveBeenCalledWith('entregar_territorio_personal', { p_numero: 2, p_publicador: 5, p_fecha: hoy })
+    expect(await screen.findByText('Se entregó el territorio 2 a Marta Ruiz.')).toBeInTheDocument()
+    expect(screen.getByText('Territorio 2 · Marta Ruiz')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-ocupados', '2')
+
+    await user.click(screen.getByRole('button', { name: 'Marcar devuelto' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, lo devolvió hoy' }))
+    expect(await screen.findByText('El territorio 2 quedó devuelto.')).toBeInTheDocument()
+    expect(screen.getByText('No hay territorios entregados en forma personal.')).toBeInTheDocument()
+  })
+
+  it('el conductor no entra a armar salidas', async () => {
+    abrir('/salidas', { cuentas: [conductor], sesionDe: conductor.email })
+    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+  })
+})
+
+describe('Mis salidas (conductor)', () => {
+  it('muestra solo las salidas del conductor, con lugar, grupos y territorios', async () => {
+    const { rpc } = abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, salidas: [salidaDeLuis, salidaDeJuan] })
+    const tarjeta = await screen.findByRole('article')
+    expect(tarjeta).toHaveTextContent('17:00')
+    expect(tarjeta).toHaveTextContent('Salón')
+    expect(tarjeta).toHaveTextContent('Grupo 1')
+    expect(tarjeta).toHaveTextContent('1')
+    expect(rpc).toHaveBeenCalledWith('salidas_lista', expect.objectContaining({ p_solo_mias: true }))
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-elegidos', '1')
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-lugar', '7')
+  })
+
+  it('sin salidas lo dice', async () => {
+    abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, salidas: [salidaDeLuis] })
+    expect(await screen.findByText('No tenés salidas asignadas por ahora.')).toBeInTheDocument()
+  })
+
+  it('sin internet muestra las últimas que se cargaron', async () => {
+    const primera = abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, salidas: [salidaDeJuan] })
+    await screen.findByRole('article')
+    primera.unmount()
+
+    abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, sinInternet: true })
+    expect(await screen.findByText('Sin conexión: estás viendo lo último que se cargó.')).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('17:00')
+  })
+})
