@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Punto } from '../calles/calles'
-import { contiene, correr, recortar, sentidoDe, type Manzana } from '../calles/manzanas'
+import { contiene, correr, largoDe, puntoA, recortar, sentidoDe, type Manzana } from '../calles/manzanas'
+import type { Paso } from '../recorrido/recorrido'
 import type { Lugar } from '../salidas/salidas'
 import type { Posicion } from '../salidas/ubicacion'
 import { claveCuadra, type NoVisitar } from './avance'
-import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_YO } from './colores'
+import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_RECORRIDO, COLOR_YO } from './colores'
 import type { TerritorioEnSalida } from './useAvance'
 
 /** Más lejos que esto las cuadras quedan muy juntas para el dedo: se marca la manzana entera. */
@@ -24,6 +25,8 @@ type Props = {
   marcandoPunto?: boolean
   onMarcarPunto?: (lat: number, lng: number) => void
   punto?: { lat: number; lng: number } | null
+  /** El recorrido sugerido: una línea con sus pasos numerados. */
+  recorrido?: Paso[] | null
   /** Dónde está el conductor. */
   yo?: Posicion | null
   className?: string
@@ -31,10 +34,11 @@ type Props = {
 
 /** Las manzanas de la salida con sus cuadras: hechas, pendientes y las que quedaron de antes. */
 export function MapaAvance(props: Props) {
-  const { territorios, lugar, noVisitar, marcandoPunto = false, punto = null, yo = null, className = 'h-[60vh] min-h-[360px] w-full rounded-2xl' } = props
+  const { territorios, lugar, noVisitar, marcandoPunto = false, punto = null, yo = null, recorrido = null, className = 'h-[60vh] min-h-[360px] w-full rounded-2xl' } = props
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const capaPuntos = useRef<L.LayerGroup | null>(null)
+  const capaRecorrido = useRef<L.LayerGroup | null>(null)
   const capaYo = useRef<L.LayerGroup | null>(null)
   const formas = useRef(new Map<string, { relleno: L.Polygon; lados: Map<string, L.Polyline> }>())
   const llamadas = useRef(props)
@@ -56,6 +60,7 @@ export function MapaAvance(props: Props) {
       if (marcando) onMarcarPunto?.(redondear(e.latlng.lat), redondear(e.latlng.lng))
     })
     capaPuntos.current = L.layerGroup().addTo(m)
+    capaRecorrido.current = L.layerGroup().addTo(m)
     capaYo.current = L.layerGroup().addTo(m)
     mapa.current = m
     const observador = new ResizeObserver(() => m.invalidateSize())
@@ -148,6 +153,23 @@ export function MapaAvance(props: Props) {
   }, [lugar, noVisitar, punto])
 
   useEffect(() => {
+    const capa = capaRecorrido.current
+    if (!capa) return
+    capa.clearLayers()
+    if (!recorrido?.length) return
+    // Por el medio de la calle, entre las cuadras de los dos lados.
+    const entera = recorrido.flatMap((p) => p.linea.map(aLatLng))
+    L.polyline(entera, { color: '#ffffff', weight: 6, opacity: 0.9, interactive: false }).addTo(capa)
+    for (const p of recorrido)
+      L.polyline(p.linea.map(aLatLng), { color: COLOR_RECORRIDO, weight: 3, dashArray: p.dePaso ? '4 6' : undefined, interactive: false }).addTo(capa)
+    recorrido.forEach((p, i) =>
+      // Lo que se repite va corrido, para no tapar el número de la primera vez.
+      L.marker(aLatLng(puntoA(p.linea, largoDe(p.linea) * (p.dePaso ? 0.3 : 0.5))), { icon: numero(i + 1, p.dePaso), interactive: false, zIndexOffset: 500 - i }).addTo(capa),
+    )
+    mapa.current?.fitBounds(L.latLngBounds(entera), { padding: [25, 25], maxZoom: 18 })
+  }, [recorrido])
+
+  useEffect(() => {
     const capa = capaYo.current
     if (!capa) return
     capa.clearLayers()
@@ -173,6 +195,15 @@ function icono(texto: string, color: string): L.DivIcon {
     className: '',
     iconSize: [26, 26],
     html: `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:${color};color:#fff;border:2px solid #fff;font:700 14px sans-serif;box-shadow:0 1px 3px #0006">${texto}</span>`,
+  })
+}
+
+function numero(n: number, dePaso: boolean): L.DivIcon {
+  const [fondo, letra] = dePaso ? ['#fff', COLOR_RECORRIDO] : [COLOR_RECORRIDO, '#fff']
+  return L.divIcon({
+    className: '',
+    iconSize: [20, 20],
+    html: `<span style="display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:${fondo};color:${letra};border:1px solid ${letra};font:700 11px sans-serif">${n}</span>`,
   })
 }
 

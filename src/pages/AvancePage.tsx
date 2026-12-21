@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { claveCuadra, type Marca } from '../avance/avance'
@@ -9,6 +9,7 @@ import { Resumen } from '../avance/Resumen'
 import { useAvance, type TerritorioEnSalida } from '../avance/useAvance'
 import { calleCorta, prepararZona } from '../calles/calles'
 import type { Manzana } from '../calles/manzanas'
+import { PanelRecorrido, type RecorridoElegido } from '../recorrido/PanelRecorrido'
 import { boton } from '../salidas/estilos'
 import { fechaDeSalida, horaCorta, hoyLocal } from '../salidas/salidas'
 import { useUbicacion } from '../salidas/ubicacion'
@@ -25,9 +26,11 @@ export function AvancePage() {
 function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
   const auth = useAuth()
   const perfil = auth.estado === 'con-sesion' ? auth.perfil : null
-  const { estado, salida, noVisitar, territorios, marcar, recargar, sinMandar, sinInternet, error } = useAvance(salidaId, fecha)
+  const { estado, salida, noVisitar, red, territorios, marcar, recargar, sinMandar, sinInternet, error } = useAvance(salidaId, fecha)
   const ubicacion = useUbicacion()
   const [ultima, setUltima] = useState<Marca | null>(null)
+  const zonaMapa = useRef<HTMLDivElement>(null)
+  const [recorrido, setRecorrido] = useState<RecorridoElegido | null>(null)
   const [edicion, setEdicion] = useState<EdicionNoVisitar | null>(null)
 
   const volver = (
@@ -119,7 +122,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
       ))}
 
       <div className="grid gap-5 lg:grid-cols-[1fr_minmax(320px,420px)]">
-        <div className="lg:sticky lg:top-4 lg:self-start">
+        <div ref={zonaMapa} className="lg:sticky lg:top-4 lg:self-start">
           <MapaAvance
             territorios={territorios}
             lugar={salida.lugar}
@@ -130,6 +133,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
             onMarcarPunto={marcarPunto}
             punto={edicion?.punto ?? null}
             yo={ubicacion.posicion}
+            recorrido={recorrido?.recorrido.pasos ?? null}
           />
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base" aria-label="Colores del mapa">
             <Color color={COLOR_HECHA}>Hecha</Color>
@@ -168,6 +172,20 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
               <ListaCuadras key={t.territorio.id} datos={t} puedeMarcar={puedeMarcar} onTocar={(m, c) => tocar(t.territorio.id, m, c)} />
             ))}
           </section>
+          {!salida.cerrada && (
+            <PanelRecorrido
+              territorios={territorios}
+              red={red}
+              lugar={salida.lugar}
+              yo={ubicacion.posicion}
+              elegido={recorrido}
+              onElegir={(r) => {
+                setRecorrido(r)
+                // En el celular el mapa queda más arriba.
+                if (r) zonaMapa.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+              }}
+            />
+          )}
           <PanelNoVisitar
             lista={noVisitar}
             territorios={territorios}
