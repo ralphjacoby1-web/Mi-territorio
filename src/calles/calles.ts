@@ -1,6 +1,6 @@
 import type { Polygon } from 'geojson'
 
-type Punto = [number, number]
+export type Punto = [number, number]
 
 export type Calles = {
   /** Tramos de calle con nombre: puntos [lng, lat]. */
@@ -110,7 +110,7 @@ function enEsquina(nombre: string): string {
 }
 
 /** Pasa el límite a metros para medir distancias y saber qué queda adentro. */
-function prepararZona(limite: Polygon) {
+export function prepararZona(limite: Polygon) {
   const [lng0, lat0] = limite.coordinates[0][0]
   const kx = metrosLng(lat0)
   const aMetros = (p: number[]): Punto => [(p[0] - lng0) * kx, (p[1] - lat0) * METROS_LAT]

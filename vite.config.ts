@@ -23,6 +23,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
+        // Calles y manzanas: quedan guardadas para usarlas sin internet.
+        runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.startsWith('/datos/'), handler: 'StaleWhileRevalidate', options: { cacheName: 'datos' } }],
       },
     }),
   ],

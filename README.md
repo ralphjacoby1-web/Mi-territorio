@@ -35,6 +35,7 @@ pnpm lint
    - `20261227000000_salidas_y_asignaciones.sql`: varios grupos por salida, lugares de encuentro con su punto, armar salidas enteras, "Mis salidas" y territorios personales (entregar y devolver).
    - `20261228000000_planilla_semanal.sql`: horarios fijos, semanas que se guardan completas y planilla.
    - `20261229000000_historial_y_avisos.sql`: cerrar salidas, historial de cada territorio y datos para el aviso de territorios recientes.
+   - `20261230000000_avance_y_no_visitar.sql`: cuadras hechas en cada salida y direcciones "No visitar" con su punto.
    - `20270101000000_pedidos_extra.sql`: pedir, aprobar y rechazar territorios extra.
    - `20270102000000_bandeja_avisos.sql`: bandeja de avisos, plazo por territorio y la revisión diaria (activa `pg_cron`).
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
@@ -145,6 +146,18 @@ El encargado tiene una campanita con la cantidad de avisos pendientes; al tocarl
 La base revisa los plazos todos los días a las 6 de la mañana (`pg_cron`, tarea `revisar-avisos`), y también cada vez
 que se abre la bandeja. Si el territorio se trabaja o se devuelve, el aviso se va solo. Uno marcado como resuelto no
 vuelve por 30 días. Para ver si la tarea corrió: `select * from cron.job_run_details order by start_time desc limit 5;`
+
+### Cuadras hechas y "No visitar"
+
+Desde el día de la salida, el conductor toca **Marcar cuadras** en **Mis salidas**: tocar una manzana la marca
+entera y, con el mapa cerca, tocar un lado marca solo esa cuadra. Se deshace tocando de nuevo o con **Deshacer**.
+El encargado ve lo mismo desde **Salidas > Ver las cuadras**, y al cerrar la salida aparece el resumen. Si la vez
+anterior el territorio quedó a medias, las cuadras que faltaron salen en naranja. Sin internet se puede seguir
+marcando: queda en el celular y se manda solo. En la misma pantalla se cargan las direcciones a no visitar.
+
+Las manzanas no se cargan a mano: salen de `public/datos/manzanas-norte-pinamar.json` (calles de OpenStreetMap, vía
+Overture Maps), cruzadas en la app con los límites guardados en Supabase. Si se corrige un límite se recalculan solas.
+Ese archivo se arma con `scripts/generar-manzanas.py`. En la base se guarda cada manzana recién cuando se marca algo en ella.
 
 ### Probar los permisos
 

@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { Campanita } from '../avisos/Campanita'
+import { EnviarPendientes } from '../avance/EnviarPendientes'
 import { BotonTema } from '../BotonTema'
 import { NOMBRE_ROL } from '../menu'
 import type { Rol } from '../auth/perfil'
@@ -36,6 +37,7 @@ export function RutaProtegida({ roles, ancha = false }: { roles?: Rol[]; /** Usa
         </div>
       </header>
       <main className={ancha ? 'px-3 py-4 sm:px-5' : 'mx-auto max-w-3xl px-5 py-6'}>
+        <EnviarPendientes />
         <Outlet />
       </main>
     </div>

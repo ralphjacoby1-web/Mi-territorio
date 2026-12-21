@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { EnlaceAvance } from '../avance/EnlaceAvance'
 import { CerrarSalida } from '../historial/CerrarSalida'
 import { DIAS_MISMA_FRANJA, sePuedeCerrar } from '../historial/historial'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
@@ -224,6 +225,7 @@ export function SalidasPage() {
                   <div key={s.id}>
                     <p className="mb-1 text-lg font-semibold">{fechaDeSalida(s.fecha)}</p>
                     <TarjetaSalida salida={s}>
+                      <EnlaceAvance salida={s}>Ver las cuadras</EnlaceAvance>
                       <CerrarSalida salida={s} onCambio={() => recargarSalidas()} />
                     </TarjetaSalida>
                   </div>
@@ -238,6 +240,7 @@ export function SalidasPage() {
                 <div className="grid gap-3 md:grid-cols-2">
                   {salidas.map((s) => (
                     <TarjetaSalida key={s.id} salida={s}>
+                      <EnlaceAvance salida={s}>Ver las cuadras</EnlaceAvance>
                       <CerrarSalida salida={s} onCambio={() => recargarSalidas()} />
                       <div className="mt-3 flex flex-wrap gap-2">
                         {s.semana_id != null ? (
