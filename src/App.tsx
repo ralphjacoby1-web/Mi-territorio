@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { MENU } from './menu'
+import { AvisosPage } from './pages/AvisosPage'
 import { FaltaConfigurar } from './pages/FaltaConfigurar'
 import { InicioPage } from './pages/InicioPage'
 import { LoginPage } from './pages/LoginPage'
@@ -20,6 +21,7 @@ const PANTALLAS_LISTAS: Record<string, ReactNode> = {
   '/mapa': <MapaPage />,
   '/salidas': <SalidasPage />,
   '/planilla': <PlanillaPage />,
+  '/avisos': <AvisosPage />,
   '/pedidos': <PedidosPage />,
   '/mis-salidas': <MisSalidasPage />,
 }

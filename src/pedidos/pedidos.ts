@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { avisarCambio } from '../avisos/avisos'
 import { usoReciente, type Uso } from '../historial/historial'
 import type { Territorio } from '../mapa/territorios'
 import type { Salida } from '../salidas/salidas'
@@ -38,6 +39,7 @@ export async function cancelarPedido(client: SupabaseClient, id: number): Promis
 export async function responderPedido(client: SupabaseClient, id: number, aprobar: boolean, motivo = ''): Promise<void> {
   const { error } = await client.rpc('responder_pedido_extra', { p_id: id, p_aprobar: aprobar, p_motivo: motivo })
   if (error) throw error
+  avisarCambio()
 }
 
 /** Ids de los territorios que tiene alguien en forma personal. */

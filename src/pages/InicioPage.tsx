@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { MENU } from '../menu'
-import { AvisosCambioLugar } from '../salidas/AvisosCambioLugar'
 
 export function InicioPage() {
   const auth = useAuth()
@@ -11,7 +10,6 @@ export function InicioPage() {
   return (
     <>
       <h1 className="mb-6 text-3xl font-bold">Hola, {nombre}</h1>
-      {auth.perfil.rol === 'encargado' && <AvisosCambioLugar />}
       <nav aria-label="Menú principal">
         <ul className="grid gap-4 sm:grid-cols-2">
           {MENU[auth.perfil.rol].map((opcion) => (

@@ -416,7 +416,19 @@ export function MapaPage() {
               control={control}
               className={edicion.tipo === 'nada' ? 'h-[70vh] min-h-[420px] w-full rounded-2xl' : 'h-full w-full'}
             />
-            {fichaDe && <FichaTerritorio territorio={fichaDe} onCerrar={() => setEnfocado(null)} />}
+            {fichaDe && (
+              <FichaTerritorio
+                territorio={fichaDe}
+                onCerrar={() => setEnfocado(null)}
+                onPlazo={(dias) =>
+                  setEstado((e) =>
+                    e.tipo === 'listo'
+                      ? { ...e, territorios: e.territorios.map((t) => (t.id === fichaDe.id ? { ...t, plazo_aviso_dias: dias } : t)) }
+                      : e,
+                  )
+                }
+              />
+            )}
             {edicion.tipo !== 'nada' && (
               <PanelFlotante
                 titulo={

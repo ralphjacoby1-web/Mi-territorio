@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Rutas } from '../App'
 import { AuthProvider } from '../auth/AuthProvider'
 import { hoyLocal, type Lugar, type Salida } from '../salidas/salidas'
-import { conductor, encargado, supabaseFalso } from '../test/supabase-falso'
+import { conductor, supabaseFalso } from '../test/supabase-falso'
 
 // Leaflet necesita un navegador de verdad: el mapa se reemplaza por lo que recibe.
 vi.mock('../salidas/MapaSalida', () => ({
@@ -179,15 +179,5 @@ describe('Cambiar el lugar de encuentro', () => {
     abrir('/mis-salidas', { ...comoJuan, salidas: [{ ...salida, lugar: null, por_telefono: true }] })
     await screen.findByRole('article')
     expect(screen.queryByRole('button', { name: 'Cambiar el lugar' })).not.toBeInTheDocument()
-  })
-
-  it.each(['/', '/salidas'])('el encargado ve el aviso en %s y lo saca con "Enterado"', async (ruta) => {
-    const user = userEvent.setup()
-    const { avisos } = abrir(ruta, { cuentas: [encargado], sesionDe: encargado.email, avisos: [{ id: 1, mensaje: 'Juan Pérez cambió el lugar.' }] })
-    const zona = await screen.findByRole('region', { name: 'Cambios de lugar de encuentro' })
-    expect(zona).toHaveTextContent('Juan Pérez cambió el lugar.')
-    await user.click(within(zona).getByRole('button', { name: 'Enterado' }))
-    expect(screen.queryByRole('region', { name: 'Cambios de lugar de encuentro' })).not.toBeInTheDocument()
-    expect(avisos).toHaveLength(0)
   })
 })
