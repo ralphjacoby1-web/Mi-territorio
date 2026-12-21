@@ -1,33 +1,66 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import L from 'leaflet'
+import '@geoman-io/leaflet-geoman-free'
 import 'leaflet/dist/leaflet.css'
+import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
+import type { Polygon } from 'geojson'
 import { colorDe, type Territorio } from './territorios'
+import { borrarArista, moverArista, aristaCercana } from './aristas'
+
+/** Qué hace un toque sobre el territorio que se está editando. */
+export type Herramienta = 'vertices' | 'borrar-vertice' | 'mover-arista' | 'borrar-arista'
+
+export type Edicion =
+  | { tipo: 'nada' }
+  /** Se puede tocar un territorio para elegirlo y editarlo. */
+  | { tipo: 'elegir' }
+  | { tipo: 'editar'; numero: number; herramienta: Herramienta }
+  /** Se está dibujando un territorio nuevo (o redibujando uno quitado). */
+  | { tipo: 'dibujar'; numero: number; herramienta: Herramienta }
+
+export type ControlMapa = {
+  /** El límite como quedó en el mapa, o null si todavía no se dibujó. */
+  limite: () => Polygon | null
+  /** Vuelve el territorio que se está editando a como estaba guardado. */
+  deshacerCambios: () => void
+}
 
 type Props = {
   territorios: Territorio[]
   /** Número del territorio a mostrar de cerca, o null para ver todos. */
   enfocado: number | null
   onElegir: (numero: number) => void
+  edicion?: Edicion
+  /** Se llama cada vez que cambia la forma del territorio que se edita. */
+  onCambio?: () => void
+  control?: Ref<ControlMapa>
 }
 
+const TOLERANCIA_PX = 16
+
 /** Mapa de OpenStreetMap con los límites de los territorios y su número. */
-export function MapaTerritorios({ territorios, enfocado, onElegir }: Props) {
+export function MapaTerritorios({ territorios, enfocado, onElegir, edicion = { tipo: 'nada' }, onCambio, control }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
-  const capas = useRef(new Map<number, L.GeoJSON>())
-  const elegir = useRef(onElegir)
+  const capas = useRef(new Map<number, L.Polygon>())
+  const yaEncuadrado = useRef(false)
+  const dibujado = useRef<L.Polygon | null>(null)
+  const [dibujos, setDibujos] = useState(0)
+  const llamadas = useRef({ onElegir, onCambio, edicion })
   useEffect(() => {
-    elegir.current = onElegir
-  }, [onElegir])
+    llamadas.current = { onElegir, onCambio, edicion }
+  }, [onElegir, onCambio, edicion])
 
   useEffect(() => {
     if (!contenedor.current) return
     const m = L.map(contenedor.current, { zoomControl: true })
     const porNumero = capas.current
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
+      maxZoom: 20,
+      maxNativeZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m)
+    m.pm.setLang('es')
     mapa.current = m
     return () => {
       m.remove()
@@ -36,6 +69,7 @@ export function MapaTerritorios({ territorios, enfocado, onElegir }: Props) {
     }
   }, [])
 
+  // Dibuja los territorios.
   useEffect(() => {
     const m = mapa.current
     if (!m) return
@@ -43,19 +77,26 @@ export function MapaTerritorios({ territorios, enfocado, onElegir }: Props) {
     capas.current.clear()
     for (const t of territorios) {
       const color = colorDe(t.numero)
-      const capa = L.geoJSON(t.limite, { style: { color, weight: 2, fillColor: color, fillOpacity: 0.18 } })
+      const capa = L.polygon(anillo(t.limite), { color, weight: 2, fillColor: color, fillOpacity: 0.18 })
       capa.bindTooltip(String(t.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
-      capa.on('click', () => elegir.current(t.numero))
+      capa.on('click', () => {
+        const { edicion: e } = llamadas.current
+        if (e.tipo === 'nada' || e.tipo === 'elegir') llamadas.current.onElegir(t.numero)
+      })
       capa.addTo(grupo)
       capas.current.set(t.numero, capa)
     }
     grupo.addTo(m)
-    if (territorios.length) m.fitBounds(grupo.getBounds(), { padding: [10, 10] })
+    if (territorios.length && !yaEncuadrado.current) {
+      m.fitBounds(grupo.getBounds(), { padding: [10, 10] })
+      yaEncuadrado.current = true
+    }
     return () => {
       grupo.remove()
     }
   }, [territorios])
 
+  // Resalta y acerca el territorio elegido.
   useEffect(() => {
     const m = mapa.current
     if (!m) return
@@ -63,8 +104,167 @@ export function MapaTerritorios({ territorios, enfocado, onElegir }: Props) {
       capa.setStyle({ weight: numero === enfocado ? 5 : 2, fillOpacity: numero === enfocado ? 0.35 : 0.18 })
     }
     const capa = enfocado != null ? capas.current.get(enfocado) : undefined
-    if (capa) m.fitBounds(capa.getBounds(), { padding: [30, 30], maxZoom: 17 })
-  }, [enfocado])
+    if (capa) m.fitBounds(capa.getBounds(), { padding: [30, 30], maxZoom: 18 })
+  }, [enfocado, territorios])
+
+  // El polígono que se está editando: uno existente o el que se dibujó.
+  const numeroEditado = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion.numero : null
+  const herramienta = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion.herramienta : null
+  const capaEditada = () =>
+    edicion.tipo === 'editar' ? (capas.current.get(edicion.numero) ?? null) : edicion.tipo === 'dibujar' ? dibujado.current : null
+
+  useImperativeHandle(control, () => ({
+    limite: () => {
+      const capa = capaEditada()
+      if (!capa) return null
+      const ring = (capa.getLatLngs()[0] as L.LatLng[]).map((p) => [redondear(p.lng), redondear(p.lat)])
+      return { type: 'Polygon', coordinates: [[...ring, ring[0]]] }
+    },
+    deshacerCambios: () => {
+      if (edicion.tipo === 'editar') {
+        const t = territorios.find((x) => x.numero === edicion.numero)
+        const capa = capas.current.get(edicion.numero)
+        if (t && capa) {
+          capa.pm.disable()
+          capa.setLatLngs(anillo(t.limite))
+          habilitarEdicion(capa, herramienta ?? 'vertices')
+        }
+      } else if (edicion.tipo === 'dibujar') {
+        dibujado.current?.remove()
+        dibujado.current = null
+        setDibujos((n) => n + 1)
+        mapa.current?.pm.enableDraw('Polygon', OPCIONES_DIBUJO)
+      }
+    },
+  }))
+
+  function habilitarEdicion(capa: L.Polygon, h: Herramienta) {
+    if (h === 'vertices' || h === 'borrar-vertice') {
+      capa.pm.enable({
+        snappable: true,
+        snapDistance: 15,
+        allowSelfIntersection: false,
+        draggable: false,
+        removeVertexOn: h === 'borrar-vertice' ? 'click' : 'contextmenu',
+        hideMiddleMarkers: h === 'borrar-vertice',
+      })
+    }
+  }
+
+  // Dibujar un territorio nuevo.
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || edicion.tipo !== 'dibujar') return
+    if (!dibujado.current) m.pm.enableDraw('Polygon', OPCIONES_DIBUJO)
+    const alCrear = (e: { layer: L.Layer }) => {
+      const capa = e.layer as L.Polygon
+      capa.setStyle({ color: '#e0115f', weight: 3, fillColor: '#e0115f', fillOpacity: 0.2 })
+      dibujado.current = capa
+      setDibujos((n) => n + 1)
+      llamadas.current.onCambio?.()
+    }
+    m.on('pm:create', alCrear)
+    return () => {
+      m.off('pm:create', alCrear)
+      m.pm.disableDraw()
+    }
+  }, [edicion.tipo, numeroEditado])
+
+  // Al terminar de dibujar (o al salir), se borra el polígono dibujado.
+  useEffect(() => {
+    if (edicion.tipo === 'dibujar') return
+    dibujado.current?.remove()
+    dibujado.current = null
+  }, [edicion.tipo])
+
+  // Activa la herramienta elegida sobre el territorio que se edita.
+  useEffect(() => {
+    const m = mapa.current
+    const capa = capaEditada()
+    if (!m || !capa || !herramienta) return
+    capa.bringToFront()
+    capa.setStyle({ weight: 4, fillOpacity: 0.3 })
+    habilitarEdicion(capa, herramienta)
+    const avisar = () => llamadas.current.onCambio?.()
+    capa.on('pm:edit pm:vertexremoved pm:vertexadded', avisar)
+
+    const zona = m.getContainer()
+    let arrastre: { i: number; desde: L.LatLng; original: L.LatLng[] } | null = null
+    const latlngDe = (e: PointerEvent | MouseEvent) => m.mouseEventToLatLng(e as MouseEvent)
+    const puntos = () => capa.getLatLngs()[0] as L.LatLng[]
+    const buscar = (e: PointerEvent | MouseEvent) =>
+      aristaCercana(
+        puntos().map((p) => m.latLngToContainerPoint(p)),
+        m.mouseEventToContainerPoint(e as MouseEvent),
+        TOLERANCIA_PX,
+      )
+
+    const alApretar = (e: PointerEvent) => {
+      if (herramienta !== 'mover-arista') return
+      const i = buscar(e)
+      if (i == null) return
+      e.preventDefault()
+      e.stopPropagation()
+      zona.setPointerCapture(e.pointerId)
+      m.dragging.disable()
+      arrastre = { i, desde: latlngDe(e), original: puntos().map((p) => L.latLng(p.lat, p.lng)) }
+    }
+    const alMover = (e: PointerEvent) => {
+      if (!arrastre) return
+      const a = latlngDe(e)
+      capa.setLatLngs(moverArista(arrastre.original, arrastre.i, a.lat - arrastre.desde.lat, a.lng - arrastre.desde.lng))
+    }
+    const alSoltar = (e: PointerEvent) => {
+      if (!arrastre) return
+      arrastre = null
+      if (zona.hasPointerCapture(e.pointerId)) zona.releasePointerCapture(e.pointerId)
+      m.dragging.enable()
+      avisar()
+    }
+    const alTocar = (e: L.LeafletMouseEvent) => {
+      if (herramienta !== 'borrar-arista') return
+      const i = buscar(e.originalEvent)
+      if (i == null) return
+      const nuevo = borrarArista(puntos(), i)
+      if (nuevo) {
+        capa.setLatLngs(nuevo)
+        avisar()
+      }
+    }
+    zona.addEventListener('pointerdown', alApretar, true)
+    zona.addEventListener('pointermove', alMover)
+    zona.addEventListener('pointerup', alSoltar)
+    zona.addEventListener('pointercancel', alSoltar)
+    m.on('click', alTocar)
+    zona.style.cursor = herramienta === 'mover-arista' ? 'move' : herramienta === 'borrar-arista' ? 'crosshair' : ''
+
+    return () => {
+      capa.off('pm:edit pm:vertexremoved pm:vertexadded', avisar)
+      capa.pm.disable()
+      capa.setStyle({ weight: 2, fillOpacity: 0.18 })
+      zona.removeEventListener('pointerdown', alApretar, true)
+      zona.removeEventListener('pointermove', alMover)
+      zona.removeEventListener('pointerup', alSoltar)
+      zona.removeEventListener('pointercancel', alSoltar)
+      m.off('click', alTocar)
+      m.dragging.enable()
+      zona.style.cursor = ''
+    }
+    // capaEditada depende de edicion; se vuelve a armar cuando cambia el territorio o la herramienta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [numeroEditado, herramienta, territorios, edicion.tipo, dibujos])
 
   return <div ref={contenedor} className="h-[70vh] min-h-[420px] w-full rounded-2xl" aria-label="Mapa de territorios" />
+}
+
+const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersection: false, continueDrawing: false }
+
+function anillo(limite: Polygon): L.LatLng[] {
+  const ring = limite.coordinates[0].map(([lng, lat]) => L.latLng(lat, lng))
+  const [a, b] = [ring[0], ring[ring.length - 1]]
+  return a && b && a.equals(b) ? ring.slice(0, -1) : ring
+}
+
+function redondear(x: number) {
+  return Math.round(x * 1e7) / 1e7
 }

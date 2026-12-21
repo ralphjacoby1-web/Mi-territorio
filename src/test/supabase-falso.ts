@@ -59,10 +59,11 @@ export function supabaseFalso({
     return consulta
   })
 
-  const rpc = vi.fn(async (funcion: string) => {
-    if (funcion !== 'territorios_mapa') return { data: null, error: new Error(`No existe ${funcion}`) }
+  const rpc = vi.fn(async (funcion: string, _args?: Record<string, unknown>) => {
     if (sinInternet) return { data: null, error: new Error('Failed to fetch') }
-    return { data: territorios, error: null }
+    if (funcion === 'territorios_mapa') return { data: territorios, error: null }
+    if (funcion === 'guardar_limite_territorio' || funcion === 'quitar_limite_territorio') return { data: null, error: null }
+    return { data: null, error: new Error(`No existe ${funcion}`) }
   })
 
   return { client: { auth, from, rpc } as unknown as SupabaseClient, auth, from, rpc }

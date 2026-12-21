@@ -29,6 +29,7 @@ pnpm lint
    - `20261222000000_tablas_modelo_v2.sql`: el resto de las tablas del modelo relacional v2,
      con los permisos de la matriz de permisos por rol.
    - `20261223000000_mapa_territorios.sql`: la función que usa el mapa de territorios.
+   - `20261224000000_editar_territorios.sql`: las funciones del modo edición del mapa.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -48,16 +49,25 @@ congregación, y siempre queda al menos un encargado activo por congregación.
 
 ### Territorios
 
-Los límites de Norte Pinamar están en `supabase/datos/territorios-norte-pinamar.geojson`: se pasaron
-del plano de septiembre 2025 y se ubicaron sobre las calles de OpenStreetMap, así que pueden correrse
-unos 30 a 60 metros. Para corregir uno, abrí el GeoJSON en [geojson.io](https://geojson.io), mové los
-puntos, guardalo y regenerá la carga:
+Los límites de Norte Pinamar están en `supabase/datos/territorios-norte-pinamar.geojson`. Cada
+territorio es un grupo de manzanas enteras: las manzanas salen de las calles de OpenStreetMap (vía
+Overture Maps) y cada borde va por el eje de una calle real. Qué manzana va en qué territorio se sacó
+del plano de septiembre 2025, así que conviene que el encargado de territorios revise cada uno. Para
+corregir uno a mano, abrí el GeoJSON en [geojson.io](https://geojson.io), cambiá los puntos,
+guardalo y regenerá la carga:
 
 ```bash
 node scripts/generar-seed-territorios.mjs supabase/datos/territorios-norte-pinamar.geojson "Norte Pinamar" "Pinamar" > supabase/seeds/territorios-norte-pinamar.sql
 ```
 
 La carga se puede correr de nuevo: actualiza los límites sin duplicar territorios.
+
+También se pueden corregir desde la app: el encargado entra a **Mapa**, toca **Editar mapa** y elige
+un territorio. Puede mover, agregar y borrar vértices, mover o borrar lados, dibujar un territorio
+nuevo o quitar uno del mapa (sin perder su historial). Los cambios se guardan en Supabase con
+`guardar_limite_territorio` y `quitar_limite_territorio`, que validan que el límite sea un polígono
+que no se cruce con sí mismo. Ojo: si después se vuelve a correr la carga, pisa los cambios hechos
+desde la app.
 
 ### Probar los permisos
 
