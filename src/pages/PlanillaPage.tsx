@@ -187,18 +187,9 @@ export function PlanillaPage() {
               Cargando la semana…
             </p>
           ) : actual.id == null ? (
-            datos.fijas.length === 0 ? (
-              <p className="text-xl">
-                Primero cargá los días y horarios que se repiten todas las semanas.{' '}
-                <button type="button" onClick={() => setPestana('horarios')} className="underline">
-                  Ir a Horarios fijos
-                </button>
-              </p>
-            ) : (
               <>
                 <p className="mb-4 text-lg">
-                  Esta semana todavía no está armada. Completá todas las salidas y la planilla se llena sola. Lo que vayas completando queda guardado en
-                  este dispositivo.
+                  Completá las salidas de cada día. Cuando estén todas, se crea la semana y la planilla se llena sola.
                 </p>
                 <EditorSemana
                   key={lunes}
@@ -206,6 +197,9 @@ export function PlanillaPage() {
                   nueva
                   filasIniciales={filasNuevas(datos.fijas, lunes, usuarioId)}
                   {...listas}
+                  onFijaNueva={(f) =>
+                    setDatos((d) => (d ? { ...d, fijas: [...d.fijas, f].sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora)) } : d))
+                  }
                   onFilas={(filas) => guardarBorrador(filas, datos.fijas, lunes, usuarioId)}
                   onGuardada={() => {
                     borrarBorrador(lunes, usuarioId)
@@ -213,7 +207,6 @@ export function PlanillaPage() {
                   }}
                 />
               </>
-            )
           ) : cambiando ? (
             <EditorSemana
               key={lunes}
@@ -262,10 +255,16 @@ function PlanillaArmada({
   const [error, setError] = useState('')
   const [impresion, setImpresion] = useState('')
 
-  const incompletas = salidas.map((s) => ({ s, falta: faltaEnSalida(s) })).filter((x) => x.falta.length > 0)
+  const conFalta = salidas.map((s) => ({ s, falta: faltaEnSalida(s) })).filter((x) => x.falta.length > 0)
+  const incompletas = conFalta.filter(({ s }) => s.semana_id != null)
+  // Una salida suelta sin completar no frena la planilla de la semana: queda afuera y se avisa.
+  const sueltas = conFalta.filter(({ s }) => s.semana_id == null)
   const grupo = grupos.find((g) => g.id === grupoId)
   const titulo = tituloPlanilla(lunes, grupo?.nombre)
-  const filas = filasPlanilla(salidas, grupoId)
+  const filas = filasPlanilla(
+    salidas.filter((s) => !sueltas.some((x) => x.s.id === s.id)),
+    grupoId,
+  )
   const archivo = `planilla-${lunes}${grupo ? `-${grupo.nombre.toLowerCase().replace(/\s+/g, '-')}` : ''}`
 
   async function hacer(accion: () => Promise<void>, siFalla: string) {
@@ -292,14 +291,6 @@ function PlanillaArmada({
           {incompletas.map(({ s, falta }) => (
             <li key={s.id}>
               {DIAS[diaDe(s.fecha) - 1]} {horaCorta(s.hora)}, {s.conductor}: falta {falta.join(', ')}.
-              {s.semana_id == null && (
-                <>
-                  {' '}
-                  <Link to="/salidas" className="underline">
-                    Completarla en Salidas
-                  </Link>
-                </>
-              )}
             </li>
           ))}
         </ul>
@@ -344,6 +335,14 @@ function PlanillaArmada({
       {error && (
         <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
           {error}
+        </p>
+      )}
+      {sueltas.length > 0 && (
+        <p className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          No {sueltas.length === 1 ? 'aparece 1 salida suelta que está incompleta' : `aparecen ${sueltas.length} salidas sueltas que están incompletas`}.{' '}
+          <Link to="/salidas" className="underline">
+            Ver en Salidas
+          </Link>
         </p>
       )}
       <TablaPlanilla titulo={titulo} filas={filas} />

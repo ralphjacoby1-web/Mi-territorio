@@ -60,24 +60,40 @@ describe('Planilla', () => {
   it('no deja crear la semana hasta que están todas las salidas, y después la planilla se llena sola', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir()
-    const crear = await screen.findByRole('button', { name: 'Crear la semana' })
-    expect(crear).toBeDisabled()
-    expect(screen.getByText('0 de 2 salidas completas.')).toBeInTheDocument()
-
-    const [lunes, zoom] = screen.getAllByRole('article')
-    await user.selectOptions(within(zoom).getByLabelText('Conductor'), 'u-juan')
+    expect(await screen.findByText('0 de 2 salidas completas.')).toBeInTheDocument()
+    // Un día a la vez: el lunes muestra solo lo suyo.
+    const lunes = screen.getByRole('article')
     await user.selectOptions(within(lunes).getByLabelText('Conductor'), 'u-juan')
     await user.type(within(lunes).getByLabelText('Territorios'), '4-5')
-    expect(crear).toBeDisabled()
     // La esquina recomendada sale de las calles de los territorios y se guarda como lugar.
     await user.selectOptions(within(lunes).getByLabelText('Lugar de encuentro'), await within(lunes).findByRole('option', { name: 'Ayacucho y Mons' }))
     expect(rpc).toHaveBeenCalledWith('guardar_lugar_encuentro', expect.objectContaining({ p_nombre: 'Ayacucho y Mons' }))
-    expect(await screen.findByText('Las 2 salidas están completas.')).toBeInTheDocument()
-    await user.click(crear)
+    expect(await screen.findByRole('button', { name: 'Lunes, completo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Crear la semana' })).not.toBeInTheDocument()
+
+    // El martes no tiene salidas: sigue directo con el miércoles.
+    await user.click(screen.getByRole('button', { name: 'Seguir con el miércoles' }))
+    await user.selectOptions(screen.getByLabelText('Conductor'), 'u-juan')
+    expect(screen.getByText('Las 2 salidas están completas.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Crear la semana' }))
 
     const tabla = await screen.findByRole('table', { name: 'PROGRAMA DE PREDICACIÓN DEL 14 AL 20 DE DICIEMBRE' })
     expect(within(tabla).getByRole('row', { name: 'Lunes 18:00 Ayacucho y Mons Juan Pérez 1 4-5' })).toBeInTheDocument()
     expect(within(tabla).getByRole('row', { name: 'Miércoles 19:30 Zoom Juan Pérez Cong Teléfono' })).toBeInTheDocument()
+  })
+
+  it('la primera vez se cargan los horarios ahí mismo, día por día', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir({ fijas: [] })
+    await user.click(await screen.findByRole('button', { name: /Agregar un horario al lunes/ }))
+    const form = screen.getByRole('form', { name: 'Horario nuevo' })
+    await user.type(within(form).getByLabelText('¿A qué hora?'), '18:00')
+    await user.click(within(form).getByRole('button', { name: 'Grupo 1' }))
+    await user.click(within(form).getByRole('button', { name: 'Agregar horario' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_salida_fija', { p_id: null, p_dia: 1, p_hora: '18:00', p_toda: false, p_telefono: false, p_grupos: [1] })
+    expect(await screen.findByRole('heading', { name: '18:00 · Grupo 1' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Seguir con el martes' }))
+    expect(screen.getByText(/Este día no tiene salidas/)).toBeInTheDocument()
   })
 
   it('filtra por grupo', async () => {
@@ -95,12 +111,20 @@ describe('Planilla', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
+  it('una salida suelta sin completar no frena la planilla: queda afuera y avisa', async () => {
+    abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida, { ...salida, id: 95, semana_id: null, territorios: [] }] })
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    expect(screen.getByText(/No aparece 1 salida suelta/)).toBeInTheDocument()
+  })
+
   it('cambia el horario de esa semana sin tocar el fijo', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida] })
     await user.click(await screen.findByRole('button', { name: 'Cambiar la semana' }))
-    await user.clear(screen.getByLabelText('Hora'))
-    await user.type(screen.getByLabelText('Hora'), '17:00')
+    await user.click(screen.getByRole('button', { name: 'Cambiar hora o grupos' }))
+    await user.clear(screen.getByLabelText('Hora de esta semana'))
+    await user.type(screen.getByLabelText('Hora de esta semana'), '17:00')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByRole('row', { name: /Lunes 17:00/ })).toBeInTheDocument()
     expect(rpc).not.toHaveBeenCalledWith('guardar_salida_fija', expect.anything())

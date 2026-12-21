@@ -23,6 +23,7 @@ import {
   type Salida,
   type TerritorioPersonal,
 } from '../salidas/salidas'
+import { lunesDe, sumarDias } from '../planilla/planilla'
 import { boton, botonActivo, botonPeligro, botonPrincipal } from '../salidas/estilos'
 
 type Datos = {
@@ -173,15 +174,18 @@ export function SalidasPage() {
       {pestana === 'salidas' && vista.tipo === 'lista' && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-4">
+            <Link to={`/planilla?semana=${semanaPorArmar(datos.salidas)}`} className={`${botonPrincipal} inline-flex items-center`}>
+              Agregar salidas de la semana
+            </Link>
             <button
               type="button"
-              className={botonPrincipal}
+              className={boton}
               onClick={() => {
                 setMensaje(null)
                 setVista({ tipo: 'formulario', salida: null })
               }}
             >
-              Nueva salida
+              Una salida suelta
             </button>
             <label className="flex items-center gap-2 text-lg">
               <input
@@ -201,7 +205,7 @@ export function SalidasPage() {
               {mensaje.texto}
             </p>
           )}
-          {datos.salidas.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Nueva salida" para crear la primera.</p>}
+          {datos.salidas.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Agregar salidas de la semana" para empezar.</p>}
           <div className="flex flex-col gap-6">
             {[...porFecha].map(([fecha, salidas]) => (
               <section key={fecha} aria-label={fechaDeSalida(fecha)}>
@@ -252,4 +256,12 @@ export function SalidasPage() {
       )}
     </>
   )
+}
+
+/** El lunes de la primera semana, desde esta, que todavía no está armada. */
+function semanaPorArmar(salidas: Salida[]): string {
+  const armadas = new Set(salidas.filter((s) => s.semana_id != null).map((s) => lunesDe(s.fecha)))
+  let lunes = lunesDe(hoyLocal())
+  while (armadas.has(lunes)) lunes = sumarDias(lunes, 7)
+  return lunes
 }

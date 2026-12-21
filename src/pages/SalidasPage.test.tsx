@@ -96,7 +96,7 @@ describe('Salidas (encargado)', () => {
   it('crea una salida con conductor, grupos, lugar nuevo marcado en el mapa y territorios tocados', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, salidas: [salidaDeLuis] })
-    await user.click(await screen.findByRole('button', { name: 'Nueva salida' }))
+    await user.click(await screen.findByRole('button', { name: 'Una salida suelta' }))
 
     const form = screen.getByRole('form', { name: 'Nueva salida' })
     await user.clear(within(form).getByLabelText('Hora'))
@@ -129,7 +129,7 @@ describe('Salidas (encargado)', () => {
   it('pide el conductor antes de guardar', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email })
-    await user.click(await screen.findByRole('button', { name: 'Nueva salida' }))
+    await user.click(await screen.findByRole('button', { name: 'Una salida suelta' }))
     await user.click(screen.getByRole('button', { name: 'Crear salida' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Elegí quién conduce la salida.')
     expect(rpc).not.toHaveBeenCalledWith('guardar_salida', expect.anything())
@@ -143,7 +143,7 @@ describe('Salidas (encargado)', () => {
       salidas: [salidaDeLuis],
       personales: [{ territorio_id: 20, numero: 2, publicador_id: 1, publicador: 'Marta', fecha_entrega: hoy, fecha_devolucion: null }],
     })
-    await user.click(await screen.findByRole('button', { name: 'Nueva salida' }))
+    await user.click(await screen.findByRole('button', { name: 'Una salida suelta' }))
     await user.click(screen.getByRole('button', { name: 'Tocar el 3' }))
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
     expect(screen.getByText('El 3 ya está en la salida de las 09:30 de Luis Díaz.')).toBeInTheDocument()
