@@ -1,6 +1,6 @@
 -- Generado con scripts/generar-seed-territorios.mjs a partir de supabase/datos/territorios-norte-pinamar.geojson. No editar a mano.
--- Carga (o actualiza) los 134 territorios de la congregación Norte Pinamar.
--- Si la congregación no existe, la crea. Se puede correr más de una vez.
+-- Carga los 134 territorios de la congregación Norte Pinamar. Si la congregación no existe, la crea.
+-- Se puede correr más de una vez: actualiza solo los territorios que nunca se editaron desde la app.
 do $$
 declare
   cong int;
@@ -149,5 +149,6 @@ begin
   (133, null, '{"type":"Polygon","coordinates":[[[-56.8333,-37.079233],[-56.834076,-37.078604],[-56.834143,-37.077409],[-56.834275,-37.076561],[-56.834084,-37.076375],[-56.833392,-37.076229],[-56.831556,-37.07606],[-56.830601,-37.076048],[-56.830316,-37.076226],[-56.830007,-37.076209],[-56.829754,-37.076271],[-56.829703,-37.077126],[-56.829749,-37.077271],[-56.829896,-37.077432],[-56.83013,-37.077649],[-56.831295,-37.078458],[-56.831431,-37.078597],[-56.831515,-37.078736],[-56.831583,-37.078933],[-56.831683,-37.079521],[-56.832334,-37.079439],[-56.833147,-37.079287],[-56.8333,-37.079233]]]}'),
   (134, null, '{"type":"Polygon","coordinates":[[[-56.831684,-37.079528],[-56.831583,-37.078933],[-56.831515,-37.078736],[-56.831431,-37.078597],[-56.831295,-37.078458],[-56.83013,-37.077649],[-56.829896,-37.077432],[-56.829749,-37.077271],[-56.829703,-37.077126],[-56.829767,-37.076057],[-56.828585,-37.076126],[-56.827555,-37.076214],[-56.826519,-37.076423],[-56.826807,-37.077351],[-56.826832,-37.077474],[-56.826932,-37.077816],[-56.827102,-37.078142],[-56.828488,-37.080156],[-56.828828,-37.080016],[-56.829079,-37.079794],[-56.829412,-37.079748],[-56.829492,-37.079807],[-56.829662,-37.079778],[-56.829839,-37.079723],[-56.830009,-37.079718],[-56.830596,-37.079616],[-56.831271,-37.079585],[-56.831273,-37.079563],[-56.831684,-37.079528]]]}')
   ) as t (numero, nombre, geo)
-  on conflict (congregacion_id, numero) do update set limite = excluded.limite;
+  on conflict (congregacion_id, numero) do update set limite = excluded.limite
+  where public.territorios.limite_editado_en is null;
 end $$;

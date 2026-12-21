@@ -24,8 +24,8 @@ const filas = datos.features.map((f) => {
 })
 
 console.log(`-- Generado con scripts/generar-seed-territorios.mjs a partir de ${archivo}. No editar a mano.
--- Carga (o actualiza) los ${filas.length} territorios de la congregación ${congregacion}.
--- Si la congregación no existe, la crea. Se puede correr más de una vez.
+-- Carga los ${filas.length} territorios de la congregación ${congregacion}. Si la congregación no existe, la crea.
+-- Se puede correr más de una vez: actualiza solo los territorios que nunca se editaron desde la app.
 do $$
 declare
   cong int;
@@ -41,5 +41,6 @@ begin
   from (values
 ${filas.join(',\n')}
   ) as t (numero, nombre, geo)
-  on conflict (congregacion_id, numero) do update set limite = excluded.limite;
+  on conflict (congregacion_id, numero) do update set limite = excluded.limite
+  where public.territorios.limite_editado_en is null;
 end $$;`)

@@ -63,6 +63,10 @@ export function supabaseFalso({
     if (sinInternet) return { data: null, error: new Error('Failed to fetch') }
     if (funcion === 'territorios_mapa') return { data: territorios, error: null }
     if (funcion === 'guardar_limite_territorio' || funcion === 'quitar_limite_territorio') return { data: null, error: null }
+    if (funcion === 'restaurar_territorios') {
+      const copia = _args?.p_copia as { features?: unknown[] } | undefined
+      return { data: copia?.features?.length ?? 0, error: null }
+    }
     return { data: null, error: new Error(`No existe ${funcion}`) }
   })
 

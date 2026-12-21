@@ -157,6 +157,48 @@ describe('Mapa de territorios', () => {
     expect(await screen.findByText('1 territorio')).toBeInTheDocument()
   })
 
+  it('el encargado exporta una copia de todos los territorios', async () => {
+    const crear = vi.fn((_b: Blob) => 'blob:copia')
+    Object.assign(URL, { createObjectURL: crear, revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.click(screen.getByRole('button', { name: 'Exportar territorios' }))
+
+    expect(click).toHaveBeenCalled()
+    const copia = JSON.parse(await crear.mock.calls[0][0].text())
+    expect(copia.type).toBe('FeatureCollection')
+    expect(copia.features.map((f: { properties: { numero: number } }) => f.properties.numero)).toEqual([1, 2])
+    expect(copia.features[0].geometry).toEqual(territorios[0].limite)
+    expect(screen.getByText(/Se descargó territorios-congregacion-centro-.*\.geojson con 2 territorios/)).toBeInTheDocument()
+    click.mockRestore()
+  })
+
+  it('el encargado vuelve a cargar una copia después de confirmar', async () => {
+    const { rpc } = abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    const copia = {
+      type: 'FeatureCollection',
+      features: territorios.map((t) => ({ type: 'Feature', properties: { numero: t.numero }, geometry: t.limite })),
+    }
+    await user.upload(screen.getByLabelText('Cargar copia'), new File([JSON.stringify(copia)], 'copia.geojson'))
+    expect(await screen.findByText(/La copia trae 2 territorios/)).toBeInTheDocument()
+    expect(rpc).not.toHaveBeenCalledWith('restaurar_territorios', expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Sí, cargar la copia' }))
+    expect(rpc).toHaveBeenCalledWith('restaurar_territorios', { p_copia: copia })
+    expect(await screen.findByText('Se cargó la copia: 2 territorios.')).toBeInTheDocument()
+  })
+
+  it('avisa si el archivo no es una copia', async () => {
+    abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.upload(screen.getByLabelText('Cargar copia'), new File(['hola'], 'otra-cosa.json'))
+    expect(await screen.findByText('El archivo no es una copia de territorios (no se puede leer).')).toBeInTheDocument()
+  })
+
   it('sin territorios cargados lo dice', async () => {
     abrir({ cuentas: [encargado], sesionDe: encargado.email })
     expect(await screen.findByText('Tu congregación todavía no tiene territorios cargados.')).toBeInTheDocument()

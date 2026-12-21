@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import type { FeatureCollection } from 'geojson'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
 import { PanelFlotante } from '../mapa/PanelFlotante'
-import { cargarTerritorios, guardarLimite, quitarLimite, type Territorio } from '../mapa/territorios'
+import {
+  armarCopia,
+  cargarTerritorios,
+  guardarLimite,
+  leerCopia,
+  quitarLimite,
+  restaurarCopia,
+  type Territorio,
+} from '../mapa/territorios'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; territorios: Territorio[] }
 
@@ -40,6 +49,7 @@ export function MapaPage() {
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
   const [confirmarQuitar, setConfirmarQuitar] = useState(false)
   const [numeroNuevo, setNumeroNuevo] = useState('')
+  const [copiaPendiente, setCopiaPendiente] = useState<{ copia: FeatureCollection; cantidad: number } | null>(null)
   const control = useRef<ControlMapa>(null)
 
   useEffect(() => {
@@ -148,6 +158,53 @@ export function MapaPage() {
       volverAElegir()
     } catch (err) {
       setMensaje({ ok: false, texto: textoDeError(err) })
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  function exportar() {
+    const copia = armarCopia(territorios)
+    const nombre = auth.estado === 'con-sesion' ? (auth.perfil.congregacion?.nombre ?? 'congregacion') : 'congregacion'
+    const fecha = new Date()
+    const dia = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`
+    const archivo = `territorios-${nombre
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')}-${dia}.geojson`
+    const url = URL.createObjectURL(new Blob([JSON.stringify(copia)], { type: 'application/geo+json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = archivo
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setMensaje({ ok: true, texto: `Se descargó ${archivo} con ${copia.features.length} territorios. Guardalo en un lugar seguro.` })
+  }
+
+  async function elegirCopia(e: ChangeEvent<HTMLInputElement>) {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    try {
+      setCopiaPendiente(leerCopia(await archivo.text()))
+      setMensaje(null)
+    } catch (err) {
+      setCopiaPendiente(null)
+      setMensaje({ ok: false, texto: err instanceof Error ? err.message : 'No se pudo leer el archivo.' })
+    }
+  }
+
+  async function cargarCopia() {
+    if (!copiaPendiente) return
+    setGuardando(true)
+    try {
+      const cantidad = await restaurarCopia(auth.client, copiaPendiente.copia)
+      setEstado({ tipo: 'listo', territorios: await cargarTerritorios(auth.client) })
+      setMensaje({ ok: true, texto: `Se cargó la copia: ${cantidad} territorios.` })
+      setCopiaPendiente(null)
+    } catch (err) {
+      setMensaje({ ok: false, texto: textoDeError(err).replace('No se pudo guardar', 'No se pudo cargar la copia') })
     } finally {
       setGuardando(false)
     }
@@ -305,6 +362,34 @@ export function MapaPage() {
                         Dibujar territorio
                       </button>
                     </form>
+                    <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-700">
+                      <p className="mb-2 text-sm font-semibold">Copia de seguridad</p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button type="button" className={botonChico} disabled={guardando} onClick={exportar}>
+                          Exportar territorios
+                        </button>
+                        <label className={`${botonChico} flex cursor-pointer items-center justify-center text-center`}>
+                          Cargar copia
+                          <input type="file" accept=".geojson,.json,.csv,application/geo+json,application/json,text/csv" className="sr-only" onChange={elegirCopia} />
+                        </label>
+                      </div>
+                      {copiaPendiente && (
+                        <div role="alertdialog" aria-label="Confirmar copia" className="mt-2 rounded-xl bg-amber-50 p-2 dark:bg-amber-950">
+                          <p className="mb-2 text-sm">
+                            La copia trae {copiaPendiente.cantidad} territorios. Se van a reemplazar sus límites por los del archivo. Los que no
+                            están en el archivo quedan como están. ¿Seguir?
+                          </p>
+                          <div className="flex gap-1.5">
+                            <button type="button" className={botonChicoActivo} disabled={guardando} onClick={cargarCopia}>
+                              {guardando ? 'Cargando…' : 'Sí, cargar la copia'}
+                            </button>
+                            <button type="button" className={botonChico} disabled={guardando} onClick={() => setCopiaPendiente(null)}>
+                              No
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
 
