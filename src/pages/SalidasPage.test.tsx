@@ -237,7 +237,7 @@ describe('Salidas (encargado)', () => {
 
   it('el conductor no entra a armar salidas', async () => {
     abrir('/salidas', { cuentas: [conductor], sesionDe: conductor.email })
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
   })
 })
 

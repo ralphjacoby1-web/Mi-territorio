@@ -189,6 +189,6 @@ describe('Planilla', () => {
 
   it('el conductor no entra', async () => {
     abrir({ cuentas: [conductor], sesionDe: conductor.email })
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
   })
 })

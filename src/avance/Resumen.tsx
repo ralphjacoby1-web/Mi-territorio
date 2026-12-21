@@ -13,7 +13,7 @@ export function Resumen({ territorios }: { territorios: TerritorioEnSalida[] }) 
             <span className="font-semibold">Territorio {territorio.numero}:</span>{' '}
             {faltan === 0 ? 'completo ✓' : `${hechas.size} de ${total} cuadras hechas, ${faltan === 1 ? 'falta 1' : `faltan ${faltan}`}`}
             {faltan > 0 && <span className="text-suave"> ({listas} de {manzanas.length} manzanas completas)</span>}
-            <span className="mt-1 block h-2 overflow-hidden rounded-full bg-borde">
+            <span className="mt-1 block h-2 overflow-hidden rounded-full bg-relieve">
               <span className="block h-full bg-green-600" style={{ width: `${total ? (100 * hechas.size) / total : 0}%` }} />
             </span>
           </li>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
@@ -146,7 +147,6 @@ export function PlanillaPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Planilla</h1>
       <div role="tablist" aria-label="Qué ver" className={pestanas}>
         {(['planilla', 'horarios'] as const).map((p) => (
           <button key={p} type="button" role="tab" aria-selected={pestana === p} onClick={() => setPestana(p)} className={clasePestana(pestana === p)}>
@@ -344,17 +344,20 @@ function PlanillaArmada({
         </p>
       )}
       <TablaPlanilla titulo={titulo} filas={filas} />
-      {impresion && (
-        <img
-          src={impresion}
-          alt=""
-          className="hoja-impresion"
-          onLoad={() => {
-            window.print()
-            setImpresion('')
-          }}
-        />
-      )}
+      {/* Fuera de la ventana: adentro, la hoja quedaría recortada a su tamaño. */}
+      {impresion &&
+        createPortal(
+          <img
+            src={impresion}
+            alt=""
+            className="hoja-impresion"
+            onLoad={() => {
+              window.print()
+              setImpresion('')
+            }}
+          />,
+          document.body,
+        )}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onCambiar} className={boton}>
           Cambiar la semana

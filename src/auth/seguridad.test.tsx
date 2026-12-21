@@ -51,7 +51,7 @@ describe('cierre de sesión por inactividad', () => {
     try {
       hace(8 * DIA)
       const { unmount } = abrir(conSesion().client)
-      expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
       unmount()
       hace(31 * DIA)
       abrir(conSesion().client)
@@ -64,18 +64,18 @@ describe('cierre de sesión por inactividad', () => {
   it('se cierra sola con la app abierta, y usarla la mantiene', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     abrir(conSesion().client)
-    await screen.findByRole('heading', { name: 'Hola, Juan' })
+    await screen.findByRole('heading', { name: 'Mapa de territorios' })
     await act(() => vi.advanceTimersByTimeAsync(110 * MINUTO))
     fireEvent.pointerDown(document.body)
     await act(() => vi.advanceTimersByTimeAsync(110 * MINUTO))
-    expect(screen.getByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(12 * MINUTO))
     expect(await screen.findByText(MENSAJES.inactividad)).toBeInTheDocument()
   })
 
   it('al despertar la compu, el primer movimiento no revive una sesión vencida', async () => {
     abrir(conSesion().client)
-    await screen.findByRole('heading', { name: 'Hola, Juan' })
+    await screen.findByRole('heading', { name: 'Mapa de territorios' })
     // La compu durmió: pasó el tiempo pero el reloj de la página no corrió.
     const ahora = Date.now()
     vi.spyOn(Date, 'now').mockReturnValue(ahora + 3 * HORA)
@@ -93,7 +93,7 @@ describe('datos en el dispositivo', () => {
     localStorage.setItem('mi-territorio:tema', 'dark')
     abrir(conSesion().client)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Tu cuenta' }))
+    await user.click(await screen.findByRole('button', { name: 'Expandir el menú' }))
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     await screen.findByPlaceholderText('Tu usuario')
     expect(Object.keys(localStorage).sort()).toEqual(['mi-territorio:marcas:u-otro:1', 'mi-territorio:tema'])

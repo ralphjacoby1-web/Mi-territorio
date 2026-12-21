@@ -69,7 +69,6 @@ export function AvisosPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Avisos</h1>
       <div role="tablist" aria-label="Qué ver" className={pestanas}>
         <button type="button" role="tab" aria-selected={!resueltos} onClick={() => ver(false)} className={clasePestana(!resueltos)}>
           Pendientes

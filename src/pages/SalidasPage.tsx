@@ -117,7 +117,6 @@ export function SalidasPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Salidas y asignaciones</h1>
 
 
       {vista.tipo === 'lista' && (

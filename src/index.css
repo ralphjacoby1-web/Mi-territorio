@@ -2,7 +2,8 @@
 @import "@fontsource-variable/geist/wght.css";
 
 /* El modo oscuro lo decide la clase "dark" de <html> (botón de modo claro/oscuro), no solo el sistema. */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Adentro de una tarjeta de contraste es al revés: negra en modo claro, blanca en modo oscuro. */
+@custom-variant dark (&:where(.dark:not(.contraste *), .dark *:not(.contraste *), :root:not(.dark) .contraste *));
 
 /* Compu: el menú va al costado. Un celular acostado es ancho pero bajo, y sigue con el menú abajo. */
 @custom-variant compu (@media (min-width: 768px) and (min-height: 560px));
@@ -22,39 +23,48 @@
 :root {
   --fondo: #f1f1f1;
   --tarjeta: #ffffff;
-  --relieve: #f4f4f4;
-  --borde: #e3e3e3;
+  --relieve: #f1f1f1;
+  --borde: #ececec;
   --control: #bdbdbd;
   --texto: #161616;
-  --suave: #5a5a5a;
+  --suave: #505050;
   --primario: #161616;
   --sobre-primario: #ffffff;
   --vidrio: rgb(255 255 255 / 0.78);
   --vidrio-borde: rgb(0 0 0 / 0.12);
   --vidrio-elegido: rgb(0 0 0 / 0.1);
+  --ventana: rgb(226 226 226 / 0.8);
   /* Lo que ocupa el menú flotante, para que nada quede tapado. */
   --menu-abajo: 76px;
   --menu-costado: 0px;
 }
 .dark {
   --fondo: #0e0e0e;
-  --tarjeta: #181818;
-  --relieve: #232323;
-  --borde: #262626;
-  --control: #454545;
+  --tarjeta: #0c0c0c;
+  --relieve: #1f1f1f;
+  --borde: #1b1b1b;
+  --control: #4a4a4a;
   --texto: #f5f5f5;
-  --suave: #a6a6a6;
+  --suave: #b4b4b4;
   --primario: #f5f5f5;
   --sobre-primario: #141414;
   --vidrio: rgb(34 34 34 / 0.76);
   --vidrio-borde: rgb(255 255 255 / 0.16);
   --vidrio-elegido: rgb(255 255 255 / 0.17);
+  --ventana: rgb(42 42 42 / 0.8);
 }
 @media (min-width: 768px) and (min-height: 560px) {
   :root {
     --menu-abajo: 0px;
     --menu-costado: 84px;
   }
+  :root:has(.menu-expandido) {
+    --menu-costado: 264px;
+  }
+}
+/* Adentro de una ventana no hay menú que esquivar. */
+.ventana-contenido {
+  --menu-abajo: 0px;
 }
 
 /* Todo menos el login, que conserva su propio diseño. */
@@ -63,6 +73,32 @@
   color: var(--texto);
   font-family: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   accent-color: var(--primario);
+}
+
+/* Tarjeta con los colores del otro modo, para lo que tiene que resaltar en una ventana. */
+.contraste {
+  --tarjeta: #0c0c0c;
+  --relieve: #262626;
+  --borde: #0c0c0c;
+  --control: #5a5a5a;
+  --texto: #f5f5f5;
+  --suave: #b4b4b4;
+  --primario: #f5f5f5;
+  --sobre-primario: #141414;
+  color: var(--texto);
+  color-scheme: dark;
+  accent-color: var(--primario);
+}
+.dark .contraste {
+  --tarjeta: #ffffff;
+  --relieve: #ececec;
+  --borde: #ffffff;
+  --control: #bdbdbd;
+  --texto: #161616;
+  --suave: #505050;
+  --primario: #161616;
+  --sobre-primario: #ffffff;
+  color-scheme: light;
 }
 
 /* Vidrio esmerilado: el menú y lo que flota sobre el mapa. */

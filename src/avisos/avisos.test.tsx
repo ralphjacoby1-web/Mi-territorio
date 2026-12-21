@@ -77,7 +77,7 @@ describe('bandeja de avisos', () => {
 
   it('el conductor no tiene campanita ni bandeja', async () => {
     abrir('/avisos', { cuentas: [conductor], sesionDe: conductor.email, avisos })
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Avisos/ })).not.toBeInTheDocument()
   })
 })

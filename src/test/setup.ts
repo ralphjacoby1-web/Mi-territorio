@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
+
+// El mapa está de fondo en todas las pantallas y Leaflet necesita un navegador de verdad.
+vi.mock('../mapa/MapaTerritorios', () => ({ MapaTerritorios: () => null }))
 
 afterEach(() => {
   cleanup()

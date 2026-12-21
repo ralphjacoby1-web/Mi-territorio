@@ -1,37 +1,36 @@
-import { Navigate, Outlet } from 'react-router'
+import type { ReactNode } from 'react'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import type { Rol } from '../auth/perfil'
 import { EnviarPendientes } from '../avance/EnviarPendientes'
 import { MenuFlotante } from '../MenuFlotante'
-import type { Rol } from '../auth/perfil'
+import { MapaPage } from './MapaPage'
 
-/** angosta: para leer; ancha: listas con un mapa al lado; entera: el mapa ocupa toda la pantalla. */
-export type Medida = 'angosta' | 'ancha' | 'entera'
-
-/** El lugar del menú flotante queda libre: abajo en el celular, a la izquierda en la compu. */
-const MARGENES = 'px-4 pt-6 pb-[calc(var(--menu-abajo)+24px)] compu:pr-6 compu:pl-[calc(var(--menu-costado)+20px)]'
-const CLASES: Record<Medida, string> = {
-  angosta: `${MARGENES} mx-auto max-w-5xl`,
-  ancha: MARGENES,
-  entera: '',
-}
-
-/** Deja pasar solo si hay sesión (y, si se pide, solo a ciertos roles). */
-export function RutaProtegida({ roles, medida = 'angosta' }: { roles?: Rol[]; medida?: Medida }) {
+/** Con sesión, el mapa está siempre de fondo y cada pantalla se abre como una ventana encima. */
+export function RutaProtegida() {
   const auth = useAuth()
+  const { pathname } = useLocation()
 
   if (auth.estado === 'cargando') return <Cargando />
   if (auth.estado === 'sin-sesion') return <Navigate to="/login" replace />
-  if (roles && !roles.includes(auth.perfil.rol)) return <Navigate to="/" replace />
 
   return (
-    <div className="app min-h-screen">
-      <main className={CLASES[medida]}>
-        <EnviarPendientes />
+    <div className="app fixed inset-0 overflow-hidden">
+      <EnviarPendientes />
+      <main>
+        <MapaPage alFrente={pathname === '/'} />
         <Outlet />
       </main>
       <MenuFlotante perfil={auth.perfil} />
     </div>
   )
+}
+
+/** Deja pasar solo a ciertos roles; a los demás los manda al mapa. */
+export function SoloRoles({ roles, children }: { roles: Rol[]; children: ReactNode }) {
+  const auth = useAuth()
+  if (auth.estado !== 'con-sesion') return null
+  return roles.includes(auth.perfil.rol) ? children : <Navigate to="/" replace />
 }
 
 export function Cargando() {
