@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { Perfil } from '../auth/perfil'
 import { sumarDias, type SalidaFija } from '../planilla/planilla'
@@ -34,6 +34,8 @@ export function supabaseFalso({
   entregados = [],
   avance = [],
   noVisitar = [],
+  entranCon = {},
+  funcionUsuarios = true,
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -48,8 +50,8 @@ export function supabaseFalso({
   salidas?: Salida[]
   lugares?: Lugar[]
   grupos?: { id: number; nombre: string }[]
-  /** Los usuarios activos de la congregación (para elegir conductor). */
-  conductores?: { id: string; nombre: string; rol: string }[]
+  /** Los usuarios de la congregación (activos si no se aclara). */
+  conductores?: { id: string; nombre: string; rol: string; activo?: boolean }[]
   personales?: TerritorioPersonal[]
   publicadores?: { id: number; nombre: string }[]
   /** Lo que devuelve salidas_fijas_lista. */
@@ -67,7 +69,13 @@ export function supabaseFalso({
   /** Lo que devuelve avance_salida, para cualquier salida. */
   avance?: Avance[]
   noVisitar?: NoVisitar[]
+  /** Con qué usuario entra cada uno, por id. */
+  entranCon?: Record<string, string>
+  /** false: la Edge Function "usuarios" todavía no se publicó. */
+  funcionUsuarios?: boolean
 } = {}) {
+  const listaUsuarios = conductores.map((c) => ({ activo: true, ...c }))
+  const usuariosDeAcceso = { ...entranCon }
   const listaAvance = avance.map((x) => ({ ...x }))
   const listaNoVisitar = [...noVisitar]
   const listaFijas = [...fijas]
@@ -112,13 +120,24 @@ export function supabaseFalso({
     if (tabla === 'semanas') return tablaSemanas()
     if (tabla === 'no_visitar') return tablaSimple(listaNoVisitar)
     let id: string | undefined
+    let soloActivos = false
     const consulta = {
       select: () => consulta,
-      eq: (_columna: string, valor: string) => {
-        id = valor
+      eq: (columna: string, valor: string) => {
+        if (columna === 'activo') soloActivos = true
+        else id = valor
         return consulta
       },
-      order: async () => ({ data: [...conductores], error: null }),
+      order: async () => ({ data: listaUsuarios.filter((u) => u.activo || !soloActivos).map((u) => ({ ...u })), error: null }),
+      update: (cambios: object) => ({
+        eq: (_columna: string, valor: string) => ({
+          select: async () => {
+            const fila = listaUsuarios.find((u) => u.id === valor)
+            if (fila) Object.assign(fila, cambios)
+            return { data: fila ? [{ id: valor }] : [], error: null }
+          },
+        }),
+      }),
       maybeSingle: async () => {
         if (sinInternet) return { data: null, error: new Error('Failed to fetch') }
         const cuenta = cuentas.find((c) => c.perfil?.id === id)
@@ -431,11 +450,30 @@ export function supabaseFalso({
     return { data: null, error: new Error(`No existe ${funcion}`) }
   })
 
+  /** Imita la Edge Function "usuarios" (la de verdad se prueba en funcion.test.ts). */
+  const invoke = vi.fn(async (_funcion: string, { body }: { body: Record<string, string> }) => {
+    if (!funcionUsuarios) return { data: null, error: new FunctionsFetchError(new TypeError('Failed to fetch')) }
+    if (body.accion === 'lista') {
+      return { data: { usuarios: Object.entries(usuariosDeAcceso).map(([id, u]) => ({ id, usuario: u })) }, error: null }
+    }
+    if (body.accion === 'contrasena') return { data: { id: body.id, usuario: usuariosDeAcceso[body.id] }, error: null }
+    if (Object.values(usuariosDeAcceso).includes(body.usuario)) {
+      const respuesta = Response.json({ error: `Ya existe el usuario "${body.usuario}". Elegí otro.` }, { status: 409 })
+      return { data: null, error: new FunctionsHttpError(respuesta) }
+    }
+    const id = `u-${proximoId++}`
+    listaUsuarios.push({ id, nombre: body.nombre, rol: body.rol, activo: true })
+    usuariosDeAcceso[id] = body.usuario
+    return { data: { id, usuario: body.usuario }, error: null }
+  })
+
   return {
-    client: { auth, from, rpc } as unknown as SupabaseClient,
+    client: { auth, from, rpc, functions: { invoke } } as unknown as SupabaseClient,
     auth,
     from,
     rpc,
+    invoke,
+    usuarios: listaUsuarios,
     tipos: listaTipos,
     salidas: listaSalidas,
     pedidos: listaPedidos,
