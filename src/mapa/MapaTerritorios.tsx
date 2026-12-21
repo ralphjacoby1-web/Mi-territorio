@@ -268,7 +268,13 @@ export function MapaTerritorios({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numeroEditado, herramienta, territorios, edicion.tipo, dibujos])
 
-  return <div ref={contenedor} className={className} aria-label="Mapa de territorios" />
+  // Leaflet le agrega sus propias clases al div del mapa; si React le cambiara el className las borraría
+  // (y, entre otras cosas, el fondo de calles dejaría de verse). Por eso el tamaño va en un div de afuera.
+  return (
+    <div className={className}>
+      <div ref={contenedor} className="h-full w-full rounded-[inherit]" aria-label="Mapa de territorios" />
+    </div>
+  )
 }
 
 const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersection: false, continueDrawing: false }
