@@ -19,9 +19,8 @@ export const MENU: Record<Rol, OpcionMenu[]> = {
     { ruta: '/usuarios', titulo: 'Usuarios', descripcion: 'Conductores y encargados de la congregación.', entrega: 4 },
   ],
   conductor: [
-    { ruta: '/mis-salidas', titulo: 'Mis salidas', descripcion: 'Tus salidas, el lugar de encuentro y cómo llegar.', entrega: 2 },
+    { ruta: '/mis-salidas', titulo: 'Mis salidas', descripcion: 'Tus salidas, cómo llegar y pedir un territorio extra.', entrega: 2 },
     { ruta: '/mapa', titulo: 'Mapa de territorios', descripcion: 'Ver los territorios y marcar las cuadras hechas.', entrega: 1 },
-    { ruta: '/pedidos', titulo: 'Pedir territorio extra', descripcion: 'Si se terminó el territorio, pedí otro.', entrega: 3 },
   ],
 }
 

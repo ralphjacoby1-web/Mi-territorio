@@ -8,6 +8,7 @@ import { InicioPage } from './pages/InicioPage'
 import { LoginPage } from './pages/LoginPage'
 import { MapaPage } from './pages/MapaPage'
 import { MisSalidasPage } from './pages/MisSalidasPage'
+import { PedidosPage } from './pages/PedidosPage'
 import { PlanillaPage } from './pages/PlanillaPage'
 import { ProximamentePage } from './pages/ProximamentePage'
 import { RutaProtegida } from './pages/RutaProtegida'
@@ -19,6 +20,7 @@ const PANTALLAS_LISTAS: Record<string, ReactNode> = {
   '/mapa': <MapaPage />,
   '/salidas': <SalidasPage />,
   '/planilla': <PlanillaPage />,
+  '/pedidos': <PedidosPage />,
   '/mis-salidas': <MisSalidasPage />,
 }
 

@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
 import { CerrarSalida } from '../historial/CerrarSalida'
 import { DIAS_MISMA_FRANJA, sePuedeCerrar } from '../historial/historial'
+import { PedirExtra } from '../pedidos/PedirExtra'
 import { sumarDias } from '../planilla/planilla'
 import { CambiarLugar } from '../salidas/CambiarLugar'
 import { MapaSalida } from '../salidas/MapaSalida'
@@ -68,11 +69,11 @@ export function MisSalidasPage() {
     }
   }, [auth.client, usuarioId, traer])
 
-  async function recargar() {
+  const recargar = useCallback(async () => {
     const nuevas = await traer()
     guardarMisSalidas(usuarioId, nuevas)
     setEstado({ tipo: 'listo', salidas: nuevas, sinInternet: false })
-  }
+  }, [traer, usuarioId])
 
   const todas = estado.tipo === 'listo' ? estado.salidas : []
   const salidas = proximas(todas)
@@ -179,6 +180,7 @@ export function MisSalidasPage() {
                       // Sin internet no se puede guardar el cambio ni avisarle al encargado.
                       onCambiarLugar={sinInternet ? null : () => void empezarCambio(s)}
                     />
+                    <PedirExtra salida={s} territorios={territorios} onAprobado={recargar} />
                     <CerrarSalida salida={s} onCambio={recargar} />
                   </TarjetaSalida>
                 </li>
