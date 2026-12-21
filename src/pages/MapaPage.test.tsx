@@ -104,9 +104,9 @@ describe('Mapa de territorios', () => {
     const { rpc } = abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
-    expect(screen.getByText('Tocá el territorio que querés corregir, o dibujá uno nuevo.')).toBeInTheDocument()
+    expect(screen.getByText('Tocá el territorio que querés corregir, o buscalo por número.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
-    expect(screen.getByRole('heading', { name: 'Editando el territorio 2' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Editando el 2' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Borrar lados' }))
@@ -117,6 +117,14 @@ describe('Mapa de territorios', () => {
     expect(rpc).toHaveBeenCalledWith('guardar_limite_territorio', { p_numero: 2, p_limite: editado })
     expect(await screen.findByText('Se guardó el territorio 2.')).toBeInTheDocument()
     expect(screen.getByTestId('mapa')).toHaveAttribute('data-edicion', 'elegir')
+
+    await user.click(screen.getByRole('button', { name: 'Achicar el panel' }))
+    expect(screen.queryByPlaceholderText('Número nuevo')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Agrandar el panel' }))
+    expect(screen.getByPlaceholderText('Número nuevo')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Terminar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar mapa' })).toBeInTheDocument()
   })
 
   it('el encargado dibuja un territorio nuevo', async () => {
@@ -130,7 +138,7 @@ describe('Mapa de territorios', () => {
     await user.clear(screen.getByPlaceholderText('Número nuevo'))
     await user.type(screen.getByPlaceholderText('Número nuevo'), '3')
     await user.click(screen.getByRole('button', { name: 'Dibujar territorio' }))
-    expect(screen.getByRole('heading', { name: 'Dibujando el territorio 3' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Dibujando el 3' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Mover un vértice' }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(rpc).toHaveBeenCalledWith('guardar_limite_territorio', { p_numero: 3, p_limite: editado })

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
+import { PanelFlotante } from '../mapa/PanelFlotante'
 import { cargarTerritorios, guardarLimite, quitarLimite, type Territorio } from '../mapa/territorios'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; territorios: Territorio[] }
@@ -17,8 +18,11 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
   { id: 'borrar-arista', nombre: 'Borrar lados', ayuda: 'Tocá un lado para borrarlo: sus dos vértices se juntan en uno.' },
 ]
 
-const boton =
-  'min-h-11 rounded-full border border-neutral-300 px-4 py-2 text-base font-medium disabled:opacity-40 dark:border-neutral-700'
+const botonChico =
+  'min-h-10 rounded-xl border border-neutral-300 px-2 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-neutral-700'
+const botonChicoActivo =
+  'min-h-10 rounded-xl bg-neutral-900 px-2 py-1.5 text-sm font-medium text-white disabled:opacity-40 dark:bg-neutral-50 dark:text-neutral-900'
+const campo = 'w-full min-w-0 rounded-xl border border-neutral-300 px-3 py-1.5 text-base dark:border-neutral-700 dark:bg-neutral-900'
 const botonPrincipal =
   'min-h-11 rounded-full bg-neutral-900 px-5 py-2 text-base font-medium text-white disabled:opacity-40 dark:bg-neutral-50 dark:text-neutral-900'
 
@@ -149,6 +153,13 @@ export function MapaPage() {
     }
   }
 
+  function terminar() {
+    setEdicion({ tipo: 'nada' })
+    setCambiado(false)
+    setConfirmarQuitar(false)
+    setAviso('')
+  }
+
   function deshacer() {
     control.current?.deshacerCambios()
     setCambiado(false)
@@ -167,22 +178,17 @@ export function MapaPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {esEncargado && estado.tipo === 'listo' && (
+          {esEncargado && estado.tipo === 'listo' && edicion.tipo === 'nada' && (
             <button
               type="button"
-              className={edicion.tipo === 'nada' ? botonPrincipal : boton}
+              className={botonPrincipal}
               onClick={() => {
-                if (edicion.tipo === 'nada') {
-                  setEdicion({ tipo: 'elegir' })
-                  setMensaje(null)
-                } else {
-                  setEdicion({ tipo: 'nada' })
-                  setCambiado(false)
-                  setConfirmarQuitar(false)
-                }
+                setEdicion({ tipo: 'elegir' })
+                setMensaje(null)
+                setAviso('')
               }}
             >
-              {edicion.tipo === 'nada' ? 'Editar mapa' : 'Terminar edición'}
+              Editar mapa
             </button>
           )}
           <Link to="/" className="text-lg underline">
@@ -201,138 +207,178 @@ export function MapaPage() {
         <p className="text-xl">Tu congregación todavía no tiene territorios cargados.</p>
       )}
 
-      {edicion.tipo !== 'nada' && (
-        <section aria-label="Edición del mapa" className="mb-3 rounded-2xl border border-neutral-300 p-4 dark:border-neutral-700">
-          {edicion.tipo === 'elegir' && (
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <p className="text-lg">Tocá el territorio que querés corregir, o dibujá uno nuevo.</p>
-              <form onSubmit={dibujarNuevo} className="flex flex-wrap gap-2">
-                <label htmlFor="numero-nuevo" className="sr-only">
-                  Número del territorio nuevo
-                </label>
-                <input
-                  id="numero-nuevo"
-                  inputMode="numeric"
-                  placeholder="Número nuevo"
-                  value={numeroNuevo}
-                  onChange={(e) => setNumeroNuevo(e.target.value)}
-                  className="w-36 rounded-full border border-neutral-300 px-4 py-2 text-lg dark:border-neutral-700 dark:bg-neutral-900"
-                />
-                <button type="submit" className={boton}>
-                  Dibujar territorio
-                </button>
-              </form>
-            </div>
-          )}
-
-          {editando && (
-            <>
-              <h2 className="mb-2 text-xl font-semibold">
-                {edicion.tipo === 'dibujar' ? `Dibujando el territorio ${editando.numero}` : `Editando el territorio ${editando.numero}`}
-              </h2>
-              {edicion.tipo === 'dibujar' && !cambiado && (
-                <p className="mb-2 text-lg">Tocá el mapa para poner cada vértice y terminá tocando el primero.</p>
-              )}
-              <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Herramienta">
-                {HERRAMIENTAS.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    aria-pressed={editando.herramienta === h.id}
-                    className={editando.herramienta === h.id ? botonPrincipal : boton}
-                    onClick={() => setEdicion({ ...editando, herramienta: h.id })}
-                  >
-                    {h.nombre}
-                  </button>
-                ))}
-              </div>
-              <p className="mb-3 text-base text-neutral-600 dark:text-neutral-400">
-                {HERRAMIENTAS.find((h) => h.id === editando.herramienta)?.ayuda} Los vértices se pegan a los de los territorios
-                vecinos para que los bordes coincidan.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className={botonPrincipal} disabled={!cambiado || guardando} onClick={guardar}>
-                  {guardando ? 'Guardando…' : 'Guardar'}
-                </button>
-                <button type="button" className={boton} disabled={!cambiado || guardando} onClick={deshacer}>
-                  Deshacer cambios
-                </button>
-                <button type="button" className={boton} disabled={guardando} onClick={volverAElegir}>
-                  {cambiado ? 'Salir sin guardar' : 'Elegir otro'}
-                </button>
-                {edicion.tipo === 'editar' && !confirmarQuitar && (
-                  <button
-                    type="button"
-                    className={`${boton} text-red-700 dark:text-red-400`}
-                    disabled={guardando}
-                    onClick={() => setConfirmarQuitar(true)}
-                  >
-                    Quitar del mapa
-                  </button>
-                )}
-              </div>
-              {edicion.tipo === 'editar' && confirmarQuitar && (
-                <div role="alertdialog" aria-label="Confirmar" className="mt-3 rounded-xl bg-red-50 p-3 dark:bg-red-950">
-                  <p className="mb-2 text-lg">
-                    ¿Quitar el territorio {edicion.numero} del mapa? Su historial de salidas se guarda y lo podés volver a dibujar con el
-                    mismo número.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className={`${botonPrincipal} bg-red-700 dark:bg-red-400`} disabled={guardando} onClick={quitar}>
-                      Sí, quitarlo
-                    </button>
-                    <button type="button" className={boton} onClick={() => setConfirmarQuitar(false)}>
-                      No
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-          {mensaje && (
-            <p role={mensaje.ok ? 'status' : 'alert'} className={`mt-3 text-lg ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
-              {mensaje.texto}
-            </p>
-          )}
-        </section>
-      )}
-
       {estado.tipo === 'listo' && (territorios.length > 0 || edicion.tipo !== 'nada') && (
         <>
-          <form onSubmit={buscar} className="mb-3 flex flex-wrap gap-2">
-            <label htmlFor="buscar-territorio" className="sr-only">
-              Número de territorio
-            </label>
-            <input
-              id="buscar-territorio"
-              inputMode="numeric"
-              placeholder="Número de territorio"
-              value={buscado}
-              onChange={(e) => setBuscado(e.target.value)}
-              className="w-48 rounded-full border border-neutral-300 px-4 py-2 text-lg dark:border-neutral-700 dark:bg-neutral-900"
+          {edicion.tipo === 'nada' && (
+            <>
+              <form onSubmit={buscar} className="mb-3 flex flex-wrap gap-2">
+                <label htmlFor="buscar-territorio" className="sr-only">
+                  Número de territorio
+                </label>
+                <input
+                  id="buscar-territorio"
+                  inputMode="numeric"
+                  placeholder="Número de territorio"
+                  value={buscado}
+                  onChange={(e) => setBuscado(e.target.value)}
+                  className="w-48 rounded-full border border-neutral-300 px-4 py-2 text-lg dark:border-neutral-700 dark:bg-neutral-900"
+                />
+                <button type="submit" className="rounded-full bg-neutral-900 px-5 py-2 text-lg font-medium text-white dark:bg-neutral-50 dark:text-neutral-900">
+                  Ver
+                </button>
+                {enfocado != null && (
+                  <button
+                    type="button"
+                    onClick={() => setEnfocado(null)}
+                    className="rounded-full border border-neutral-300 px-5 py-2 text-lg dark:border-neutral-700"
+                  >
+                    Ver todos
+                  </button>
+                )}
+              </form>
+              {aviso && <p className="mb-2 text-lg text-red-700 dark:text-red-400">{aviso}</p>}
+            </>
+          )}
+          {/* Al editar, el mapa ocupa toda la pantalla y las opciones van en un cuadro que se mueve. */}
+          <div className={edicion.tipo === 'nada' ? 'relative' : 'fixed inset-0 z-[1000] bg-white dark:bg-neutral-950'}>
+            <MapaTerritorios
+              territorios={territorios}
+              enfocado={enfocado}
+              onElegir={elegir}
+              edicion={edicion}
+              onCambio={alCambiar}
+              control={control}
+              className={edicion.tipo === 'nada' ? 'h-[70vh] min-h-[420px] w-full rounded-2xl' : 'h-full w-full'}
             />
-            <button type="submit" className="rounded-full bg-neutral-900 px-5 py-2 text-lg font-medium text-white dark:bg-neutral-50 dark:text-neutral-900">
-              Ver
-            </button>
-            {enfocado != null && edicion.tipo === 'nada' && (
-              <button
-                type="button"
-                onClick={() => setEnfocado(null)}
-                className="rounded-full border border-neutral-300 px-5 py-2 text-lg dark:border-neutral-700"
+            {edicion.tipo !== 'nada' && (
+              <PanelFlotante
+                titulo={
+                  edicion.tipo === 'dibujar'
+                    ? `Dibujando el ${edicion.numero}`
+                    : edicion.tipo === 'editar'
+                      ? `Editando el ${edicion.numero}`
+                      : 'Editar mapa'
+                }
+                acciones={
+                  <button
+                    type="button"
+                    onClick={terminar}
+                    className="min-h-10 rounded-full px-3 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  >
+                    Terminar
+                  </button>
+                }
               >
-                Ver todos
-              </button>
+                {edicion.tipo === 'elegir' && (
+                  <>
+                    <p className="mb-2 text-sm">Tocá el territorio que querés corregir, o buscalo por número.</p>
+                    <form onSubmit={buscar} className="mb-3 flex gap-2">
+                      <label htmlFor="buscar-territorio" className="sr-only">
+                        Número de territorio
+                      </label>
+                      <input
+                        id="buscar-territorio"
+                        inputMode="numeric"
+                        placeholder="Número de territorio"
+                        value={buscado}
+                        onChange={(e) => setBuscado(e.target.value)}
+                        className={campo}
+                      />
+                      <button type="submit" className={botonChico}>
+                        Ver
+                      </button>
+                    </form>
+                    {aviso && <p className="mb-2 text-sm text-red-700 dark:text-red-400">{aviso}</p>}
+                    <form onSubmit={dibujarNuevo} className="flex gap-2">
+                      <label htmlFor="numero-nuevo" className="sr-only">
+                        Número del territorio nuevo
+                      </label>
+                      <input
+                        id="numero-nuevo"
+                        inputMode="numeric"
+                        placeholder="Número nuevo"
+                        value={numeroNuevo}
+                        onChange={(e) => setNumeroNuevo(e.target.value)}
+                        className={campo}
+                      />
+                      <button type="submit" className={botonChico}>
+                        Dibujar territorio
+                      </button>
+                    </form>
+                  </>
+                )}
+
+                {editando && (
+                  <>
+                    {edicion.tipo === 'dibujar' && !cambiado && (
+                      <p className="mb-2 text-sm">Tocá el mapa para poner cada vértice y terminá tocando el primero.</p>
+                    )}
+                    <div className="mb-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Herramienta">
+                      {HERRAMIENTAS.map((h) => (
+                        <button
+                          key={h.id}
+                          type="button"
+                          aria-pressed={editando.herramienta === h.id}
+                          className={editando.herramienta === h.id ? botonChicoActivo : botonChico}
+                          onClick={() => setEdicion({ ...editando, herramienta: h.id })}
+                        >
+                          {h.nombre}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mb-2 text-sm text-neutral-600 dark:text-neutral-400">
+                      {HERRAMIENTAS.find((h) => h.id === editando.herramienta)?.ayuda}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button type="button" className={botonChicoActivo} disabled={!cambiado || guardando} onClick={guardar}>
+                        {guardando ? 'Guardando…' : 'Guardar'}
+                      </button>
+                      <button type="button" className={botonChico} disabled={!cambiado || guardando} onClick={deshacer}>
+                        Deshacer cambios
+                      </button>
+                      <button type="button" className={botonChico} disabled={guardando} onClick={volverAElegir}>
+                        {cambiado ? 'Salir sin guardar' : 'Elegir otro'}
+                      </button>
+                      {edicion.tipo === 'editar' && !confirmarQuitar && (
+                        <button
+                          type="button"
+                          className={`${botonChico} text-red-700 dark:text-red-400`}
+                          disabled={guardando}
+                          onClick={() => setConfirmarQuitar(true)}
+                        >
+                          Quitar del mapa
+                        </button>
+                      )}
+                    </div>
+                    {edicion.tipo === 'editar' && confirmarQuitar && (
+                      <div role="alertdialog" aria-label="Confirmar" className="mt-2 rounded-xl bg-red-50 p-2 dark:bg-red-950">
+                        <p className="mb-2 text-sm">
+                          ¿Quitar el territorio {edicion.numero} del mapa? Su historial se guarda y lo podés volver a dibujar con el mismo
+                          número.
+                        </p>
+                        <div className="flex gap-1.5">
+                          <button type="button" className={`${botonChicoActivo} bg-red-700 dark:bg-red-400`} disabled={guardando} onClick={quitar}>
+                            Sí, quitarlo
+                          </button>
+                          <button type="button" className={botonChico} onClick={() => setConfirmarQuitar(false)}>
+                            No
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+                {mensaje && (
+                  <p
+                    role={mensaje.ok ? 'status' : 'alert'}
+                    className={`mt-2 text-sm ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
+                  >
+                    {mensaje.texto}
+                  </p>
+                )}
+              </PanelFlotante>
             )}
-          </form>
-          {aviso && <p className="mb-2 text-lg text-red-700 dark:text-red-400">{aviso}</p>}
-          <MapaTerritorios
-            territorios={territorios}
-            enfocado={enfocado}
-            onElegir={elegir}
-            edicion={edicion}
-            onCambio={alCambiar}
-            control={control}
-          />
+          </div>
         </>
       )}
     </>
