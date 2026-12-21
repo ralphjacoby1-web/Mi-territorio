@@ -90,7 +90,8 @@ edición, el mapa se puede filtrar y pintar por tipo.
 
 ### Planilla semanal
 
-En **Planilla**, la pestaña **Horarios fijos** tiene los días y horas que se repiten. Cada semana se
+En **Salidas**, **Agregar salidas de la semana** va día por día con todas las salidas de cada uno; ahí mismo se
+agregan los horarios que se repiten (también están en **Planilla > Horarios fijos**). Cada semana se
 completa entera (conductor, grupos, territorios y lugar de cada salida) y se guarda toda junta: si a
 una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
 sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.

@@ -1,11 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { cargarCalles, esquinasRecomendadas, type Calles, type Esquina } from '../calles/calles'
 import type { Territorio } from '../mapa/territorios'
 import { boton, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
 import { MapaSalida } from '../salidas/MapaSalida'
 import { fechaDeSalida, guardarLugar, textoDeError, type Grupo, type Lugar, type Persona, type TerritorioPersonal } from '../salidas/salidas'
-import { faltaEnFila, guardarSemana, leerNumeros, type FilaSemana } from './planilla'
+import {
+  DIAS,
+  diaDe,
+  faltaEnFila,
+  filaDeFija,
+  grupoCorto,
+  guardarFija,
+  guardarSemana,
+  leerNumeros,
+  ordenarGrupos,
+  sumarDias,
+  type DatosFija,
+  type FilaSemana,
+  type SalidaFija,
+} from './planilla'
 import { SelectorGrupos } from './SelectorGrupos'
 
 type Props = {
@@ -19,12 +33,14 @@ type Props = {
   conductores: Persona[]
   personales: TerritorioPersonal[]
   onFilas?: (filas: FilaSemana[]) => void
+  /** Se agregó un horario fijo desde acá. */
+  onFijaNueva?: (f: SalidaFija) => void
   onLugarNuevo: (l: Lugar) => void
   onGuardada: () => void
   onCancelar?: () => void
 }
 
-/** Se completan todas las salidas de la semana y se guardan juntas. */
+/** Se completan las salidas de la semana, un día a la vez, y se guardan todas juntas. */
 export function EditorSemana({
   lunes,
   nueva,
@@ -35,12 +51,19 @@ export function EditorSemana({
   conductores,
   personales,
   onFilas,
+  onFijaNueva,
   onLugarNuevo,
   onGuardada,
   onCancelar,
 }: Props) {
   const auth = useAuth()
   const [filas, setFilas] = useState(filasIniciales)
+  const [primeraVez] = useState(filasIniciales.length === 0)
+  const [dia, setDia] = useState(() => {
+    const primera = filasIniciales.find((f) => faltaEnFila(f).length > 0) ?? filasIniciales[0]
+    return primera ? diaDe(primera.fecha) : 1
+  })
+  const arriba = useRef<HTMLDivElement>(null)
   const [calles, setCalles] = useState<Calles | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -58,7 +81,7 @@ export function EditorSemana({
 
   const numeroAId = useMemo(() => new Map(territorios.map((t) => [t.numero, t.id])), [territorios])
   const completas = filas.filter((f) => faltaEnFila(f).length === 0).length
-  const lista = completas === filas.length
+  const lista = filas.length > 0 && completas === filas.length
 
   async function guardar() {
     setError('')
@@ -72,36 +95,109 @@ export function EditorSemana({
     }
   }
 
-  const fechas = [...new Set(filas.map((f) => f.fecha))]
+  const dias = DIAS.map((nombre, i) => {
+    const numero = i + 1
+    const delDia = filas.filter((f) => diaDe(f.fecha) === numero)
+    return { numero, nombre, filas: delDia, completas: delDia.filter((f) => faltaEnFila(f).length === 0).length }
+  })
+  const actual = dias[dia - 1]
+  // La primera vez se pasa por los siete días para cargar los horarios; después, solo por los que tienen salida.
+  const recorrido = dias.filter((d) => primeraVez || d.filas.length > 0)
+  const siguiente = recorrido.find((d) => d.numero > dia) ?? recorrido.find((d) => d.numero !== dia && d.completas < d.filas.length)
+  const anterior = recorrido.findLast((d) => d.numero < dia)
+
+  function irAlDia(numero: number) {
+    setDia(numero)
+    arriba.current?.scrollIntoView?.({ block: 'start' })
+  }
+
+  async function agregarHorario(h: DatosFija) {
+    const id = await guardarFija(auth.client, h)
+    const fija: SalidaFija = {
+      id,
+      dia: h.dia,
+      hora: h.hora,
+      toda_congregacion: h.toda,
+      por_telefono: h.telefono,
+      grupos: h.toda ? [] : grupos.filter((g) => h.grupos.includes(g.id)),
+    }
+    setFilas([...filas, filaDeFija(fija, lunes)].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)))
+    onFijaNueva?.(fija)
+  }
 
   return (
-    <div className="flex flex-col gap-6">
-      {fechas.map((fecha) => (
-        <section key={fecha} aria-label={fechaDeSalida(fecha)}>
-          <h2 className="mb-2 text-2xl font-bold">{fechaDeSalida(fecha)}</h2>
-          <div className="grid gap-3 xl:grid-cols-2">
-            {filas
-              .filter((f) => f.fecha === fecha)
-              .map((f) => (
-                <EditorFila
-                  key={f.clave}
-                  fila={f}
-                  otras={filas.filter((o) => o.clave !== f.clave)}
-                  {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo }}
-                  onCambiar={(c) => cambiar(f.clave, c)}
-                />
-              ))}
-          </div>
-        </section>
-      ))}
+    <div ref={arriba} className="flex flex-col gap-5">
+      <nav aria-label="Días de la semana" className="grid grid-cols-7 gap-1 sm:gap-2">
+        {dias.map((d) => {
+          const lista = d.filas.length > 0 && d.completas === d.filas.length
+          const estado = d.filas.length === 0 ? 'sin salidas' : lista ? 'completo' : `${d.completas} de ${d.filas.length}`
+          return (
+            <button
+              key={d.numero}
+              type="button"
+              aria-label={`${d.nombre}, ${estado}`}
+              aria-current={d.numero === dia ? 'step' : undefined}
+              onClick={() => irAlDia(d.numero)}
+              className={`flex min-h-14 flex-col items-center justify-center rounded-xl border text-base font-semibold ${
+                d.numero === dia
+                  ? 'border-violet-700 bg-violet-700 text-white'
+                  : lista
+                    ? 'border-green-600 bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200'
+                    : 'border-neutral-300 dark:border-neutral-700'
+              } ${d.filas.length === 0 && d.numero !== dia ? 'text-neutral-500 dark:text-neutral-400' : ''}`}
+            >
+              <span className="sm:hidden">{d.nombre.slice(0, 3)}</span>
+              <span className="hidden sm:inline">{d.nombre}</span>
+              <span className="text-sm font-normal">{d.filas.length === 0 ? '–' : lista ? '✓' : `${d.completas}/${d.filas.length}`}</span>
+            </button>
+          )
+        })}
+      </nav>
+
+      <section aria-label={actual.nombre} className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
+        {actual.filas.length === 0 && (
+          <p className="text-lg">
+            {nueva ? 'Este día no tiene salidas. Si hay, agregá el horario; si no, seguí con el próximo día.' : 'Este día no tiene salidas.'}
+          </p>
+        )}
+        <div className="grid items-start gap-3 xl:grid-cols-2">
+          {actual.filas.map((f) => (
+            <EditorFila
+              key={f.clave}
+              fila={f}
+              otras={filas.filter((o) => o.clave !== f.clave)}
+              {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo }}
+              onCambiar={(c) => cambiar(f.clave, c)}
+            />
+          ))}
+        </div>
+        {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onAgregar={agregarHorario} />}
+      </section>
 
       <div className="sticky bottom-0 z-[600] -mx-3 flex flex-wrap items-center gap-3 border-t border-neutral-200 bg-white px-3 py-3 sm:-mx-5 sm:px-5 dark:border-neutral-800 dark:bg-neutral-950">
-        <p role="status" className="text-lg font-medium">
-          {lista ? `Las ${filas.length} salidas están completas.` : `${completas} de ${filas.length} salidas completas.`}
+        <p role="status" className="w-full text-lg font-medium sm:w-auto">
+          {filas.length === 0
+            ? 'Todavía no hay salidas.'
+            : lista
+              ? `Las ${filas.length} salidas están completas.`
+              : `${completas} de ${filas.length} salidas completas.`}
         </p>
-        <button type="button" disabled={!lista || guardando} onClick={() => void guardar()} className={botonPrincipal}>
-          {guardando ? 'Guardando…' : nueva ? 'Crear la semana' : 'Guardar cambios'}
-        </button>
+        {anterior && (
+          <button type="button" onClick={() => irAlDia(anterior.numero)} className={boton}>
+            Volver
+          </button>
+        )}
+        {siguiente && (
+          <button type="button" onClick={() => irAlDia(siguiente.numero)} className={lista ? boton : botonPrincipal}>
+            Seguir con el {siguiente.nombre.toLowerCase()}
+          </button>
+        )}
+        {lista && (
+          <button type="button" disabled={guardando} onClick={() => void guardar()} className={botonPrincipal}>
+            {guardando ? 'Guardando…' : nueva ? 'Crear la semana' : 'Guardar cambios'}
+          </button>
+        )}
         {onCancelar && (
           <button type="button" onClick={onCancelar} className={boton}>
             Cancelar
@@ -114,6 +210,87 @@ export function EditorSemana({
         )}
       </div>
     </div>
+  )
+}
+
+/** Suma un horario al día que se está completando. Queda para todas las semanas. */
+function AgregarHorario({ dia, grupos, onAgregar }: { dia: number; grupos: Grupo[]; onAgregar: (h: DatosFija) => Promise<void> }) {
+  const [abierto, setAbierto] = useState(false)
+  const [hora, setHora] = useState('')
+  const [toda, setToda] = useState(false)
+  const [elegidos, setElegidos] = useState<number[]>([])
+  const [telefono, setTelefono] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+
+  if (!abierto)
+    return (
+      <button type="button" onClick={() => setAbierto(true)} className={`${boton} self-start`}>
+        + Agregar un horario al {DIAS[dia - 1].toLowerCase()}
+      </button>
+    )
+
+  async function agregar(e: FormEvent) {
+    e.preventDefault()
+    if (!hora) return setError('Poné la hora.')
+    if (!toda && elegidos.length === 0) return setError('Elegí los grupos, o toda la congregación.')
+    setError('')
+    setGuardando(true)
+    try {
+      await onAgregar({ id: null, dia, hora, toda, telefono, grupos: elegidos })
+      setAbierto(false)
+      setHora('')
+      setToda(false)
+      setElegidos([])
+      setTelefono(false)
+    } catch (err) {
+      setError(textoDeError(err))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <form onSubmit={agregar} aria-label="Horario nuevo" className={`${tarjeta} flex flex-col gap-3`}>
+      <label className={`${etiqueta} max-w-44`}>
+        ¿A qué hora?
+        <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
+      </label>
+      <p className="text-lg font-medium">¿Quiénes van?</p>
+      <SelectorGrupos
+        grupos={grupos}
+        toda={toda}
+        elegidos={elegidos}
+        onCambiar={(c) => {
+          setToda(c.toda)
+          setElegidos(c.grupos)
+        }}
+      />
+      <Telefono activo={telefono} onCambiar={setTelefono} />
+      <p className="text-base text-neutral-600 dark:text-neutral-400">Este horario queda para todas las semanas.</p>
+      {error && (
+        <p role="alert" className="text-base text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={guardando} className={botonPrincipal}>
+          Agregar horario
+        </button>
+        <button type="button" onClick={() => setAbierto(false)} className={boton}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function Telefono({ activo, onCambiar }: { activo: boolean; onCambiar: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-lg">
+      <input type="checkbox" className="size-5" checked={activo} onChange={(e) => onCambiar(e.target.checked)} />
+      Por teléfono (Zoom, sin territorio)
+    </label>
   )
 }
 
@@ -147,6 +324,7 @@ function EditorFila({
   const [nombre, setNombre] = useState('')
   const [direccion, setDireccion] = useState('')
   const [error, setError] = useState('')
+  const [abierta, setAbierta] = useState(!fila.toda && fila.grupos.length === 0)
 
   const inexistentes = leerNumeros(texto).filter((n) => !territorios.some((t) => t.numero === n))
   const clave = fila.territorios.join('-')
@@ -195,27 +373,35 @@ function EditorFila({
 
   return (
     <article aria-label={`Salida del ${fechaDeSalida(fila.fecha)} a las ${fila.hora || 'sin hora'}`} className={`${tarjeta} flex flex-col gap-3`}>
-      <div className="grid grid-cols-[145px_1fr] gap-3">
-        <label className={etiqueta}>
-          Hora
-          <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
-        </label>
-        <label className={etiqueta}>
-          Conductor
-          <select value={fila.conductorId} onChange={(e) => onCambiar({ conductorId: e.target.value })} className={campo}>
-            <option value="">Elegí quién conduce</option>
-            {conductores.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xl font-bold">
+          {fila.hora || 'Sin hora'} · {quienes(fila, grupos)}
+          {fila.telefono && ' · Por teléfono'}
+        </h3>
+        <button type="button" aria-expanded={abierta} onClick={() => setAbierta(!abierta)} className={boton}>
+          {abierta ? 'Listo' : 'Cambiar hora o grupos'}
+        </button>
       </div>
-      <SelectorGrupos grupos={grupos} toda={fila.toda} elegidos={fila.grupos} onCambiar={onCambiar} />
-      <label className="flex items-center gap-2 text-lg">
-        <input type="checkbox" className="size-5" checked={fila.telefono} onChange={(e) => onCambiar({ telefono: e.target.checked })} />
-        Por teléfono (Zoom, sin territorio)
+      {abierta && (
+        <div className="flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
+          <label className={`${etiqueta} max-w-44`}>
+            Hora de esta semana
+            <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
+          </label>
+          <SelectorGrupos grupos={grupos} toda={fila.toda} elegidos={fila.grupos} onCambiar={onCambiar} />
+          <Telefono activo={fila.telefono} onCambiar={(telefono) => onCambiar({ telefono })} />
+        </div>
+      )}
+      <label className={etiqueta}>
+        Conductor
+        <select value={fila.conductorId} onChange={(e) => onCambiar({ conductorId: e.target.value })} className={campo}>
+          <option value="">Elegí quién conduce</option>
+          {conductores.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre}
+            </option>
+          ))}
+        </select>
       </label>
       {!fila.telefono && (
         <>
@@ -327,4 +513,11 @@ function EditorFila({
       </p>
     </article>
   )
+}
+
+function quienes(fila: FilaSemana, grupos: Grupo[]): string {
+  if (fila.toda) return 'Toda la congregación'
+  const elegidos = ordenarGrupos(grupos.filter((g) => fila.grupos.includes(g.id)))
+  if (elegidos.length === 0) return 'Sin grupos'
+  return `${elegidos.length === 1 ? 'Grupo' : 'Grupos'} ${elegidos.map((g) => grupoCorto(g.nombre)).join('-')}`
 }

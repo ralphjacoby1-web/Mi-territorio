@@ -12,6 +12,8 @@ export type SalidaFija = {
   grupos: Grupo[]
 }
 
+export type DatosFija = { id: number | null; dia: number; hora: string; toda: boolean; telefono: boolean; grupos: number[] }
+
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 /** Lo que se completa de cada salida al armar la semana. */
@@ -216,7 +218,7 @@ export async function cargarFijas(client: SupabaseClient): Promise<SalidaFija[]>
 
 export async function guardarFija(
   client: SupabaseClient,
-  f: { id: number | null; dia: number; hora: string; toda: boolean; telefono: boolean; grupos: number[] },
+  f: DatosFija,
 ): Promise<number> {
   const { data, error } = await client.rpc('guardar_salida_fija', {
     p_id: f.id,
