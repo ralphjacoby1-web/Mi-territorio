@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { EnlaceAvance } from '../avance/EnlaceAvance'
 import { CerrarSalida } from '../historial/CerrarSalida'
 import { DIAS_MISMA_FRANJA, sePuedeCerrar } from '../historial/historial'
 import { PedirExtra } from '../pedidos/PedirExtra'
@@ -133,6 +134,7 @@ export function MisSalidasPage() {
               <li key={s.id}>
                 <p className="mb-1 text-xl font-semibold">{fechaDeSalida(s.fecha)}</p>
                 <TarjetaSalida salida={s} mostrarConductor={false}>
+                  <EnlaceAvance salida={s}>Marcar cuadras</EnlaceAvance>
                   <CerrarSalida salida={s} onCambio={recargar} />
                 </TarjetaSalida>
               </li>
@@ -181,6 +183,7 @@ export function MisSalidasPage() {
                       onCambiarLugar={sinInternet ? null : () => void empezarCambio(s)}
                     />
                     <PedirExtra salida={s} territorios={territorios} onAprobado={recargar} />
+                    <EnlaceAvance salida={s}>Marcar cuadras</EnlaceAvance>
                     <CerrarSalida salida={s} onCambio={recargar} />
                   </TarjetaSalida>
                 </li>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/auth-context'
+import { ResumenAlCerrar } from '../avance/Resumen'
 import { boton, botonActivo, botonPrincipal } from '../salidas/estilos'
 import { textoDeError, type Salida } from '../salidas/salidas'
 import { cerrarSalida, reabrirSalida, sePuedeCerrar } from './historial'
@@ -55,6 +56,7 @@ export function CerrarSalida({ salida, onCambio }: { salida: Salida; onCambio: (
 
   return (
     <div className="mt-3 flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
+      <ResumenAlCerrar salidaId={salida.id} fecha={salida.fecha} />
       <p className="text-lg font-medium">¿Qué territorios se trabajaron?</p>
       <p className="text-base text-neutral-600 dark:text-neutral-400">Tocá los que no se hicieron para sacarlos. Si se hizo una parte, dejalo marcado.</p>
       <div className="flex flex-wrap gap-2">

@@ -4,6 +4,7 @@ import type { Perfil } from '../auth/perfil'
 import { sumarDias, type SalidaFija } from '../planilla/planilla'
 import type { Aviso } from '../avisos/avisos'
 import type { Pedido } from '../pedidos/pedidos'
+import type { Avance, NoVisitar } from '../avance/avance'
 import type { Trabajo } from '../historial/historial'
 import type { Lugar, Salida, TerritorioPersonal } from '../salidas/salidas'
 
@@ -31,6 +32,8 @@ export function supabaseFalso({
   avisos = [],
   pedidos = [],
   entregados = [],
+  avance = [],
+  noVisitar = [],
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -61,7 +64,12 @@ export function supabaseFalso({
   pedidos?: Pedido[]
   /** Lo que devuelve territorios_entregados: ids de territorios. */
   entregados?: number[]
+  /** Lo que devuelve avance_salida, para cualquier salida. */
+  avance?: Avance[]
+  noVisitar?: NoVisitar[]
 } = {}) {
+  const listaAvance = avance.map((x) => ({ ...x }))
+  const listaNoVisitar = [...noVisitar]
   const listaFijas = [...fijas]
   const listaSemanas = [...semanas]
   const listaAvisos = [...avisos]
@@ -101,6 +109,7 @@ export function supabaseFalso({
     if (tabla === 'pedidos_extra') return tablaSimple(listaPedidos)
     if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
     if (tabla === 'semanas') return tablaSemanas()
+    if (tabla === 'no_visitar') return tablaSimple(listaNoVisitar)
     let id: string | undefined
     const consulta = {
       select: () => consulta,
@@ -313,6 +322,33 @@ export function supabaseFalso({
       if (a.p_aprobar && s >= 0) listaSalidas[s] = { ...listaSalidas[s], territorios: [...listaSalidas[s].territorios, { id: p.territorio_id, numero: p.numero }] }
       return { data: null, error: null }
     }
+    if (funcion === 'avance_salida') return { data: listaAvance.map((x) => ({ ...x })), error: null }
+    if (funcion === 'marcar_cuadras') {
+      const t = listaAvance.find((x) => x.territorio_id === a.p_territorio)
+      if (!t) return { data: null, error: { code: '22023', message: 'Ese territorio ya no es de esta salida.' } }
+      const claves = (a.p_cuadras as string[]).map((c) => `${(a.p_manzana as { clave: string }).clave}/${c}`)
+      t.hechas = [...t.hechas.filter((c) => !claves.includes(c)), ...(a.p_hechas ? claves : [])]
+      return { data: null, error: null }
+    }
+    if (funcion === 'no_visitar_lista') return { data: listaNoVisitar.filter((n) => (a.p_territorios as number[]).includes(n.territorio_id)), error: null }
+    if (funcion === 'guardar_no_visitar') {
+      const yo = actual?.perfil
+      const anterior = listaNoVisitar.find((n) => n.id === a.p_id)
+      const fila: NoVisitar = {
+        id: anterior?.id ?? proximoId++,
+        territorio_id: a.p_territorio as number,
+        direccion: a.p_direccion as string,
+        nota: (a.p_nota as string) || null,
+        fecha: anterior?.fecha ?? (a.p_fecha as string),
+        cargado_por: anterior?.cargado_por ?? yo?.id ?? '',
+        autor: anterior?.autor ?? yo?.nombre ?? '',
+        lat: a.p_lat as number,
+        lng: a.p_lng as number,
+      }
+      if (anterior) listaNoVisitar[listaNoVisitar.indexOf(anterior)] = fila
+      else listaNoVisitar.push(fila)
+      return { data: fila.id, error: null }
+    }
     if (funcion === 'historial_territorio') return { data: historial[a.p_territorio as number] ?? [], error: null }
     if (funcion === 'salidas_fijas_lista') return { data: [...listaFijas].sort((x, y) => x.dia - y.dia || x.hora.localeCompare(y.hora)), error: null }
     if (funcion === 'guardar_salida_fija') {
@@ -403,6 +439,8 @@ export function supabaseFalso({
     lugares: listaLugares,
     avisos: listaAvisos,
     personales: listaPersonales,
+    avance: listaAvance,
+    noVisitar: listaNoVisitar,
   }
 }
 

@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { MENU } from './menu'
 import { AvisosPage } from './pages/AvisosPage'
+import { AvancePage } from './pages/AvancePage'
 import { FaltaConfigurar } from './pages/FaltaConfigurar'
 import { InicioPage } from './pages/InicioPage'
 import { LoginPage } from './pages/LoginPage'
@@ -54,6 +55,9 @@ export function Rutas() {
           <Route path={opcion.ruta} element={PANTALLAS_LISTAS[opcion.ruta] ?? <ProximamentePage opcion={opcion} />} />
         </Route>
       ))}
+      <Route element={<RutaProtegida ancha />}>
+        <Route path="/salida/:fecha/:id" element={<AvancePage />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
