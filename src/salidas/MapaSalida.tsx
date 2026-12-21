@@ -4,10 +4,12 @@ import 'leaflet/dist/leaflet.css'
 import type { Polygon } from 'geojson'
 import type { Territorio } from '../mapa/territorios'
 import type { Lugar } from './salidas'
+import type { Posicion } from './ubicacion'
 
 export const COLOR_ELEGIDO = '#7c3aed'
 const COLOR_LIBRE = '#64748b'
 const COLOR_OCUPADO = '#d97706'
+const COLOR_YO = '#2563eb'
 
 type Props = {
   territorios: Territorio[]
@@ -25,6 +27,10 @@ type Props = {
   puntoNuevo?: { lat: number; lng: number } | null
   /** Acerca el mapa a lo elegido (territorios y lugar) cada vez que cambia. */
   acercarALoElegido?: boolean
+  /** Dónde está el conductor: un punto azul que se va moviendo. */
+  yo?: Posicion | null
+  /** Cada vez que sube, el mapa se centra en el conductor. */
+  centrarEnYo?: number
   className?: string
 }
 
@@ -41,6 +47,8 @@ export function MapaSalida({
   onMarcarPunto,
   puntoNuevo = null,
   acercarALoElegido = false,
+  yo = null,
+  centrarEnYo = 0,
   className = 'h-[55vh] min-h-[360px] w-full rounded-2xl',
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
@@ -48,6 +56,7 @@ export function MapaSalida({
   const capas = useRef(new Map<number, L.Polygon>())
   const capaLugares = useRef<L.LayerGroup | null>(null)
   const yaEncuadrado = useRef(false)
+  const puntoYo = useRef<{ punto: L.CircleMarker; margen: L.Circle } | null>(null)
   const llamadas = useRef({ onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto, seleccionadosAlInicio: seleccionados })
   useEffect(() => {
     llamadas.current = { ...llamadas.current, onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto }
@@ -75,6 +84,7 @@ export function MapaSalida({
       observador.disconnect()
       m.remove()
       mapa.current = null
+      puntoYo.current = null
       porNumero.clear()
     }
   }, [])
@@ -169,7 +179,8 @@ export function MapaSalida({
   const claveEncuadre = `${seleccionados.join(',')}|${lugar?.lat},${lugar?.lng}|${territorios.length}`
   useEffect(() => {
     const m = mapa.current
-    if (!m || !acercarALoElegido) return
+    // Al marcar un punto nuevo el mapa se queda quieto: el dedo está justo ahí.
+    if (!m || !acercarALoElegido || puntoNuevo) return
     const limites = L.latLngBounds([])
     for (const n of seleccionados) {
       const capa = capas.current.get(n)
@@ -180,6 +191,40 @@ export function MapaSalida({
     // claveEncuadre resume lo que importa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveEncuadre, acercarALoElegido])
+
+  // Dónde está el conductor. La primera vez aleja el mapa lo justo para que se vea junto con el lugar de encuentro;
+  // después solo se mueve el punto, para no correrle el mapa mientras lo mira.
+  useEffect(() => {
+    const m = mapa.current
+    if (!m) return
+    if (!yo) {
+      puntoYo.current?.punto.remove()
+      puntoYo.current?.margen.remove()
+      puntoYo.current = null
+      return
+    }
+    if (puntoYo.current) {
+      puntoYo.current.punto.setLatLng([yo.lat, yo.lng])
+      puntoYo.current.margen.setLatLng([yo.lat, yo.lng]).setRadius(yo.precision)
+      return
+    }
+    const margen = L.circle([yo.lat, yo.lng], { radius: yo.precision, color: COLOR_YO, weight: 1, fillOpacity: 0.12, interactive: false }).addTo(m)
+    const punto = L.circleMarker([yo.lat, yo.lng], { radius: 9, color: '#ffffff', weight: 3, fillColor: COLOR_YO, fillOpacity: 1, interactive: false })
+      .bindTooltip('Vos', { permanent: true, direction: 'bottom', offset: [0, 8] })
+      .addTo(m)
+    puntoYo.current = { punto, margen }
+    const vista = L.latLngBounds([[yo.lat, yo.lng]])
+    if (lugar?.lat != null && lugar.lng != null) vista.extend([lugar.lat, lugar.lng])
+    m.fitBounds(vista, { padding: [50, 50], maxZoom: 17 })
+    // El lugar solo importa para el primer encuadre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yo])
+
+  useEffect(() => {
+    const m = mapa.current
+    const donde = puntoYo.current?.punto.getLatLng()
+    if (centrarEnYo && m && donde) m.setView(donde, Math.max(m.getZoom(), 17))
+  }, [centrarEnYo])
 
   useEffect(() => {
     const zona = mapa.current?.getContainer()

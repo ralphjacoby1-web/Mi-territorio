@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth-context'
 import { CerrarSalida } from '../historial/CerrarSalida'
 import { DIAS_MISMA_FRANJA, sePuedeCerrar } from '../historial/historial'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { AvisosCambioLugar } from '../salidas/AvisosCambioLugar'
 import { FormularioSalida } from '../salidas/FormularioSalida'
 import { TarjetaSalida } from '../salidas/TarjetaSalida'
 import { TerritoriosPersonales } from '../salidas/TerritoriosPersonales'
@@ -122,6 +123,8 @@ export function SalidasPage() {
           Volver al inicio
         </Link>
       </div>
+
+      {vista.tipo === 'lista' && <AvisosCambioLugar />}
 
       {vista.tipo === 'lista' && (
         <div role="tablist" aria-label="Qué ver" className="mb-5 flex flex-wrap gap-2">

@@ -26,6 +26,7 @@ export function supabaseFalso({
   fijas = [],
   semanas = [],
   historial = {},
+  avisos = [],
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -50,9 +51,12 @@ export function supabaseFalso({
   semanas?: { id: number; lunes: string }[]
   /** Lo que devuelve historial_territorio, por id de territorio. */
   historial?: Record<number, Trabajo[]>
+  /** Las notificaciones sin resolver del que entró. */
+  avisos?: { id: number; mensaje: string }[]
 } = {}) {
   const listaFijas = [...fijas]
   const listaSemanas = [...semanas]
+  const listaAvisos = [...avisos]
   const listaSalidas = [...salidas]
   const listaLugares = [...lugares]
   const listaGrupos = [...grupos]
@@ -84,7 +88,8 @@ export function supabaseFalso({
     if (tabla === 'tipos_territorio') return tablaTipos()
     if (tabla === 'grupos') return tablaSimple(listaGrupos)
     if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
-    if (tabla === 'salidas') return tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[])
+    if (tabla === 'salidas') return { ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]), update: cambiarLugar }
+    if (tabla === 'notificaciones') return tablaAvisos()
     if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
     if (tabla === 'semanas') return tablaSemanas()
     let id: string | undefined
@@ -147,6 +152,36 @@ export function supabaseFalso({
         return consulta
       },
       eq: async (_columna: string, valor: number) => responder(valor),
+    }
+    return consulta
+  }
+
+  /** salidas: update({ lugar_encuentro_id }).eq('id').select(), que solo toca las del que entró. */
+  function cambiarLugar(cambios: { lugar_encuentro_id: number }) {
+    return {
+      eq: (_columna: string, id: number) => ({
+        select: async () => {
+          const i = listaSalidas.findIndex((s) => s.id === id && s.conductor_id === usuario()?.id)
+          if (i < 0) return { data: [], error: null }
+          listaSalidas[i] = { ...listaSalidas[i], lugar: listaLugares.find((l) => l.id === cambios.lugar_encuentro_id) ?? null }
+          return { data: [{ id }], error: null }
+        },
+      }),
+    }
+  }
+
+  /** notificaciones: select().eq().eq().order() y update({ resuelta }).eq('id'). */
+  function tablaAvisos() {
+    const consulta = {
+      select: () => consulta,
+      eq: () => consulta,
+      order: async () => ({ data: [...listaAvisos], error: null }),
+      update: () => ({
+        eq: async (_columna: string, id: number) => {
+          listaAvisos.splice(0, listaAvisos.length, ...listaAvisos.filter((a) => a.id !== id))
+          return { error: null }
+        },
+      }),
     }
     return consulta
   }
@@ -329,6 +364,7 @@ export function supabaseFalso({
     tipos: listaTipos,
     salidas: listaSalidas,
     lugares: listaLugares,
+    avisos: listaAvisos,
     personales: listaPersonales,
   }
 }
