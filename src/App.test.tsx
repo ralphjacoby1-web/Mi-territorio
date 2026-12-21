@@ -94,8 +94,8 @@ describe('Mi territorio: login y menú', () => {
   })
 
   it('las pantallas que faltan dicen en qué entrega llegan', async () => {
-    abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client, '/planilla')
-    expect(await screen.findByText('Esta pantalla llega en la entrega 2.')).toBeInTheDocument()
+    abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client, '/pedidos')
+    expect(await screen.findByText('Esta pantalla llega en la entrega 3.')).toBeInTheDocument()
   })
 
   it('sin internet sigue adentro con el último perfil guardado', async () => {

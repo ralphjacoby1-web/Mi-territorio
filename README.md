@@ -33,11 +33,14 @@ pnpm lint
    - `20261225000000_respaldo_territorios.sql`: copias de los territorios y carga que no pisa lo editado.
    - `20261226000000_tipos_y_ficha.sql`: tipos de territorio propios de cada congregación y datos de la ficha.
    - `20261227000000_salidas_y_asignaciones.sql`: varios grupos por salida, lugares de encuentro con su punto, armar salidas enteras, "Mis salidas" y territorios personales (entregar y devolver).
+   - `20261228000000_planilla_semanal.sql`: horarios fijos, semanas que se guardan completas y planilla.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
    select id from congregaciones where nombre = 'Norte Pinamar';
    ```
+   Después, `supabase/seeds/salidas-fijas-norte-pinamar.sql` carga los 17 horarios que se repiten todas
+   las semanas (se pueden cambiar desde la app; si ya hay horarios cargados no toca nada).
 4. Copiá `.env.example` como `.env.local` y completalo con **Project Settings > API Keys**.
 5. Creá los usuarios de prueba (el primero de cada congregación tiene que ser encargado):
    ```bash
@@ -84,6 +87,17 @@ edición, el mapa se puede filtrar y pintar por tipo.
 
 **Ficha.** Al tocar un territorio aparece su ficha: número, tipo y la última vez que se trabajó
 (avisa si pasaron más de 4 meses).
+
+### Planilla semanal
+
+En **Planilla**, la pestaña **Horarios fijos** tiene los días y horas que se repiten. Cada semana se
+completa entera (conductor, grupos, territorios y lugar de cada salida) y se guarda toda junta: si a
+una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
+sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
+
+Los lugares de encuentro recomendados y las calles de la ficha salen de
+`public/datos/calles-norte-pinamar.json` (calles con nombre y esquinas de OpenStreetMap, vía Overture
+Maps, con coordenadas × 100.000), cruzado en la app con los límites guardados en Supabase.
 
 ### Probar los permisos
 

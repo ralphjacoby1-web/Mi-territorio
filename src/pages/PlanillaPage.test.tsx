@@ -1,0 +1,131 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Rutas } from '../App'
+import { AuthProvider } from '../auth/AuthProvider'
+import type { SalidaFija } from '../planilla/planilla'
+import type { Salida } from '../salidas/salidas'
+import { conductor, encargado, supabaseFalso } from '../test/supabase-falso'
+
+vi.mock('../salidas/MapaSalida', () => ({ MapaSalida: () => <div data-testid="mapa-salida" /> }))
+
+const limite = { type: 'Polygon', coordinates: [[[-56.86, -37.1], [-56.859, -37.1], [-56.859, -37.099], [-56.86, -37.099], [-56.86, -37.1]]] }
+const territorios = [4, 5].map((n) => ({ id: n * 10, numero: n, nombre: null, tipo: null, limite }))
+const conductores = [{ id: 'u-juan', nombre: 'Juan Pérez', rol: 'conductor' }]
+const grupos = [
+  { id: 1, nombre: 'Grupo 1' },
+  { id: 2, nombre: 'Grupo 2' },
+]
+const lugares = [{ id: 7, nombre: 'Salón', direccion: null, lat: -37.1, lng: -56.86 }]
+const fijas: SalidaFija[] = [
+  { id: 1, dia: 1, hora: '18:00:00', toda_congregacion: false, por_telefono: false, grupos: [grupos[0]] },
+  { id: 2, dia: 3, hora: '19:30:00', toda_congregacion: true, por_telefono: true, grupos: [] },
+]
+const salida: Salida = {
+  id: 90,
+  fecha: '2026-12-14',
+  hora: '18:00:00',
+  conductor_id: 'u-juan',
+  conductor: 'Juan Pérez',
+  lugar: lugares[0],
+  grupos: [grupos[0]],
+  territorios: [{ id: 40, numero: 4 }],
+  semana_id: 1,
+}
+
+function abrir(opciones: Parameters<typeof supabaseFalso>[0] = {}, ruta = '/planilla?semana=2026-12-16') {
+  const falso = supabaseFalso({ territorios, conductores, lugares, grupos, fijas, cuentas: [encargado], sesionDe: encargado.email, ...opciones })
+  const resultado = render(
+    <AuthProvider client={falso.client}>
+      <MemoryRouter initialEntries={[ruta]}>
+        <Rutas />
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+  return { ...falso, ...resultado }
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ nombres: ['Ayacucho', 'Mons'], calles: [], esquinas: [[0, 1, -5686000, -3710000]] }),
+    })),
+  )
+})
+
+describe('Planilla', () => {
+  it('no deja crear la semana hasta que están todas las salidas, y después la planilla se llena sola', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir()
+    const crear = await screen.findByRole('button', { name: 'Crear la semana' })
+    expect(crear).toBeDisabled()
+    expect(screen.getByText('0 de 2 salidas completas.')).toBeInTheDocument()
+
+    const [lunes, zoom] = screen.getAllByRole('article')
+    await user.selectOptions(within(zoom).getByLabelText('Conductor'), 'u-juan')
+    await user.selectOptions(within(lunes).getByLabelText('Conductor'), 'u-juan')
+    await user.type(within(lunes).getByLabelText('Territorios'), '4-5')
+    expect(crear).toBeDisabled()
+    // La esquina recomendada sale de las calles de los territorios y se guarda como lugar.
+    await user.selectOptions(within(lunes).getByLabelText('Lugar de encuentro'), await within(lunes).findByRole('option', { name: 'Ayacucho y Mons' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_lugar_encuentro', expect.objectContaining({ p_nombre: 'Ayacucho y Mons' }))
+    expect(await screen.findByText('Las 2 salidas están completas.')).toBeInTheDocument()
+    await user.click(crear)
+
+    const tabla = await screen.findByRole('table', { name: 'PROGRAMA DE PREDICACIÓN DEL 14 AL 20 DE DICIEMBRE' })
+    expect(within(tabla).getByRole('row', { name: 'Lunes 18:00 Ayacucho y Mons Juan Pérez 1 4-5' })).toBeInTheDocument()
+    expect(within(tabla).getByRole('row', { name: 'Miércoles 19:30 Zoom Juan Pérez Cong Teléfono' })).toBeInTheDocument()
+  })
+
+  it('filtra por grupo', async () => {
+    const user = userEvent.setup()
+    abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida, { ...salida, id: 91, grupos: [grupos[1]], hora: '19:00:00' }] })
+    await user.selectOptions(await screen.findByLabelText('Grupo'), '2')
+    expect(screen.getByRole('table', { name: /GRUPO 2$/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
+
+  it('si a una salida le falta algo no saca la planilla', async () => {
+    abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [{ ...salida, lugar: null }] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('hay salidas incompletas')
+    expect(screen.getByText(/Lunes 18:00, Juan Pérez: falta lugar de encuentro/)).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('cambia el horario de esa semana sin tocar el fijo', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida] })
+    await user.click(await screen.findByRole('button', { name: 'Cambiar la semana' }))
+    await user.clear(screen.getByLabelText('Hora'))
+    await user.type(screen.getByLabelText('Hora'), '17:00')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByRole('row', { name: /Lunes 17:00/ })).toBeInTheDocument()
+    expect(rpc).not.toHaveBeenCalledWith('guardar_salida_fija', expect.anything())
+  })
+
+  it('cambia un horario fijo', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir()
+    await user.click(await screen.findByRole('tab', { name: 'Horarios fijos' }))
+    await user.click(within(screen.getByRole('region', { name: 'Lunes' })).getByRole('button', { name: 'Cambiar' }))
+    await user.clear(screen.getByLabelText('Hora'))
+    await user.type(screen.getByLabelText('Hora'), '18:30')
+    await user.click(screen.getByRole('button', { name: 'Guardar horario' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_salida_fija', { p_id: 1, p_dia: 1, p_hora: '18:30', p_toda: false, p_telefono: false, p_grupos: [1] })
+    expect(await screen.findByText('18:30')).toBeInTheDocument()
+  })
+
+  it('una salida de la semana se cambia desde la planilla, no suelta', async () => {
+    abrir({ salidas: [{ ...salida, fecha: '2999-01-02' }] }, '/salidas')
+    expect(await screen.findByRole('link', { name: 'Cambiar en la planilla' })).toHaveAttribute('href', '/planilla?semana=2999-01-02')
+    expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+  })
+
+  it('el conductor no entra', async () => {
+    abrir({ cuentas: [conductor], sesionDe: conductor.email })
+    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+  })
+})

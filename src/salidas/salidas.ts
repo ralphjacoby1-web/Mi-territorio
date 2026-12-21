@@ -16,6 +16,11 @@ export type Salida = {
   lugar: Lugar | null
   grupos: Grupo[]
   territorios: { id: number; numero: number }[]
+  /** La semana de la que forma parte, si se armó desde la planilla. */
+  semana_id?: number | null
+  toda_congregacion?: boolean
+  /** Por teléfono (Zoom): sin lugar de encuentro ni territorios. */
+  por_telefono?: boolean
 }
 
 export type DatosSalida = {
@@ -62,9 +67,9 @@ export function fechaDeSalida(fecha: string, hoy = new Date()): string {
 
 export async function cargarSalidas(
   client: SupabaseClient,
-  { desde = hoyLocal(), soloMias = false }: { desde?: string | null; soloMias?: boolean } = {},
+  { desde = hoyLocal(), hasta = null, soloMias = false }: { desde?: string | null; hasta?: string | null; soloMias?: boolean } = {},
 ): Promise<Salida[]> {
-  const { data, error } = await client.rpc('salidas_lista', { p_desde: desde, p_hasta: null, p_solo_mias: soloMias })
+  const { data, error } = await client.rpc('salidas_lista', { p_desde: desde, p_hasta: hasta, p_solo_mias: soloMias })
   if (error) throw error
   return (data ?? []) as Salida[]
 }
