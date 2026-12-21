@@ -65,6 +65,17 @@ select pruebas.falla($$select guardar_salida_fija(null, 1, '10:00', true, false,
 select pruebas.ok(pruebas.cuenta('select * from salidas_fijas') = 0, 'el conductor no ve los horarios fijos');
 select pruebas.ok(pruebas.filas('delete from semanas') = 0, 'el conductor no borra semanas');
 
+-- El conductor cambia el lugar de encuentro de una salida suya de la semana, y el encargado recibe el aviso (RF10).
+select set_config('pruebas.salida_semana', (select min(id)::text from salidas_lista('2027-02-01', '2027-02-07', true) where not por_telefono), false);
+select pruebas.ok(pruebas.filas(format($$update salidas set lugar_encuentro_id = (select id from lugares_encuentro_mapa() where nombre = 'Plaza') where id = %s$$,
+  current_setting('pruebas.salida_semana'))) = 1, 'el conductor cambia el lugar de una salida de la semana');
+select pruebas.ok((select lugar ->> 'nombre' = 'Plaza' from salidas_lista('2027-02-01', '2027-02-07', true) where id = current_setting('pruebas.salida_semana')::int),
+  'la salida queda con el lugar nuevo');
+select pruebas.ok(pruebas.cuenta($$select * from notificaciones where tipo = 'cambio_lugar'$$) = 0, 'el conductor no ve el aviso');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a8', false);
+select pruebas.ok(pruebas.cuenta($$select * from notificaciones where tipo = 'cambio_lugar' and not resuelta and mensaje like '%: Plaza.'$$) = 1,
+  'el aviso le llega al encargado');
+
 -- Otra congregación no ve nada.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
 select pruebas.ok(pruebas.cuenta('select * from semanas') = 0 and pruebas.cuenta('select * from salidas_fijas') = 0,

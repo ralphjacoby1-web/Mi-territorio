@@ -1,13 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { CambiarLugar } from '../salidas/CambiarLugar'
 import { MapaSalida } from '../salidas/MapaSalida'
 import { TarjetaSalida } from '../salidas/TarjetaSalida'
-import { cargarSalidas, fechaDeSalida, guardarMisSalidas, leerMisSalidas, type Salida } from '../salidas/salidas'
-import { boton, botonActivo } from '../salidas/estilos'
+import {
+  cargarLugares,
+  cargarSalidas,
+  fechaDeSalida,
+  guardarMisSalidas,
+  leerMisSalidas,
+  textoDeError,
+  type Lugar,
+  type Salida,
+} from '../salidas/salidas'
+import { boton, botonActivo, botonPrincipal } from '../salidas/estilos'
+import { distanciaEnMetros, enlaceComoLlegar, textoDistancia, useUbicacion } from '../salidas/ubicacion'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; salidas: Salida[]; sinInternet: boolean }
+
+/** Lo que se va eligiendo mientras se cambia el lugar de encuentro de la salida elegida. */
+type Cambio = { lugares: Lugar[]; lugarId: number | null; punto: { lat: number; lng: number } | null }
 
 /** Las salidas que conduce el usuario, con sus territorios y el lugar de encuentro en el mapa. */
 export function MisSalidasPage() {
@@ -16,6 +30,11 @@ export function MisSalidasPage() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [territorios, setTerritorios] = useState<Territorio[]>([])
   const [elegida, setElegida] = useState<number | null>(null)
+  const [cambio, setCambio] = useState<Cambio | null>(null)
+  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
+  const [centrar, setCentrar] = useState(0)
+  const ubicacion = useUbicacion()
+  const zonaMapa = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let vigente = true
@@ -44,6 +63,28 @@ export function MisSalidasPage() {
 
   const salidas = estado.tipo === 'listo' ? estado.salidas : []
   const actual = salidas.find((s) => s.id === elegida) ?? null
+  const sinInternet = estado.tipo === 'listo' && estado.sinInternet
+  const lugaresDelMapa = cambio ? cambio.lugares : actual?.lugar ? [actual.lugar] : []
+  const lugarDelMapa = cambio ? (cambio.punto ? null : cambio.lugarId) : (actual?.lugar?.id ?? null)
+
+  async function empezarCambio(s: Salida) {
+    setMensaje(null)
+    try {
+      const lugares = await cargarLugares(auth.client)
+      setElegida(s.id)
+      setCambio({ lugares, lugarId: s.lugar?.id ?? null, punto: null })
+    } catch (err) {
+      setMensaje({ ok: false, texto: textoDeError(err, 'No se pudieron cargar los lugares. Probá de nuevo.') })
+    }
+  }
+
+  function lugarCambiado(lugar: Lugar) {
+    const nuevas = salidas.map((s) => (s.id === elegida ? { ...s, lugar } : s))
+    guardarMisSalidas(usuarioId, nuevas)
+    setEstado({ tipo: 'listo', salidas: nuevas, sinInternet: false })
+    setCambio(null)
+    setMensaje({ ok: true, texto: `Listo: se juntan en ${lugar.nombre}. Ya le avisamos al encargado de territorios.` })
+  }
 
   return (
     <>
@@ -69,35 +110,96 @@ export function MisSalidasPage() {
         </p>
       )}
       {estado.tipo === 'listo' && salidas.length === 0 && <p className="text-xl">No tenés salidas asignadas por ahora.</p>}
+      {mensaje && (
+        <p
+          role={mensaje.ok ? 'status' : 'alert'}
+          className={`mb-3 text-lg ${mensaje.ok ? 'text-green-800 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
+        >
+          {mensaje.texto}
+        </p>
+      )}
       {salidas.length > 0 && (
         <div className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
-          <ul className="flex flex-col gap-3" aria-label="Tus próximas salidas">
-            {salidas.map((s) => (
-              <li key={s.id}>
-                <p className="mb-1 text-xl font-semibold">{fechaDeSalida(s.fecha)}</p>
-                <TarjetaSalida salida={s} mostrarConductor={false} elegida={s.id === elegida}>
-                  {salidas.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setElegida(s.id)}
-                      aria-pressed={s.id === elegida}
-                      className={`${s.id === elegida ? botonActivo : boton} mt-3`}
-                    >
-                      {s.id === elegida ? 'En el mapa' : 'Ver en el mapa'}
-                    </button>
-                  )}
-                </TarjetaSalida>
-              </li>
-            ))}
-          </ul>
+          {cambio && actual ? (
+            <CambiarLugar
+              salida={actual}
+              lugares={cambio.lugares}
+              lugarId={cambio.lugarId}
+              punto={cambio.punto}
+              onElegirLugar={(id) => setCambio({ ...cambio, lugarId: id, punto: null })}
+              onLugarNuevo={(l) =>
+                setCambio({ lugares: [...cambio.lugares, l].sort((a, b) => a.nombre.localeCompare(b.nombre)), lugarId: l.id, punto: null })
+              }
+              onCambiado={lugarCambiado}
+              onCancelar={() => setCambio(null)}
+            />
+          ) : (
+            <ul className="flex flex-col gap-3" aria-label="Tus próximas salidas">
+              {salidas.map((s) => (
+                <li key={s.id}>
+                  <p className="mb-1 text-xl font-semibold">{fechaDeSalida(s.fecha)}</p>
+                  <TarjetaSalida salida={s} mostrarConductor={false} elegida={s.id === elegida}>
+                    <Acciones
+                      salida={s}
+                      enElMapa={s.id === elegida}
+                      onVerEnElMapa={() => {
+                        setElegida(s.id)
+                        zonaMapa.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+                      }}
+                      // Sin internet no se puede guardar el cambio ni avisarle al encargado.
+                      onCambiarLugar={sinInternet ? null : () => void empezarCambio(s)}
+                    />
+                  </TarjetaSalida>
+                </li>
+              ))}
+            </ul>
+          )}
           {actual && (
-            <div className="lg:sticky lg:top-4 lg:self-start">
+            <div ref={zonaMapa} className="lg:sticky lg:top-4 lg:self-start">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {ubicacion.estado === 'apagada' ? (
+                  <button type="button" onClick={ubicacion.activar} className={botonPrincipal}>
+                    Ver dónde estoy
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => setCentrar((n) => n + 1)} disabled={!ubicacion.posicion} className={boton}>
+                      Centrar en mí
+                    </button>
+                    <button type="button" onClick={ubicacion.apagar} className={boton}>
+                      Dejar de mostrarme
+                    </button>
+                  </>
+                )}
+                {ubicacion.estado === 'buscando' && !ubicacion.error && (
+                  <p role="status" className="text-lg">
+                    Buscando tu ubicación…
+                  </p>
+                )}
+                {ubicacion.posicion && !cambio && actual.lugar?.lat != null && actual.lugar.lng != null && (
+                  <p className="text-lg font-medium">
+                    Estás a {textoDistancia(distanciaEnMetros(ubicacion.posicion, { lat: actual.lugar.lat, lng: actual.lugar.lng }))} de {actual.lugar.nombre}, en
+                    línea recta
+                  </p>
+                )}
+              </div>
+              {ubicacion.error && (
+                <p role="alert" className="mb-2 text-lg text-red-700 dark:text-red-400">
+                  {ubicacion.error}
+                </p>
+              )}
               <MapaSalida
                 territorios={territorios}
                 seleccionados={actual.territorios.map((t) => t.numero)}
-                lugares={actual.lugar ? [actual.lugar] : []}
-                lugarElegido={actual.lugar?.id ?? null}
+                lugares={lugaresDelMapa}
+                lugarElegido={lugarDelMapa}
+                onElegirLugar={cambio ? (id) => setCambio({ ...cambio, lugarId: id, punto: null }) : undefined}
+                marcandoPunto={cambio != null}
+                onMarcarPunto={(lat, lng) => setCambio((c) => c && { ...c, punto: { lat, lng } })}
+                puntoNuevo={cambio?.punto ?? null}
                 acercarALoElegido
+                yo={ubicacion.posicion}
+                centrarEnYo={centrar}
                 className="h-[60vh] min-h-[360px] w-full rounded-2xl"
               />
             </div>
@@ -105,5 +207,36 @@ export function MisSalidasPage() {
         </div>
       )}
     </>
+  )
+}
+
+function Acciones({
+  salida,
+  enElMapa,
+  onVerEnElMapa,
+  onCambiarLugar,
+}: {
+  salida: Salida
+  enElMapa: boolean
+  onVerEnElMapa: () => void
+  onCambiarLugar: (() => void) | null
+}) {
+  const comoLlegar = enlaceComoLlegar(salida.lugar)
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {comoLlegar && (
+        <a href={comoLlegar} target="_blank" rel="noreferrer" className={`${botonPrincipal} inline-flex items-center`}>
+          Cómo llegar
+        </a>
+      )}
+      <button type="button" onClick={onVerEnElMapa} aria-pressed={enElMapa} className={enElMapa ? botonActivo : boton}>
+        {enElMapa ? 'En el mapa' : 'Ver en el mapa'}
+      </button>
+      {onCambiarLugar && !salida.por_telefono && (
+        <button type="button" onClick={onCambiarLugar} className={boton}>
+          Cambiar el lugar
+        </button>
+      )}
+    </div>
   )
 }

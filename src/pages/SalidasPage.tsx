@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { AvisosCambioLugar } from '../salidas/AvisosCambioLugar'
 import { FormularioSalida } from '../salidas/FormularioSalida'
 import { TarjetaSalida } from '../salidas/TarjetaSalida'
 import { TerritoriosPersonales } from '../salidas/TerritoriosPersonales'
@@ -118,6 +119,8 @@ export function SalidasPage() {
           Volver al inicio
         </Link>
       </div>
+
+      {vista.tipo === 'lista' && <AvisosCambioLugar />}
 
       {vista.tipo === 'lista' && (
         <div role="tablist" aria-label="Qué ver" className="mb-5 flex flex-wrap gap-2">
