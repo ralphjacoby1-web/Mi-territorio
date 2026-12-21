@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../auth/auth-context'
+import { PlazoTerritorio } from '../avisos/PlazoTerritorio'
 import { calleCorta, callesDeTerritorio, cargarCalles, type Calles } from '../calles/calles'
 import { HistorialTerritorio } from '../historial/HistorialTerritorio'
 import { COLOR_SIN_TIPO, diasDesde, type Territorio } from './territorios'
 
 /** Ficha que aparece al tocar un territorio: número, tipo y la última vez que se trabajó. */
-export function FichaTerritorio({ territorio, onCerrar }: { territorio: Territorio; onCerrar: () => void }) {
+export function FichaTerritorio({
+  territorio,
+  onCerrar,
+  onPlazo,
+}: {
+  territorio: Territorio
+  onCerrar: () => void
+  /** El encargado cambió después de cuántos días avisa. */
+  onPlazo: (dias: number) => void
+}) {
+  const auth = useAuth()
   const plazo = territorio.plazo_aviso_dias ?? 120
   const dias = territorio.ultima_vez ? diasDesde(territorio.ultima_vez) : null
   const haceMucho = dias == null || dias > plazo
@@ -70,6 +82,11 @@ export function FichaTerritorio({ territorio, onCerrar }: { territorio: Territor
         <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Hace más de {plazoEnTexto(plazo)} que no se trabaja.
         </p>
+      )}
+      {auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado' && territorio.id > 0 && (
+        <div className="mt-3">
+          <PlazoTerritorio territorioId={territorio.id} dias={plazo} onCambio={onPlazo} />
+        </div>
       )}
       <HistorialTerritorio key={territorio.id} territorioId={territorio.id} />
     </section>

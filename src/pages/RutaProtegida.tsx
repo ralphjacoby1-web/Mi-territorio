@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { Campanita } from '../avisos/Campanita'
 import { BotonTema } from '../BotonTema'
 import { NOMBRE_ROL } from '../menu'
 import type { Rol } from '../auth/perfil'
@@ -14,7 +15,7 @@ export function RutaProtegida({ roles, ancha = false }: { roles?: Rol[]; /** Usa
 
   return (
     <div className="min-h-screen bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-50">
-      <header className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
         <div>
           <p className="text-xl font-semibold">{auth.perfil.nombre}</p>
           <p className="text-base text-neutral-600 dark:text-neutral-400">
@@ -23,6 +24,7 @@ export function RutaProtegida({ roles, ancha = false }: { roles?: Rol[]; /** Usa
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {auth.perfil.rol === 'encargado' && <Campanita />}
           <BotonTema />
           <button
             type="button"

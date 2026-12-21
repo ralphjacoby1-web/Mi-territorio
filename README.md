@@ -36,6 +36,7 @@ pnpm lint
    - `20261228000000_planilla_semanal.sql`: horarios fijos, semanas que se guardan completas y planilla.
    - `20261229000000_historial_y_avisos.sql`: cerrar salidas, historial de cada territorio y datos para el aviso de territorios recientes.
    - `20270101000000_pedidos_extra.sql`: pedir, aprobar y rechazar territorios extra.
+   - `20270102000000_bandeja_avisos.sql`: bandeja de avisos, plazo por territorio y la revisión diaria (activa `pg_cron`).
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -98,7 +99,7 @@ territorios. La ubicación se usa solo en el celular: no se guarda ni se manda. 
 https (o en `localhost`).
 
 Con **Cambiar el lugar** el conductor elige otro lugar de la lista o marca uno nuevo en el mapa. El cambio le aparece al
-encargado en el inicio y en **Salidas**, hasta que toca **Enterado**.
+encargado en la bandeja de **Avisos**.
 
 ### Planilla semanal
 
@@ -130,6 +131,20 @@ a los que ya tiene, sin los entregados en forma personal ni los trabajados hace 
 número. El encargado responde en **Pedidos de territorio extra**: al aprobar, el territorio se suma a la salida;
 al rechazar puede poner el motivo. Al conductor le aparece la respuesta en la misma salida. Si la salida se
 cierra antes, los pedidos sin responder se rechazan solos.
+
+### Avisos
+
+El encargado tiene una campanita con la cantidad de avisos pendientes; al tocarla se abre la bandeja (**Avisos**):
+
+- Territorios que pasaron su plazo sin trabajarse: 4 meses, y se cambia por territorio desde el aviso o desde la
+  ficha en el **Mapa**. No avisa por los que están en una salida que viene ni por los personales. Los que no tienen
+  ninguna salida registrada cuentan desde el día en que se corrió la migración.
+- Territorios personales con 2 meses; a los 3 figuran como urgentes.
+- Pedidos de territorio extra y cambios de lugar de encuentro.
+
+La base revisa los plazos todos los días a las 6 de la mañana (`pg_cron`, tarea `revisar-avisos`), y también cada vez
+que se abre la bandeja. Si el territorio se trabaja o se devuelve, el aviso se va solo. Uno marcado como resuelto no
+vuelve por 30 días. Para ver si la tarea corrió: `select * from cron.job_run_details order by start_time desc limit 5;`
 
 ### Probar los permisos
 

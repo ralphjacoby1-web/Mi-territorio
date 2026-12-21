@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { Perfil } from '../auth/perfil'
 import { sumarDias, type SalidaFija } from '../planilla/planilla'
+import type { Aviso } from '../avisos/avisos'
 import type { Pedido } from '../pedidos/pedidos'
 import type { Trabajo } from '../historial/historial'
 import type { Lugar, Salida, TerritorioPersonal } from '../salidas/salidas'
@@ -54,8 +55,8 @@ export function supabaseFalso({
   semanas?: { id: number; lunes: string }[]
   /** Lo que devuelve historial_territorio, por id de territorio. */
   historial?: Record<number, Trabajo[]>
-  /** Las notificaciones sin resolver del que entró. */
-  avisos?: { id: number; mensaje: string }[]
+  /** Los avisos pendientes del que entró. */
+  avisos?: Aviso[]
   /** Lo que devuelve pedidos_extra_lista. */
   pedidos?: Pedido[]
   /** Lo que devuelve territorios_entregados: ids de territorios. */
@@ -98,7 +99,6 @@ export function supabaseFalso({
     if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
     if (tabla === 'salidas') return { ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]), update: cambiarLugar }
     if (tabla === 'pedidos_extra') return tablaSimple(listaPedidos)
-    if (tabla === 'notificaciones') return tablaAvisos()
     if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
     if (tabla === 'semanas') return tablaSemanas()
     let id: string | undefined
@@ -177,22 +177,6 @@ export function supabaseFalso({
         },
       }),
     }
-  }
-
-  /** notificaciones: select().eq().eq().order() y update({ resuelta }).eq('id'). */
-  function tablaAvisos() {
-    const consulta = {
-      select: () => consulta,
-      eq: () => consulta,
-      order: async () => ({ data: [...listaAvisos], error: null }),
-      update: () => ({
-        eq: async (_columna: string, id: number) => {
-          listaAvisos.splice(0, listaAvisos.length, ...listaAvisos.filter((a) => a.id !== id))
-          return { error: null }
-        },
-      }),
-    }
-    return consulta
   }
 
   /** semanas: select().eq('lunes').maybeSingle() y delete().eq('id'), que se lleva las salidas. */
@@ -286,6 +270,14 @@ export function supabaseFalso({
       }
       return { data: null, error: null }
     }
+    if (funcion === 'avisos_pendientes') return { data: listaAvisos.filter((x) => !x.fecha_resolucion).length, error: null }
+    if (funcion === 'avisos_lista') return { data: listaAvisos.filter((x) => Boolean(x.fecha_resolucion) === Boolean(a.p_resueltos)), error: null }
+    if (funcion === 'resolver_aviso') {
+      const i = listaAvisos.findIndex((x) => x.id === a.p_id)
+      listaAvisos[i] = { ...listaAvisos[i], fecha_resolucion: a.p_resuelto ? new Date().toISOString() : null }
+      return { data: null, error: null }
+    }
+    if (funcion === 'revisar_avisos' || funcion === 'cambiar_plazo_territorio') return { data: null, error: null }
     if (funcion === 'territorios_entregados') return { data: entregados, error: null }
     if (funcion === 'pedidos_extra_lista') return { data: listaPedidos.filter((p) => a.p_salida == null || p.salida_id === a.p_salida), error: null }
     if (funcion === 'pedir_territorio_extra') {
