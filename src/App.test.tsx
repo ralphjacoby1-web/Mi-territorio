@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { AuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import App, { Rutas } from './App'
@@ -64,6 +64,20 @@ describe('Mi territorio: login y menú', () => {
     abrir(supabaseFalso({ cuentas: [conductor] }).client)
     await ingresar('juan.perez', 'otra')
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuario o contraseña incorrectos.')
+  })
+
+  it('sin internet no culpa a la contraseña', async () => {
+    const { client, auth } = supabaseFalso({ cuentas: [conductor] })
+    auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: new AuthRetryableFetchError('Failed to fetch', 0) })
+    abrir(client)
+    await ingresar('juan.perez', 'clave-juan')
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJES.sinConexion)
+  })
+
+  it('si se corta internet justo después de entrar, no dice que el usuario no está habilitado', async () => {
+    abrir(supabaseFalso({ cuentas: [conductor], sinInternet: true }).client)
+    await ingresar('juan.perez', 'clave-juan')
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJES.sinConexion)
   })
 
   it('un usuario desactivado no entra', async () => {

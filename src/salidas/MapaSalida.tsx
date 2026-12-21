@@ -5,6 +5,7 @@ import type { Polygon } from 'geojson'
 import type { Territorio } from '../mapa/territorios'
 import type { Lugar } from './salidas'
 import type { Posicion } from './ubicacion'
+import { desarmarMapa } from '../mapa/desarmar'
 
 export const COLOR_ELEGIDO = '#7c3aed'
 const COLOR_LIBRE = '#64748b'
@@ -82,7 +83,7 @@ export function MapaSalida({
     observador.observe(contenedor.current)
     return () => {
       observador.disconnect()
-      m.remove()
+      desarmarMapa(m)
       mapa.current = null
       puntoYo.current = null
       porNumero.clear()

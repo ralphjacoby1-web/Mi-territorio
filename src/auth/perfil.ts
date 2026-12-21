@@ -19,7 +19,8 @@ type Fila = Omit<Perfil, 'congregacion'> & {
 
 /**
  * Trae el perfil de la base. Si no hay internet, devuelve el último guardado
- * de ese mismo usuario para que la app siga andando.
+ * de ese mismo usuario para que la app siga andando. Si tampoco hay uno guardado, falla:
+ * null quiere decir que la base respondió y el usuario no está.
  */
 export async function cargarPerfil(client: SupabaseClient, userId: string): Promise<Perfil | null> {
   const { data, error } = await client
@@ -30,7 +31,8 @@ export async function cargarPerfil(client: SupabaseClient, userId: string): Prom
 
   if (error) {
     const guardado = leerPerfilGuardado()
-    return guardado?.id === userId ? guardado : null
+    if (guardado?.id === userId) return guardado
+    throw error
   }
   if (!data) return null
 

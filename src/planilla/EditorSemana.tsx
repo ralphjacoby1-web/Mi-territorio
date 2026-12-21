@@ -48,6 +48,7 @@ type Props = {
   /** Se agregó un horario fijo desde acá. */
   onFijaNueva?: (f: SalidaFija) => void
   onLugarNuevo: (l: Lugar) => void
+  onGrupoNuevo: (g: Grupo) => void
   onGuardada: () => void
   onCancelar?: () => void
 }
@@ -65,6 +66,7 @@ export function EditorSemana({
   onFilas,
   onFijaNueva,
   onLugarNuevo,
+  onGrupoNuevo,
   onGuardada,
   onCancelar,
 }: Props) {
@@ -215,12 +217,12 @@ export function EditorSemana({
               key={f.clave}
               fila={f}
               usos={usosPara(f.clave)}
-              {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo }}
+              {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo, onGrupoNuevo }}
               onCambiar={(c) => cambiar(f.clave, c)}
             />
           ))}
         </div>
-        {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onAgregar={agregarHorario} />}
+        {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
       </section>
 
       <div className="sticky bottom-0 z-[600] -mx-3 flex flex-wrap items-center gap-3 border-t border-neutral-200 bg-white px-3 py-3 sm:-mx-5 sm:px-5 dark:border-neutral-800 dark:bg-neutral-950">
@@ -270,7 +272,17 @@ export function EditorSemana({
 }
 
 /** Suma un horario al día que se está completando. Queda para todas las semanas. */
-function AgregarHorario({ dia, grupos, onAgregar }: { dia: number; grupos: Grupo[]; onAgregar: (h: DatosFija) => Promise<void> }) {
+function AgregarHorario({
+  dia,
+  grupos,
+  onGrupoNuevo,
+  onAgregar,
+}: {
+  dia: number
+  grupos: Grupo[]
+  onGrupoNuevo: (g: Grupo) => void
+  onAgregar: (h: DatosFija) => Promise<void>
+}) {
   const [abierto, setAbierto] = useState(false)
   const [hora, setHora] = useState('')
   const [toda, setToda] = useState(false)
@@ -321,6 +333,7 @@ function AgregarHorario({ dia, grupos, onAgregar }: { dia: number; grupos: Grupo
           setToda(c.toda)
           setElegidos(c.grupos)
         }}
+        onGrupoNuevo={onGrupoNuevo}
       />
       <Telefono activo={telefono} onCambiar={setTelefono} />
       <p className="text-base text-neutral-600 dark:text-neutral-400">Este horario queda para todas las semanas.</p>
@@ -360,6 +373,7 @@ function EditorFila({
   personales,
   calles,
   onLugarNuevo,
+  onGrupoNuevo,
   onCambiar,
 }: {
   fila: FilaSemana
@@ -371,6 +385,7 @@ function EditorFila({
   personales: TerritorioPersonal[]
   calles: Calles | null
   onLugarNuevo: (l: Lugar) => void
+  onGrupoNuevo: (g: Grupo) => void
   onCambiar: (c: Partial<FilaSemana>) => void
 }) {
   const auth = useAuth()
@@ -443,7 +458,7 @@ function EditorFila({
             Hora de esta semana
             <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
           </label>
-          <SelectorGrupos grupos={grupos} toda={fila.toda} elegidos={fila.grupos} onCambiar={onCambiar} />
+          <SelectorGrupos grupos={grupos} toda={fila.toda} elegidos={fila.grupos} onCambiar={onCambiar} onGrupoNuevo={onGrupoNuevo} />
           <Telefono activo={fila.telefono} onCambiar={(telefono) => onCambiar({ telefono })} />
         </div>
       )}

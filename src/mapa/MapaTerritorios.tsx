@@ -6,6 +6,7 @@ import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import type { Polygon } from 'geojson'
 import { COLOR_SIN_TIPO, colorDe, type Territorio } from './territorios'
 import { borrarArista, moverArista, aristaCercana } from './aristas'
+import { desarmarMapa } from './desarmar'
 
 /** Qué hace un toque sobre el territorio que se está editando. */
 export type Herramienta = 'vertices' | 'borrar-vertice' | 'mover-arista' | 'borrar-arista'
@@ -80,7 +81,7 @@ export function MapaTerritorios({
     observador.observe(contenedor.current)
     return () => {
       observador.disconnect()
-      m.remove()
+      desarmarMapa(m)
       mapa.current = null
       porNumero.clear()
     }

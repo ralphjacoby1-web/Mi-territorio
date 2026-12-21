@@ -175,6 +175,12 @@ describe('Cambiar el lugar de encuentro', () => {
     expect(guardados.filter((l) => l.nombre === 'Kiosco')).toHaveLength(1)
   })
 
+  it('no se ofrece en una salida cerrada', async () => {
+    abrir('/mis-salidas', { ...comoJuan, salidas: [{ ...salida, fecha: hoyLocal(), cerrada: true }] })
+    expect(await screen.findByText('Cerrada ✓')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cambiar el lugar' })).not.toBeInTheDocument()
+  })
+
   it('no se ofrece en una salida por teléfono', async () => {
     abrir('/mis-salidas', { ...comoJuan, salidas: [{ ...salida, lugar: null, por_telefono: true }] })
     await screen.findByRole('article')

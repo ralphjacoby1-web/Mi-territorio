@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -145,6 +145,11 @@ describe('Mapa de territorios', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(rpc).toHaveBeenCalledWith('guardar_limite_territorio', { p_numero: 3, p_limite: editado })
     expect(await screen.findByText('3 territorios')).toBeInTheDocument()
+
+    // La ficha del recién dibujado pide su historial con el id que le dio la base.
+    await user.click(screen.getByRole('button', { name: 'Terminar' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 3' }))
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('historial_territorio', { p_territorio: 500 }))
   })
 
   it('el encargado quita un territorio del mapa después de confirmar', async () => {

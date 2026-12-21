@@ -9,6 +9,7 @@ import type { Posicion } from '../salidas/ubicacion'
 import { claveCuadra, type NoVisitar } from './avance'
 import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_RECORRIDO, COLOR_YO } from './colores'
 import type { TerritorioEnSalida } from './useAvance'
+import { desarmarMapa } from '../mapa/desarmar'
 
 /** Más lejos que esto las cuadras quedan muy juntas para el dedo: se marca la manzana entera. */
 const ZOOM_CUADRAS = 17
@@ -67,7 +68,7 @@ export function MapaAvance(props: Props) {
     observador.observe(contenedor.current)
     return () => {
       observador.disconnect()
-      m.remove()
+      desarmarMapa(m)
       mapa.current = null
     }
   }, [])

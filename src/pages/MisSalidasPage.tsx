@@ -273,7 +273,7 @@ function Acciones({
       <button type="button" onClick={onVerEnElMapa} aria-pressed={enElMapa} className={enElMapa ? botonActivo : boton}>
         {enElMapa ? 'En el mapa' : 'Ver en el mapa'}
       </button>
-      {onCambiarLugar && !salida.por_telefono && (
+      {onCambiarLugar && !salida.por_telefono && !salida.cerrada && (
         <button type="button" onClick={onCambiarLugar} className={boton}>
           Cambiar el lugar
         </button>

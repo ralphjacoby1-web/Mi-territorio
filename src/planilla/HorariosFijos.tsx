@@ -8,7 +8,17 @@ import { SelectorGrupos } from './SelectorGrupos'
 type Edicion = { id: number | null; dia: number; hora: string; toda: boolean; telefono: boolean; grupos: number[] }
 
 /** Los días y horarios que se repiten todas las semanas. */
-export function HorariosFijos({ fijas, grupos, onCambio }: { fijas: SalidaFija[]; grupos: Grupo[]; onCambio: () => Promise<void> }) {
+export function HorariosFijos({
+  fijas,
+  grupos,
+  onGrupoNuevo,
+  onCambio,
+}: {
+  fijas: SalidaFija[]
+  grupos: Grupo[]
+  onGrupoNuevo: (g: Grupo) => void
+  onCambio: () => Promise<void>
+}) {
   const auth = useAuth()
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const [borrando, setBorrando] = useState<number | null>(null)
@@ -55,7 +65,13 @@ export function HorariosFijos({ fijas, grupos, onCambio }: { fijas: SalidaFija[]
           <input type="time" required value={edicion.hora} onChange={(e) => setEdicion({ ...edicion, hora: e.target.value })} className={campo} />
         </label>
       </div>
-      <SelectorGrupos grupos={grupos} toda={edicion.toda} elegidos={edicion.grupos} onCambiar={(c) => setEdicion({ ...edicion, ...c })} />
+      <SelectorGrupos
+        grupos={grupos}
+        toda={edicion.toda}
+        elegidos={edicion.grupos}
+        onCambiar={(c) => setEdicion((e) => e && { ...e, ...c })}
+        onGrupoNuevo={onGrupoNuevo}
+      />
       <label className="flex items-center gap-2 text-lg">
         <input type="checkbox" className="size-5" checked={edicion.telefono} onChange={(e) => setEdicion({ ...edicion, telefono: e.target.checked })} />
         Por teléfono (Zoom, sin territorio)
