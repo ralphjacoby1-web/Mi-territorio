@@ -89,7 +89,7 @@ export function HorariosFijos({
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <p className="text-lg text-neutral-600 dark:text-neutral-400">
+      <p className="text-lg text-suave">
         Estos horarios se repiten todas las semanas. Lo que cambies acá vale para las semanas que armes de ahora en adelante; las que ya están armadas
         quedan igual.
       </p>
@@ -104,7 +104,7 @@ export function HorariosFijos({
         if (delDia.length === 0) return null
         return (
           <section key={nombre} aria-label={nombre}>
-            <h2 className="mb-2 text-2xl font-bold">{nombre}</h2>
+            <h2 className="mb-2 text-xl font-semibold">{nombre}</h2>
             <ul className="flex flex-col gap-2">
               {delDia.map((f) => (
                 <li key={f.id}>

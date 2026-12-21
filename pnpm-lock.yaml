@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/geist':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@geoman-io/leaflet-geoman-free':
         specifier: 2.20.8
         version: 2.20.8(leaflet@1.9.4)
@@ -782,6 +785,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/geist@5.3.1':
+    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
   '@geoman-io/leaflet-geoman-free@2.20.8':
     resolution: {integrity: sha512-LpfdCCwey3ptooujkke3PfI/eVBvJx1I7T0xx3qDnzi49/PDi+yK20gNEp/trfspuTodXtyL69PuecvlOKWtbw==}
@@ -3817,6 +3823,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.20
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/geist@5.3.1': {}
 
   '@geoman-io/leaflet-geoman-free@2.20.8(leaflet@1.9.4)':
     dependencies:

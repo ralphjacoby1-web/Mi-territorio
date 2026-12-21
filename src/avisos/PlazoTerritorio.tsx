@@ -33,7 +33,7 @@ export function PlazoTerritorio({ territorioId, dias, onCambio }: { territorioId
           value={dias}
           disabled={guardando}
           onChange={(e) => void cambiar(Number(e.target.value))}
-          className="min-h-11 rounded-xl border border-neutral-300 bg-white px-2 text-base dark:border-neutral-700 dark:bg-neutral-900"
+          className="min-h-11 rounded-xl border border-control bg-relieve px-2 text-base"
         >
           {!enMeses && <option value={dias}>{dias} días</option>}
           {MESES.map((m) => (

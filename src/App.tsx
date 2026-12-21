@@ -12,7 +12,7 @@ import { MapaPage } from './pages/MapaPage'
 import { MisSalidasPage } from './pages/MisSalidasPage'
 import { PedidosPage } from './pages/PedidosPage'
 import { PlanillaPage } from './pages/PlanillaPage'
-import { RutaProtegida } from './pages/RutaProtegida'
+import { RutaProtegida, type Medida } from './pages/RutaProtegida'
 import { SalidasPage } from './pages/SalidasPage'
 import { UsuariosPage } from './pages/UsuariosPage'
 import type { Rol } from './auth/perfil'
@@ -28,8 +28,8 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/usuarios': <UsuariosPage />,
 }
 
-/** Pantallas con mapa, que usan todo el ancho. */
-const PANTALLAS_ANCHAS = new Set(['/mapa', '/salidas', '/planilla', '/mis-salidas'])
+/** Las que no usan la medida común. */
+const MEDIDAS: Record<string, Medida> = { '/mapa': 'entera', '/salidas': 'ancha', '/planilla': 'ancha', '/mis-salidas': 'ancha' }
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {
@@ -52,11 +52,11 @@ export function Rutas() {
         <Route index element={<InicioPage />} />
       </Route>
       {pantallas.map(({ opcion, roles }) => (
-        <Route key={opcion.ruta} element={<RutaProtegida roles={roles} ancha={PANTALLAS_ANCHAS.has(opcion.ruta)} />}>
+        <Route key={opcion.ruta} element={<RutaProtegida roles={roles} medida={MEDIDAS[opcion.ruta]} />}>
           <Route path={opcion.ruta} element={PANTALLAS[opcion.ruta]} />
         </Route>
       ))}
-      <Route element={<RutaProtegida ancha />}>
+      <Route element={<RutaProtegida medida="ancha" />}>
         <Route path="/salida/:fecha/:id" element={<AvancePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

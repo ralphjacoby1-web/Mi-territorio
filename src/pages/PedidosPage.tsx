@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { DIAS_MISMA_FRANJA, textoReciente, usoReciente, usosDe } from '../historial/historial'
 import { sumarDias } from '../planilla/planilla'
@@ -62,12 +61,7 @@ export function PedidosPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Pedidos de territorio extra</h1>
-        <Link to="/" className="text-lg underline">
-          Volver al inicio
-        </Link>
-      </div>
+      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Pedidos de territorio extra</h1>
       {error && !datos && (
         <p role="alert" className="text-xl text-red-700 dark:text-red-400">
           No se pudieron cargar los pedidos. Revisá la conexión y volvé a entrar.
@@ -93,8 +87,8 @@ export function PedidosPage() {
       </ul>
       {respondidos.length > 0 && (
         <section aria-label="Respondidos" className="mt-8">
-          <h2 className="mb-2 text-2xl font-bold">Respondidos en las últimas dos semanas</h2>
-          <ul className="flex flex-col gap-2 text-lg">
+          <h2 className="mb-2 text-xl font-semibold">Respondidos en las últimas dos semanas</h2>
+          <ul className={`${tarjeta} flex flex-col gap-2 text-lg`}>
             {respondidos.map((p) => (
               <li key={p.id}>
                 <strong>Territorio {p.numero}</strong> · {p.conductor}, {diaYMes(p.fecha)}:{' '}
@@ -123,13 +117,13 @@ function TarjetaPedido({ pedido: p, salidas, onResponder }: { pedido: Pedido; sa
 
   return (
     <article aria-label={`Pedido del territorio ${p.numero}`} className={tarjeta}>
-      <p className="text-2xl font-bold">
+      <p className="text-xl font-semibold">
         Territorio {p.numero} <span className="font-semibold">· {p.conductor}</span>
       </p>
       <p className="mt-1 text-lg">
         Para la salida de {fechaEnFrase(p.fecha)}, {horaCorta(p.hora)}. {actual.length ? `Ya tiene: ${actual.map((t) => t.numero).join(', ')}.` : 'Todavía no tiene territorios.'}
       </p>
-      <p className="text-base text-neutral-600 dark:text-neutral-400">Lo pidió {cuando(p.fecha_pedido)}.</p>
+      <p className="text-base text-suave">Lo pidió {cuando(p.fecha_pedido)}.</p>
       {uso && (
         <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {textoReciente({ numero: p.numero, uso }, p.fecha)}

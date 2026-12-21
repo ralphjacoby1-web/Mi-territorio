@@ -10,7 +10,7 @@ import { useAvance, type TerritorioEnSalida } from '../avance/useAvance'
 import { calleCorta, prepararZona } from '../calles/calles'
 import type { Manzana } from '../calles/manzanas'
 import { PanelRecorrido, type RecorridoElegido } from '../recorrido/PanelRecorrido'
-import { boton } from '../salidas/estilos'
+import { boton, tarjeta } from '../salidas/estilos'
 import { fechaDeSalida, horaCorta, hoyLocal } from '../salidas/salidas'
 import { useUbicacion } from '../salidas/ubicacion'
 
@@ -89,7 +89,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
     <>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Cuadras de la salida</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Cuadras de la salida</h1>
           <p className="text-lg">
             {fechaDeSalida(salida.fecha)}, {horaCorta(salida.hora)}
             {salida.conductor_id !== perfil?.id && ` · ${salida.conductor}`}
@@ -163,9 +163,9 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
-          <section aria-label="Cómo va">
-            <h2 className="mb-2 text-2xl font-bold">Cómo va</h2>
+        <div className="flex flex-col gap-4">
+          <section aria-label="Cómo va" className={tarjeta}>
+            <h2 className="mb-2 text-xl font-semibold">Cómo va</h2>
             {territorios.length === 0 && <p className="text-lg">Esta salida no tiene territorios en el mapa.</p>}
             <Resumen territorios={territorios} />
             {territorios.map((t) => (
@@ -204,7 +204,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
 /** Lo mismo que el mapa pero en una lista, por calle. */
 function ListaCuadras({ datos, puedeMarcar, onTocar }: { datos: TerritorioEnSalida; puedeMarcar: boolean; onTocar: (m: Manzana, cuadra?: string) => void }) {
   return (
-    <details className="mt-3 rounded-2xl border border-neutral-300 px-4 py-3 dark:border-neutral-700">
+    <details className="mt-3 rounded-2xl border border-control px-4 py-3">
       <summary className="cursor-pointer text-lg font-semibold">Lista del {datos.territorio.numero}</summary>
       <ol className="mt-2 flex flex-col gap-3">
         {datos.manzanas.map((m, i) => (

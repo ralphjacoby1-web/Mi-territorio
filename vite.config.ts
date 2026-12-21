@@ -22,6 +22,8 @@ export default defineConfig({
         icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
+        // La letra también, para que se vea igual sin internet.
+        globPatterns: ['**/*.{js,css,html}', '**/geist-latin-wght-normal-*.woff2'],
         navigateFallback: '/index.html',
         // Calles y manzanas: quedan guardadas para usarlas sin internet.
         runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.startsWith('/datos/'), handler: 'StaleWhileRevalidate', options: { cacheName: 'datos' } }],

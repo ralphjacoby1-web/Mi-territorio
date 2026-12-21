@@ -16,7 +16,7 @@ import {
   type Salida,
   type TerritorioPersonal,
 } from './salidas'
-import { boton, botonActivo, botonPrincipal, campo, etiqueta } from './estilos'
+import { boton, botonActivo, botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
 
 type Props = {
   /** La salida a cambiar, o null para una nueva. */
@@ -168,8 +168,8 @@ export function FormularioSalida({
 
   return (
     <form onSubmit={(e: FormEvent) => void guardar(e)} aria-label={salida ? 'Cambiar la salida' : 'Nueva salida'} className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-2xl font-bold">{salida ? 'Cambiar la salida' : 'Nueva salida'}</h2>
+      <div className={`${tarjeta} flex flex-col gap-4`}>
+        <h2 className="text-xl font-semibold">{salida ? 'Cambiar la salida' : 'Nueva salida'}</h2>
         <div className="grid grid-cols-2 gap-3">
           <label className={etiqueta}>
             Fecha
@@ -195,7 +195,7 @@ export function FormularioSalida({
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-lg font-medium">Grupos</legend>
-          {grupos.length === 0 && <p className="text-base text-neutral-600 dark:text-neutral-400">Todavía no hay grupos. Agregá el primero.</p>}
+          {grupos.length === 0 && <p className="text-base text-suave">Todavía no hay grupos. Agregá el primero.</p>}
           <div className="flex flex-wrap gap-2">
             {grupos.map((g) => {
               const activo = elegidosGrupos.includes(g.id)
@@ -254,10 +254,10 @@ export function FormularioSalida({
             {modo === 'lugar' ? 'Listo, volver a los territorios' : 'Marcar un lugar nuevo en el mapa'}
           </button>
           {modo === 'lugar' && !punto && (
-            <p className="text-base text-neutral-600 dark:text-neutral-400">Tocá el mapa donde se juntan, o tocá un punto que ya esté.</p>
+            <p className="text-base text-suave">Tocá el mapa donde se juntan, o tocá un punto que ya esté.</p>
           )}
           {punto && (
-            <div className="flex flex-col gap-2 rounded-xl border border-neutral-300 p-3 dark:border-neutral-700">
+            <div className="flex flex-col gap-2 rounded-xl border border-control p-3">
               <label className={etiqueta}>
                 Nombre del lugar
                 <input value={nombreLugar} onChange={(e) => setNombreLugar(e.target.value)} placeholder="Ej.: Casa de los Gómez" className={campo} />
@@ -280,7 +280,7 @@ export function FormularioSalida({
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-lg font-medium">Territorios</legend>
-          <p className="text-base text-neutral-600 dark:text-neutral-400">
+          <p className="text-base text-suave">
             Tocalos en el mapa para sumarlos o sacarlos. Los naranjas ya están tomados ese día o en forma personal.
           </p>
           {numeros.length > 0 ? (

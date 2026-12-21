@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
-import { boton, botonPeligro, botonPrincipal, campo, etiqueta } from '../salidas/estilos'
+import { boton, botonPeligro, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
 import { hoyLocal, textoDeError } from '../salidas/salidas'
 import { borrarNoVisitar, guardarNoVisitar, type NoVisitar } from './avance'
 import type { TerritorioEnSalida } from './useAvance'
@@ -58,10 +58,10 @@ export function PanelNoVisitar({
   }
 
   return (
-    <section aria-label="No visitar">
-      <h2 className="mb-2 text-2xl font-bold">No visitar</h2>
+    <section aria-label="No visitar" className={tarjeta}>
+      <h2 className="mb-2 text-xl font-semibold">No visitar</h2>
       {edicion ? (
-        <form onSubmit={guardar} aria-label="Dirección a no visitar" className="flex flex-col gap-3 rounded-2xl border border-neutral-300 p-4 dark:border-neutral-700">
+        <form onSubmit={guardar} aria-label="Dirección a no visitar" className="flex flex-col gap-3 rounded-2xl border border-control p-4">
           <p className="text-lg">
             {!edicion.punto
               ? '1. Tocá en el mapa dónde queda la casa.'
@@ -113,7 +113,7 @@ export function PanelNoVisitar({
               <strong>{n.direccion}</strong> · territorio {numeroDe(n.territorio_id)}
             </p>
             {n.nota && <p>{n.nota}</p>}
-            <p className="text-base text-neutral-600 dark:text-neutral-400">
+            <p className="text-base text-suave">
               {n.fecha.split('-').reverse().join('/')}
               {n.autor && ` · la cargó ${n.autor}`}
               {n.lat == null && ' · sin punto en el mapa'}

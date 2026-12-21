@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { avisarCambio, cargarAvisos, resolverAviso, revisarAvisos, type Aviso } from '../avisos/avisos'
 import { PlazoTerritorio } from '../avisos/PlazoTerritorio'
-import { boton, botonActivo, botonPrincipal, tarjeta } from '../salidas/estilos'
+import { boton, botonPrincipal, clasePestana, pestanas, tarjeta } from '../salidas/estilos'
 import { textoDeError } from '../salidas/salidas'
 
 const TITULOS: Record<Aviso['tipo'], string> = {
@@ -69,17 +69,12 @@ export function AvisosPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Avisos</h1>
-        <Link to="/" className="text-lg underline">
-          Volver al inicio
-        </Link>
-      </div>
-      <div role="tablist" aria-label="Qué ver" className="mb-5 flex flex-wrap gap-2">
-        <button type="button" role="tab" aria-selected={!resueltos} onClick={() => ver(false)} className={resueltos ? boton : botonActivo}>
+      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Avisos</h1>
+      <div role="tablist" aria-label="Qué ver" className={pestanas}>
+        <button type="button" role="tab" aria-selected={!resueltos} onClick={() => ver(false)} className={clasePestana(!resueltos)}>
           Pendientes
         </button>
-        <button type="button" role="tab" aria-selected={resueltos} onClick={() => ver(true)} className={resueltos ? botonActivo : boton}>
+        <button type="button" role="tab" aria-selected={resueltos} onClick={() => ver(true)} className={clasePestana(resueltos)}>
           Resueltos
         </button>
       </div>
@@ -100,8 +95,8 @@ export function AvisosPage() {
           if (lista.length === 0) return null
           return (
             <section key={tipo} aria-label={TITULOS[tipo]}>
-              <h2 className="mb-2 text-2xl font-bold">
-                {TITULOS[tipo]} <span className="font-normal text-neutral-600 dark:text-neutral-400">({lista.length})</span>
+              <h2 className="mb-2 text-xl font-semibold">
+                {TITULOS[tipo]} <span className="font-normal text-suave">({lista.length})</span>
               </h2>
               <ul className="flex flex-col gap-3">
                 {lista.map((a) => (

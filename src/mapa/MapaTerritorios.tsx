@@ -39,6 +39,8 @@ type Props = {
   className?: string
   /** Pinta cada territorio con el color de su tipo (gris si no tiene) en vez de por número. */
   pintarPorTipo?: boolean
+  /** El menú, el buscador y la ficha flotan encima: al acercar, el territorio queda en la parte libre. */
+  conCosasEncima?: boolean
 }
 
 const TOLERANCIA_PX = 16
@@ -53,6 +55,7 @@ export function MapaTerritorios({
   control,
   className = 'h-[70vh] min-h-[420px] w-full rounded-2xl',
   pintarPorTipo = false,
+  conCosasEncima = false,
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
@@ -60,20 +63,21 @@ export function MapaTerritorios({
   const yaEncuadrado = useRef(false)
   const dibujado = useRef<L.Polygon | null>(null)
   const [dibujos, setDibujos] = useState(0)
-  const llamadas = useRef({ onElegir, onCambio, edicion })
+  const llamadas = useRef({ onElegir, onCambio, edicion, conCosasEncima })
   useEffect(() => {
-    llamadas.current = { onElegir, onCambio, edicion }
-  }, [onElegir, onCambio, edicion])
+    llamadas.current = { onElegir, onCambio, edicion, conCosasEncima }
+  }, [onElegir, onCambio, edicion, conCosasEncima])
 
   useEffect(() => {
     if (!contenedor.current) return
-    const m = L.map(contenedor.current, { zoomControl: true })
+    const m = L.map(contenedor.current, { zoomControl: false })
     const porNumero = capas.current
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 20,
       maxNativeZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m)
+    L.control.zoom({ position: 'bottomright' }).addTo(m)
     m.pm.setLang('es')
     mapa.current = m
     // Si el contenedor cambia de tamaño (por ejemplo, al pasar a pantalla completa), Leaflet se reacomoda.
@@ -106,7 +110,7 @@ export function MapaTerritorios({
     }
     grupo.addTo(m)
     if (territorios.length && !yaEncuadrado.current) {
-      m.fitBounds(grupo.getBounds(), { padding: [10, 10] })
+      m.fitBounds(grupo.getBounds(), llamadas.current.conCosasEncima ? margenes(m, false) : { padding: [10, 10] })
       yaEncuadrado.current = true
     }
     return () => {
@@ -122,7 +126,7 @@ export function MapaTerritorios({
       capa.setStyle({ weight: numero === enfocado ? 5 : 2, fillOpacity: numero === enfocado ? 0.35 : 0.18 })
     }
     const capa = enfocado != null ? capas.current.get(enfocado) : undefined
-    if (capa) m.fitBounds(capa.getBounds(), { padding: [30, 30], maxZoom: 18 })
+    if (capa) m.fitBounds(capa.getBounds(), { ...(llamadas.current.conCosasEncima ? margenes(m, true) : { padding: [30, 30] as L.PointTuple }), maxZoom: 18 })
   }, [enfocado, territorios, pintarPorTipo])
 
   // El polígono que se está editando: uno existente o el que se dibujó.
@@ -275,13 +279,20 @@ export function MapaTerritorios({
   // Leaflet le agrega sus propias clases al div del mapa; si React le cambiara el className las borraría
   // (y, entre otras cosas, el fondo de calles dejaría de verse). Por eso el tamaño va en un div de afuera.
   return (
-    <div className={className}>
+    <div className={`${className} isolate`}>
       <div ref={contenedor} className="h-full w-full rounded-[inherit]" aria-label="Mapa de territorios" />
     </div>
   )
 }
 
 const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersection: false, continueDrawing: false }
+
+/** Lo que tapan el menú, el buscador y, si está abierta, la ficha del territorio. */
+function margenes(m: L.Map, conFicha: boolean): L.FitBoundsOptions {
+  const { x: ancho, y: alto } = m.getSize()
+  if (ancho >= 768) return { paddingTopLeft: [conFicha ? 460 : 100, 90], paddingBottomRight: [60, 30] }
+  return { paddingTopLeft: [15, conFicha ? 205 : 150], paddingBottomRight: [15, conFicha ? alto * 0.38 + 100 : 100] }
+}
 
 function anillo(limite: Polygon): L.LatLng[] {
   const ring = limite.coordinates[0].map(([lng, lat]) => L.latLng(lat, lng))

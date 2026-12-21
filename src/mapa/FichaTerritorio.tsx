@@ -37,24 +37,24 @@ export function FichaTerritorio({
   return (
     <section
       aria-label={`Ficha del territorio ${territorio.numero}`}
-      className="absolute bottom-3 left-3 z-[500] max-h-[70%] w-[min(340px,calc(100%-24px))] overflow-y-auto rounded-2xl border border-neutral-300 bg-white/95 p-4 text-neutral-900 shadow-xl backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-50"
+      className="vidrio absolute bottom-[calc(var(--menu-abajo)+12px)] left-[calc(var(--menu-costado)+12px)] z-[500] max-h-[38%] w-[min(340px,calc(100%-68px))] overflow-y-auto rounded-2xl p-4 compu:max-h-[70%]"
     >
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-2xl font-bold">Territorio {territorio.numero}</h2>
+          <h2 className="text-xl font-semibold">Territorio {territorio.numero}</h2>
           {territorio.nombre && <p className="truncate text-lg">{territorio.nombre}</p>}
         </div>
         <button
           type="button"
           onClick={onCerrar}
           aria-label="Cerrar la ficha"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-2xl hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-2xl hover:bg-relieve"
         >
           ×
         </button>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
-        <dt className="text-neutral-600 dark:text-neutral-400">Tipo</dt>
+        <dt className="text-suave">Tipo</dt>
         <dd className="flex items-center gap-2">
           <span
             aria-hidden="true"
@@ -63,17 +63,17 @@ export function FichaTerritorio({
           />
           {territorio.tipo ?? 'Sin tipo'}
         </dd>
-        <dt className="text-neutral-600 dark:text-neutral-400">Última vez</dt>
+        <dt className="text-suave">Última vez</dt>
         <dd>{territorio.ultima_vez ? `${fechaLarga(territorio.ultima_vez)} (${haceCuanto(dias!)})` : 'Todavía no hay salidas registradas'}</dd>
         {calles && calles.borde.length > 0 && (
           <>
-            <dt className="text-neutral-600 dark:text-neutral-400">Entre</dt>
+            <dt className="text-suave">Entre</dt>
             <dd>{calles.borde.map(calleCorta).join(', ')}</dd>
           </>
         )}
         {calles && calles.dentro.length > 0 && (
           <>
-            <dt className="text-neutral-600 dark:text-neutral-400">Adentro</dt>
+            <dt className="text-suave">Adentro</dt>
             <dd>{calles.dentro.map(calleCorta).join(', ')}</dd>
           </>
         )}

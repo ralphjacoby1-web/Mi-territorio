@@ -97,7 +97,9 @@ describe('Mi territorio: login y menú', () => {
   it('cerrar sesión vuelve al login', async () => {
     const { client, auth } = supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email })
     abrir(client)
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Tu cuenta' }))
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(await screen.findByPlaceholderText('Tu usuario')).toBeInTheDocument()
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
   })
