@@ -61,9 +61,10 @@ insert into grupos (id, congregacion_id, nombre) values (1, 1, 'Grupo 1'), (2, 2
 insert into lugares_encuentro (id, congregacion_id, nombre, ubicacion) values
   (1, 1, 'Salón del Reino', extensions.st_setsrid(extensions.st_makepoint(-56.86, -37.1), 4326)),
   (2, 1, 'Plaza', null), (3, 2, 'Lugar Norte', null);
+insert into tipos_territorio (id, congregacion_id, nombre) values (1, 1, 'Casas'), (2, 1, 'Edificios'), (3, 2, 'Casas');
 insert into territorios (id, congregacion_id, tipo_id, numero, limite) values
   (1, 1, 1, 1, extensions.st_geomfromtext('POLYGON((-56.87 -37.11,-56.86 -37.11,-56.86 -37.10,-56.87 -37.10,-56.87 -37.11))', 4326)),
-  (2, 1, 1, 2, null), (3, 2, 1, 1, null);
+  (2, 1, 1, 2, null), (3, 2, 3, 1, null);
 insert into manzanas (id, territorio_id, numero) values (1, 1, 1), (2, 2, 1), (3, 3, 1);
 insert into cuadras (id, manzana_id, calle) values (1, 1, 'Calle 1'), (2, 2, 'Calle 2'), (3, 3, 'Calle Norte');
 insert into salidas (id, fecha, hora, conductor_id, grupo_id, lugar_encuentro_id) values
@@ -73,7 +74,7 @@ insert into salidas (id, fecha, hora, conductor_id, grupo_id, lugar_encuentro_id
 insert into salida_territorios values (1, 1), (2, 2), (3, 3);
 insert into publicadores (id, congregacion_id, nombre) values (1, 1, 'Publicador'), (2, 2, 'Publicador Norte');
 select setval('grupos_id_seq', 10), setval('lugares_encuentro_id_seq', 10), setval('territorios_id_seq', 10),
-       setval('salidas_id_seq', 10), setval('publicadores_id_seq', 10), setval('congregaciones_id_seq', 10);
+       setval('salidas_id_seq', 10), setval('publicadores_id_seq', 10), setval('congregaciones_id_seq', 10), setval('tipos_territorio_id_seq', 10);
 
 -- ===========================================================================
 -- Conductor Uno
@@ -86,7 +87,7 @@ select pruebas.ok(pruebas.cuenta('select * from congregaciones') = 1, 'conductor
 select pruebas.ok(pruebas.cuenta('select * from territorios') = 2, 'conductor ve los territorios de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from cuadras') = 2, 'conductor ve las cuadras de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from salidas') = 2, 'conductor ve las salidas de su congregación');
-select pruebas.ok(pruebas.cuenta('select * from tipos_territorio') = 4, 'todos ven el catálogo de tipos');
+select pruebas.ok(pruebas.cuenta('select * from tipos_territorio') = 2, 'cada uno ve solo los tipos de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from publicadores') = 0, 'conductor no ve publicadores');
 select pruebas.ok(pruebas.cuenta('select * from asignaciones_personales') = 0, 'conductor no ve asignaciones personales');
 

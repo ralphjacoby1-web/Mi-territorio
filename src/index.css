@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* El modo oscuro lo decide la clase "dark" de <html> (botón de modo claro/oscuro), no solo el sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 html,
 body,
 #root {

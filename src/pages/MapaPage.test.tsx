@@ -19,6 +19,7 @@ vi.mock('../mapa/MapaTerritorios', async () => {
       edicion,
       onCambio,
       control,
+      pintarPorTipo,
     }: {
       territorios: { numero: number }[]
       enfocado: number | null
@@ -26,11 +27,12 @@ vi.mock('../mapa/MapaTerritorios', async () => {
       edicion?: { tipo: string }
       onCambio?: () => void
       control?: React.Ref<unknown>
+      pintarPorTipo?: boolean
     }) => {
       useImperativeHandle(control, () => ({ limite: () => editado, deshacerCambios: () => {} }))
       return (
         <div>
-          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'}>
+          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'} data-por-tipo={String(!!pintarPorTipo)}>
             {territorios.map((t) => t.numero).join(',')}
           </div>
           {territorios.map((t) => (
@@ -202,5 +204,113 @@ describe('Mapa de territorios', () => {
   it('sin territorios cargados lo dice', async () => {
     abrir({ cuentas: [encargado], sesionDe: encargado.email })
     expect(await screen.findByText('Tu congregación todavía no tiene territorios cargados.')).toBeInTheDocument()
+  })
+
+  it('al tocar un territorio se abre su ficha con el tipo y la última vez que se trabajó', async () => {
+    const hace = (dias: number) => {
+      const d = new Date()
+      d.setDate(d.getDate() - dias)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    abrir({
+      cuentas: [conductor],
+      sesionDe: conductor.email,
+      territorios: [
+        { ...territorios[0], tipo: 'Casas', tipo_id: 1, tipo_color: '#16a34a', ultima_vez: hace(10), plazo_aviso_dias: 120 },
+        { ...territorios[1], ultima_vez: hace(150), plazo_aviso_dias: 120 },
+      ],
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Tocar el 1' }))
+    const ficha = screen.getByRole('region', { name: 'Ficha del territorio 1' })
+    expect(ficha).toHaveTextContent('Casas')
+    expect(ficha).toHaveTextContent('hace 10 días')
+    expect(ficha).not.toHaveTextContent('Hace más de')
+
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    const otra = screen.getByRole('region', { name: 'Ficha del territorio 2' })
+    expect(otra).toHaveTextContent('Sin tipo')
+    expect(otra).toHaveTextContent('Hace más de 4 meses que no se trabaja.')
+    await user.click(screen.getByRole('button', { name: 'Cerrar la ficha' }))
+    expect(screen.queryByRole('region', { name: /Ficha/ })).not.toBeInTheDocument()
+  })
+
+  it('el encargado crea un tipo y se lo asigna a los territorios tocándolos', async () => {
+    const { rpc, tipos } = abrir({ cuentas: [encargado], sesionDe: encargado.email, territorios })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.click(screen.getByRole('tab', { name: 'Tipos' }))
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-por-tipo', 'true')
+    expect(screen.getByText(/Todavía no hay tipos/)).toBeInTheDocument()
+
+    await user.type(screen.getByPlaceholderText('Tipo nuevo'), 'Edificios')
+    await user.click(screen.getByRole('button', { name: 'Crear tipo' }))
+    expect(await screen.findByText('Se creó el tipo Edificios.')).toBeInTheDocument()
+    expect(tipos.map((t) => t.nombre)).toEqual(['Edificios'])
+
+    await user.type(screen.getByPlaceholderText('Tipo nuevo'), 'Edificios')
+    await user.click(screen.getByRole('button', { name: 'Crear tipo' }))
+    expect(await screen.findByText('Ya hay un tipo que se llama "Edificios".')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Asignar' }))
+    expect(screen.getByText('Asignando: Edificios')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    expect(rpc).toHaveBeenCalledWith('asignar_tipo_territorio', { p_numero: 2, p_tipo_id: 100 })
+    expect(await screen.findByText('Territorio 2: Edificios.')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-edicion', 'elegir')
+
+    await user.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Edificios (1)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Terminar' }))
+
+    // Fuera del modo edición se puede filtrar por tipo.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'Edificios')
+    expect(screen.getByTestId('mapa')).toHaveTextContent(/^2$/)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'Sin tipo')
+    expect(screen.getByTestId('mapa')).toHaveTextContent(/^1$/)
+  })
+
+  it('el encargado le cambia el nombre a un tipo y lo borra', async () => {
+    const { tipos } = abrir({
+      cuentas: [encargado],
+      sesionDe: encargado.email,
+      territorios: [{ ...territorios[0], tipo: 'Casas', tipo_id: 1, tipo_color: '#16a34a' }, territorios[1]],
+      tipos: [{ id: 1, nombre: 'Casas', color: '#16a34a' }],
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.click(screen.getByRole('tab', { name: 'Tipos' }))
+    await user.click(screen.getByRole('button', { name: 'Cambiar el nombre de Casas' }))
+    const campo = screen.getByLabelText('Nombre nuevo del tipo Casas')
+    await user.clear(campo)
+    await user.type(campo, 'Casas bajas')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText(/Casas bajas/)).toBeInTheDocument()
+    expect(tipos[0].nombre).toBe('Casas bajas')
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar el color de Casas bajas' }))
+    await user.click(screen.getByRole('button', { name: 'Color #2563eb' }))
+    expect(tipos[0].color).toBe('#2563eb')
+
+    await user.click(screen.getByRole('button', { name: 'Borrar el tipo Casas bajas' }))
+    expect(screen.getByText(/Los 1 territorios que lo tienen quedan sin tipo/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sí, borrarlo' }))
+    expect(await screen.findByText(/Todavía no hay tipos/)).toBeInTheDocument()
+    expect(tipos).toEqual([])
+  })
+
+  it('al editar un territorio se le puede elegir el tipo', async () => {
+    const { rpc } = abrir({
+      cuentas: [encargado],
+      sesionDe: encargado.email,
+      territorios,
+      tipos: [{ id: 1, nombre: 'Casas', color: '#16a34a' }],
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
+    await user.click(screen.getByRole('button', { name: 'Tocar el 1' }))
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'Casas')
+    expect(rpc).toHaveBeenCalledWith('asignar_tipo_territorio', { p_numero: 1, p_tipo_id: 1 })
+    expect(await screen.findByText('Territorio 1: Casas.')).toBeInTheDocument()
   })
 })

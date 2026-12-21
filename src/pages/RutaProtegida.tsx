@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { BotonTema } from '../BotonTema'
 import { NOMBRE_ROL } from '../menu'
 import type { Rol } from '../auth/perfil'
 
@@ -21,13 +22,16 @@ export function RutaProtegida({ roles, ancha = false }: { roles?: Rol[]; /** Usa
             {auth.perfil.congregacion ? ` · ${auth.perfil.congregacion.nombre}` : ''}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void auth.cerrarSesion()}
-          className="shrink-0 whitespace-nowrap rounded-full border border-neutral-300 px-5 py-3 text-lg font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
-        >
-          Cerrar sesión
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <BotonTema />
+          <button
+            type="button"
+            onClick={() => void auth.cerrarSesion()}
+            className="shrink-0 whitespace-nowrap rounded-full border border-neutral-300 px-5 py-3 text-lg font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+          >
+            Cerrar sesión
+          </button>
+        </div>
       </header>
       <main className={ancha ? 'px-3 py-4 sm:px-5' : 'mx-auto max-w-3xl px-5 py-6'}>
         <Outlet />
