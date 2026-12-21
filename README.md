@@ -89,6 +89,16 @@ edición, el mapa se puede filtrar y pintar por tipo.
 **Ficha.** Al tocar un territorio aparece su ficha: número, tipo y la última vez que se trabajó
 (avisa si pasaron más de 4 meses).
 
+### Cómo llegar y lugar de encuentro
+
+En **Mis salidas**, **Cómo llegar** abre Google Maps con el recorrido hasta el lugar de encuentro (no usa clave
+ni API paga). **Ver dónde estoy** muestra al conductor en el mapa de la salida, junto con el lugar de encuentro y sus
+territorios. La ubicación se usa solo en el celular: no se guarda ni se manda. El navegador la da únicamente con
+https (o en `localhost`).
+
+Con **Cambiar el lugar** el conductor elige otro lugar de la lista o marca uno nuevo en el mapa. El cambio le aparece al
+encargado en el inicio y en **Salidas**, hasta que toca **Enterado**.
+
 ### Planilla semanal
 
 En **Salidas**, **Agregar salidas de la semana** va día por día con todas las salidas de cada uno; ahí mismo se

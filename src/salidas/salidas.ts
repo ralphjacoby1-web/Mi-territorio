@@ -91,6 +91,14 @@ export async function guardarSalida(client: SupabaseClient, s: DatosSalida): Pro
   return data as number
 }
 
+/** El conductor cambia dónde se juntan en una salida suya. La base le avisa al encargado. */
+export async function cambiarLugarDeSalida(client: SupabaseClient, salidaId: number, lugarId: number): Promise<void> {
+  const { data, error } = await client.from('salidas').update({ lugar_encuentro_id: lugarId }).eq('id', salidaId).select('id')
+  if (error) throw error
+  // Si el encargado la borró o se la pasó a otro, no se cambia ninguna fila.
+  if (!data?.length) throw new Error('Esta salida ya no está a tu cargo. Volvé a abrir "Mis salidas" para ver cómo quedó.')
+}
+
 export async function borrarSalida(client: SupabaseClient, id: number): Promise<void> {
   const { error } = await client.from('salidas').delete().eq('id', id)
   if (error) throw error
