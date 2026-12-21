@@ -197,7 +197,10 @@ export function MapaPage() {
     try {
       await guardarLimite(auth.client, editando.numero, limite)
       const numero = editando.numero
+      // Uno nuevo se vuelve a pedir: la base le da el id, y si ya existía sin límite trae su tipo y su historial.
+      const deLaBase = territorios.some((t) => t.numero === numero) ? null : await cargarTerritorios(auth.client).catch(() => null)
       setEstado((e) => {
+        if (deLaBase) return { tipo: 'listo', territorios: deLaBase }
         if (e.tipo !== 'listo') return e
         const existe = e.territorios.some((t) => t.numero === numero)
         const lista = existe

@@ -77,6 +77,7 @@ export function supabaseFalso({
   const listaSalidas = [...salidas]
   const listaLugares = [...lugares]
   const listaGrupos = [...grupos]
+  const listaTerritorios = [...territorios]
   const listaPersonales = [...personales]
   const listaPublicadores = [...publicadores]
   let proximoId = 500
@@ -418,7 +419,9 @@ export function supabaseFalso({
       if (p) p.fecha_devolucion = a.p_fecha as string
       return { data: null, error: null }
     }
-    if (funcion === 'territorios_mapa') return { data: territorios, error: null }
+    if (funcion === 'territorios_mapa') return { data: [...listaTerritorios], error: null }
+    if (funcion === 'guardar_limite_territorio' && !listaTerritorios.some((t) => (t as { numero: number }).numero === _args?.p_numero))
+      listaTerritorios.push({ id: proximoId++, numero: _args?.p_numero, nombre: null, tipo: null, limite: _args?.p_limite })
     if (funcion === 'guardar_limite_territorio' || funcion === 'quitar_limite_territorio' || funcion === 'asignar_tipo_territorio')
       return { data: null, error: null }
     if (funcion === 'restaurar_territorios') {

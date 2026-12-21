@@ -84,7 +84,7 @@ desde la app: solo completa los que faltan o los que nunca se tocaron.
 territorios como están guardados, y **Cargar copia** vuelve a cargar uno (también acepta el CSV que
 se baja desde el SQL Editor de Supabase). Aparte, la base entera se copia sola todos los días
 (ver [Copia de seguridad de la base](#copia-de-seguridad-de-la-base)).
-La copia también guarda el tipo de cada territorio.
+El archivo exportado también guarda el tipo de cada territorio.
 
 **Tipos de territorio.** Cada congregación arma los suyos. En el modo edición, la pestaña **Tipos**
 deja crear, renombrar, cambiar de color y borrar tipos; con **Asignar** se toca cada territorio en el

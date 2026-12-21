@@ -133,6 +133,7 @@ export function PlanillaPage() {
 
   const actual = semana?.lunes === lunes ? semana : null
   const agregarLugar = (l: Lugar) => setDatos((d) => (d ? { ...d, lugares: [...d.lugares, l].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) } : d))
+  const agregarGrupo = (g: Grupo) => setDatos((d) => (d ? { ...d, grupos: [...d.grupos, g] } : d))
   const listas = {
     territorios: datos.territorios,
     lugares: datos.lugares,
@@ -140,6 +141,7 @@ export function PlanillaPage() {
     conductores: datos.conductores,
     personales: datos.personales,
     onLugarNuevo: agregarLugar,
+    onGrupoNuevo: agregarGrupo,
   }
 
   return (
@@ -162,6 +164,7 @@ export function PlanillaPage() {
         <HorariosFijos
           fijas={datos.fijas}
           grupos={datos.grupos}
+          onGrupoNuevo={agregarGrupo}
           onCambio={async () => {
             const fijas = await cargarFijas(auth.client)
             setDatos((d) => (d ? { ...d, fijas } : d))

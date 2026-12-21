@@ -96,6 +96,27 @@ describe('Planilla', () => {
     expect(screen.getByText(/Este día no tiene salidas/)).toBeInTheDocument()
   })
 
+  it('sin grupos todavía, se crean al cargar el horario', async () => {
+    const user = userEvent.setup()
+    const { rpc } = abrir({ fijas: [], grupos: [] })
+    await user.click(await screen.findByRole('button', { name: /Agregar un horario al lunes/ }))
+    const form = screen.getByRole('form', { name: 'Horario nuevo' })
+    await user.type(within(form).getByLabelText('¿A qué hora?'), '18:00')
+    await user.click(within(form).getByRole('button', { name: '+ Grupo nuevo' }))
+    // Enter agrega el grupo; no manda el horario.
+    await user.type(within(form).getByLabelText('Nombre del grupo nuevo'), 'Grupo 1{Enter}')
+    expect(await within(form).findByRole('button', { name: 'Grupo 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(rpc).not.toHaveBeenCalledWith('guardar_salida_fija', expect.anything())
+    await user.click(within(form).getByRole('button', { name: 'Agregar horario' }))
+    expect(rpc).toHaveBeenCalledWith('guardar_salida_fija', expect.objectContaining({ p_grupos: [500] }))
+    expect(await screen.findByRole('heading', { name: '18:00 · Grupo 1' })).toBeInTheDocument()
+
+    // Y queda para elegir en los horarios fijos.
+    await user.click(screen.getByRole('tab', { name: 'Horarios fijos' }))
+    await user.click(screen.getByRole('button', { name: 'Agregar horario' }))
+    expect(screen.getByRole('button', { name: 'Grupo 1' })).toBeInTheDocument()
+  })
+
   it('filtra por grupo', async () => {
     const user = userEvent.setup()
     abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida, { ...salida, id: 91, grupos: [grupos[1]], hora: '19:00:00' }] })

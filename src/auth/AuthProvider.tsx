@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js'
 import type { LoginState } from 'ralph-login'
 import { signInWithUsername } from 'ralph-login/supabase'
 import { DOMINIO_USUARIOS } from '../lib/usuarios'
@@ -27,7 +27,7 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
         if (vigente) setSesion({ estado: 'sin-sesion' })
         return
       }
-      const perfil = await cargarPerfil(client, userId)
+      const perfil = await cargarPerfil(client, userId).catch(() => null)
       if (!vigente) return
       if (problemaConPerfil(perfil) || !perfil) {
         await client.auth.signOut()
@@ -71,11 +71,30 @@ export function AuthProvider({ client, children }: { client: SupabaseClient; chi
 
   const ingresar = useCallback(
     async (_prev: LoginState, formData: FormData): Promise<LoginState> => {
-      const resultado = await signInWithUsername(client, formData, { domain: DOMINIO_USUARIOS })
-      if (resultado) return resultado
+      // El paquete del login solo dice si entró o no: acá se mira si lo que falló fue la conexión.
+      let sinConexion = false
+      const cliente = {
+        auth: {
+          signInWithPassword: async (datos: { email: string; password: string }) => {
+            const respuesta = await client.auth.signInWithPassword(datos)
+            sinConexion = isAuthRetryableFetchError(respuesta.error)
+            return respuesta
+          },
+        },
+      }
+      const resultado = await signInWithUsername(cliente, formData, { domain: DOMINIO_USUARIOS })
+      if (resultado) return sinConexion ? { error: MENSAJES.sinConexion } : resultado
 
-      const { data } = await client.auth.getUser()
-      const perfil = data.user ? await cargarPerfil(client, data.user.id) : null
+      let perfil: Perfil | null
+      try {
+        const { data, error } = await client.auth.getUser()
+        if (isAuthRetryableFetchError(error)) throw error
+        perfil = data.user ? await cargarPerfil(client, data.user.id) : null
+      } catch {
+        // Entró, pero se cortó antes de saber quién es: que pruebe de nuevo.
+        await client.auth.signOut({ scope: 'local' })
+        return { error: MENSAJES.sinConexion }
+      }
       const problema = problemaConPerfil(perfil)
       if (problema || !perfil) {
         await client.auth.signOut()
