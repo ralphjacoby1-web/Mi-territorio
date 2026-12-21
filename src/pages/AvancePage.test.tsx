@@ -177,6 +177,27 @@ describe('marcar cuadras', () => {
   })
 })
 
+describe('recorrido a pie', () => {
+  it('muestra distancia, tiempo y los pasos de lo que falta', async () => {
+    abrir({})
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver recorrido' }))
+    // Las dos manzanas miden unos 90 x 111 m: el contorno y la calle del medio.
+    expect(screen.getByText(/minutos caminando/)).toHaveTextContent(/^\d{3} m, unos \d+ minutos caminando$/)
+    const pasos = within(screen.getByRole('list', { name: 'Paso a paso', hidden: true })).getAllByRole('listitem', { hidden: true })
+    expect(pasos.some((p) => p.textContent?.startsWith('Medio'))).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Sacar del mapa' }))
+    expect(screen.queryByText(/minutos caminando/)).not.toBeInTheDocument()
+  })
+
+  it('con todo hecho no hay recorrido', async () => {
+    abrir({})
+    await userEvent.click(await screen.findByRole('button', { name: 'Tocar manzana 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tocar manzana 2' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ver recorrido' }))
+    expect(screen.getByText('No queda nada para recorrer en el 1.')).toBeInTheDocument()
+  })
+})
+
 describe('No visitar', () => {
   it('el conductor marca la casa en el mapa y la calle queda escrita', async () => {
     const falso = abrir({})
