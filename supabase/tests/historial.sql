@@ -35,7 +35,7 @@ select pruebas.ok((select ultima_vez = current_date - 3 from territorios_mapa() 
 select pruebas.ok((select cerrada and (territorios -> 0 ->> 'trabajado')::boolean and not (territorios -> 1 ->> 'trabajado')::boolean
   from salidas_lista(null) where id = current_setting('pruebas.pasada')::int), 'la lista dice qué se trabajó');
 select pruebas.falla(format('select cerrar_salida(%s)', current_setting('pruebas.pasada')), 'no se cierra dos veces');
-select pruebas.ok(pruebas.filas(format('update salida_territorios set trabajado = false where salida_id = %s', current_setting('pruebas.pasada'))) = 0,
+select pruebas.falla(format('update salida_territorios set trabajado = false where salida_id = %s', current_setting('pruebas.pasada')),
   'lo trabajado solo se marca al cerrar');
 
 -- Otra congregación no ve ni toca nada.

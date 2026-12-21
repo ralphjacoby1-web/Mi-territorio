@@ -447,19 +447,19 @@ export function supabaseFalso({
 export const conductor: Cuenta = {
   email: 'juan.perez@mi-territorio.local',
   password: 'clave-juan',
-  perfil: { id: 'u-juan', nombre: 'Juan Pérez', usuario: 'juan.perez', rol: 'conductor', activo: true },
+  perfil: { id: 'u-juan', nombre: 'Juan Pérez', rol: 'conductor', activo: true },
 }
 
 export const encargado: Cuenta = {
   email: 'ana@mi-territorio.local',
   password: 'clave-ana',
-  perfil: { id: 'u-ana', nombre: 'Ana Gómez', usuario: 'ana', rol: 'encargado', activo: true },
+  perfil: { id: 'u-ana', nombre: 'Ana Gómez', rol: 'encargado', activo: true },
 }
 
 export const desactivado: Cuenta = {
   email: 'pedro@mi-territorio.local',
   password: 'clave-pedro',
-  perfil: { id: 'u-pedro', nombre: 'Pedro', usuario: 'pedro', rol: 'conductor', activo: false },
+  perfil: { id: 'u-pedro', nombre: 'Pedro', rol: 'conductor', activo: false },
 }
 
 export const sinPerfil: Cuenta = {

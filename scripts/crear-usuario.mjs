@@ -30,6 +30,7 @@ if (!url || !secreta) salir('Faltan VITE_SUPABASE_URL y SUPABASE_SECRET_KEY en .
 if (!a.usuario || !a.nombre || !a.congregacion || !a.contrasena) {
   salir('Faltan datos: --usuario, --nombre, --congregacion y --contrasena son obligatorios.')
 }
+if (a.contrasena.length < 8) salir('La contraseña tiene que tener al menos 8 letras o números.')
 if (!['encargado', 'conductor'].includes(a.rol)) salir('--rol tiene que ser "encargado" o "conductor".')
 
 // Igual que usernameToEmail de ralph-login/supabase: minúsculas y sin espacios.

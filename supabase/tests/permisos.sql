@@ -83,7 +83,7 @@ select setval('grupos_id_seq', 10), setval('lugares_encuentro_id_seq', 10), setv
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', false);
 
-select pruebas.ok(pruebas.cuenta('select * from usuarios') = 3, 'conductor ve a los 3 usuarios de su congregación');
+select pruebas.ok(pruebas.cuenta('select id from usuarios') = 3, 'conductor ve a los 3 usuarios de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from congregaciones') = 1, 'conductor ve solo su congregación');
 select pruebas.ok(pruebas.cuenta('select * from territorios') = 2, 'conductor ve los territorios de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from cuadras') = 2, 'conductor ve las cuadras de su congregación');
@@ -92,9 +92,9 @@ select pruebas.ok(pruebas.cuenta('select * from tipos_territorio') = 2, 'cada un
 select pruebas.ok(pruebas.cuenta('select * from publicadores') = 0, 'conductor no ve publicadores');
 select pruebas.ok(pruebas.cuenta('select * from asignaciones_personales') = 0, 'conductor no ve asignaciones personales');
 
-select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'Conductor 1' where usuario = 'cond1'$$) = 1, 'conductor cambia su nombre');
-select pruebas.falla($$update usuarios set rol = 'encargado' where usuario = 'cond1'$$, 'conductor no se pasa a encargado');
-select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'x' where usuario = 'cond2'$$) = 0, 'conductor no edita a otro');
+select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'Conductor 1' where id = '00000000-0000-0000-0000-0000000000c1'$$) = 1, 'conductor cambia su nombre');
+select pruebas.falla($$update usuarios set rol = 'encargado' where id = '00000000-0000-0000-0000-0000000000c1'$$, 'conductor no se pasa a encargado');
+select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'x' where id = '00000000-0000-0000-0000-0000000000c2'$$) = 0, 'conductor no edita a otro');
 select pruebas.ok(pruebas.filas($$update congregaciones set nombre = 'x'$$) = 0, 'conductor no edita la congregación');
 
 select pruebas.ok(pruebas.filas('update salidas set lugar_encuentro_id = 2 where id = 1') = 1, 'conductor cambia el lugar de su salida (RF10)');
@@ -172,10 +172,10 @@ select pruebas.falla($$insert into asignaciones_personales (territorio_id, publi
 
 select pruebas.ok(pruebas.filas($$update congregaciones set ciudad = 'Pinamar'$$) = 1, 'encargado edita nombre y ciudad de su congregación');
 select pruebas.falla('update congregaciones set id = 5', 'encargado no cambia el id de la congregación');
-select pruebas.ok(pruebas.filas($$update usuarios set activo = false where usuario = 'cond2'$$) = 1, 'encargado desactiva a un conductor');
-select pruebas.ok(pruebas.filas($$delete from usuarios where usuario = 'enc1'$$) = 0, 'encargado no se borra a sí mismo');
-select pruebas.falla($$update usuarios set rol = 'conductor' where usuario = 'enc1'$$, 'no queda la congregación sin encargado');
-select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'x' where usuario = 'enc2'$$) = 0, 'encargado no edita usuarios de otra congregación');
+select pruebas.ok(pruebas.filas($$update usuarios set activo = false where id = '00000000-0000-0000-0000-0000000000c2'$$) = 1, 'encargado desactiva a un conductor');
+select pruebas.ok(pruebas.filas($$delete from usuarios where id = '00000000-0000-0000-0000-0000000000e1'$$) = 0, 'encargado no se borra a sí mismo');
+select pruebas.falla($$update usuarios set rol = 'conductor' where id = '00000000-0000-0000-0000-0000000000e1'$$, 'no queda la congregación sin encargado');
+select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'x' where id = '00000000-0000-0000-0000-0000000000e2'$$) = 0, 'encargado no edita usuarios de otra congregación');
 
 -- ===========================================================================
 -- Usuario desactivado y sin sesión
