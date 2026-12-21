@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { calleCorta, callesDeTerritorio, cargarCalles, type Calles } from '../calles/calles'
+import { HistorialTerritorio } from '../historial/HistorialTerritorio'
 import { COLOR_SIN_TIPO, diasDesde, type Territorio } from './territorios'
 
 /** Ficha que aparece al tocar un territorio: número, tipo y la última vez que se trabajó. */
@@ -70,6 +71,7 @@ export function FichaTerritorio({ territorio, onCerrar }: { territorio: Territor
           Hace más de {plazoEnTexto(plazo)} que no se trabaja.
         </p>
       )}
+      <HistorialTerritorio key={territorio.id} territorioId={territorio.id} />
     </section>
   )
 }

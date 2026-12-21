@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { CerrarSalida } from '../historial/CerrarSalida'
+import { DIAS_MISMA_FRANJA, sePuedeCerrar } from '../historial/historial'
+import { sumarDias } from '../planilla/planilla'
 import { MapaSalida } from '../salidas/MapaSalida'
 import { TarjetaSalida } from '../salidas/TarjetaSalida'
-import { cargarSalidas, fechaDeSalida, guardarMisSalidas, leerMisSalidas, type Salida } from '../salidas/salidas'
+import { cargarSalidas, fechaDeSalida, guardarMisSalidas, hoyLocal, leerMisSalidas, type Salida } from '../salidas/salidas'
 import { boton, botonActivo } from '../salidas/estilos'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; salidas: Salida[]; sinInternet: boolean }
@@ -17,21 +20,24 @@ export function MisSalidasPage() {
   const [territorios, setTerritorios] = useState<Territorio[]>([])
   const [elegida, setElegida] = useState<number | null>(null)
 
+  // También las últimas dos semanas, para cerrar las que quedaron abiertas.
+  const traer = useCallback(() => cargarSalidas(auth.client, { desde: sumarDias(hoyLocal(), -DIAS_MISMA_FRANJA), soloMias: true }), [auth.client])
+
   useEffect(() => {
     let vigente = true
-    cargarSalidas(auth.client, { soloMias: true })
+    traer()
       .then((salidas) => {
         if (!vigente) return
         guardarMisSalidas(usuarioId, salidas)
         setEstado({ tipo: 'listo', salidas, sinInternet: false })
-        setElegida(salidas[0]?.id ?? null)
+        setElegida(proximas(salidas)[0]?.id ?? null)
       })
       .catch(() => {
         if (!vigente) return
         const guardadas = leerMisSalidas(usuarioId)
         if (guardadas) {
           setEstado({ tipo: 'listo', salidas: guardadas, sinInternet: true })
-          setElegida(guardadas[0]?.id ?? null)
+          setElegida(proximas(guardadas)[0]?.id ?? null)
         } else setEstado({ tipo: 'error' })
       })
     cargarTerritorios(auth.client)
@@ -40,9 +46,17 @@ export function MisSalidasPage() {
     return () => {
       vigente = false
     }
-  }, [auth.client, usuarioId])
+  }, [auth.client, usuarioId, traer])
 
-  const salidas = estado.tipo === 'listo' ? estado.salidas : []
+  async function recargar() {
+    const nuevas = await traer()
+    guardarMisSalidas(usuarioId, nuevas)
+    setEstado({ tipo: 'listo', salidas: nuevas, sinInternet: false })
+  }
+
+  const todas = estado.tipo === 'listo' ? estado.salidas : []
+  const salidas = proximas(todas)
+  const sinCerrar = todas.filter((s) => s.fecha < hoyLocal() && sePuedeCerrar(s))
   const actual = salidas.find((s) => s.id === elegida) ?? null
 
   return (
@@ -68,6 +82,21 @@ export function MisSalidasPage() {
           Sin conexión: estás viendo lo último que se cargó.
         </p>
       )}
+      {sinCerrar.length > 0 && (
+        <section aria-label="Falta cerrar" className="mb-6">
+          <h2 className="mb-2 text-2xl font-bold">Falta cerrar</h2>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {sinCerrar.map((s) => (
+              <li key={s.id}>
+                <p className="mb-1 text-xl font-semibold">{fechaDeSalida(s.fecha)}</p>
+                <TarjetaSalida salida={s} mostrarConductor={false}>
+                  <CerrarSalida salida={s} onCambio={recargar} />
+                </TarjetaSalida>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {estado.tipo === 'listo' && salidas.length === 0 && <p className="text-xl">No tenés salidas asignadas por ahora.</p>}
       {salidas.length > 0 && (
         <div className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
@@ -86,6 +115,7 @@ export function MisSalidasPage() {
                       {s.id === elegida ? 'En el mapa' : 'Ver en el mapa'}
                     </button>
                   )}
+                  <CerrarSalida salida={s} onCambio={recargar} />
                 </TarjetaSalida>
               </li>
             ))}
@@ -106,4 +136,9 @@ export function MisSalidasPage() {
       )}
     </>
   )
+}
+
+/** Las de hoy en adelante. */
+function proximas(salidas: Salida[]): Salida[] {
+  return salidas.filter((s) => s.fecha >= hoyLocal())
 }

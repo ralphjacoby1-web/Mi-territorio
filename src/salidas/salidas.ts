@@ -15,12 +15,15 @@ export type Salida = {
   conductor: string
   lugar: Lugar | null
   grupos: Grupo[]
-  territorios: { id: number; numero: number }[]
+  /** trabajado: null hasta que se cierra la salida. */
+  territorios: { id: number; numero: number; trabajado?: boolean | null }[]
   /** La semana de la que forma parte, si se armó desde la planilla. */
   semana_id?: number | null
   toda_congregacion?: boolean
   /** Por teléfono (Zoom): sin lugar de encuentro ni territorios. */
   por_telefono?: boolean
+  /** Ya se hizo y quedó en el historial. */
+  cerrada?: boolean
 }
 
 export type DatosSalida = {

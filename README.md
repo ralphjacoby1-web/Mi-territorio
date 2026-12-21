@@ -34,6 +34,7 @@ pnpm lint
    - `20261226000000_tipos_y_ficha.sql`: tipos de territorio propios de cada congregación y datos de la ficha.
    - `20261227000000_salidas_y_asignaciones.sql`: varios grupos por salida, lugares de encuentro con su punto, armar salidas enteras, "Mis salidas" y territorios personales (entregar y devolver).
    - `20261228000000_planilla_semanal.sql`: horarios fijos, semanas que se guardan completas y planilla.
+   - `20261229000000_historial_y_avisos.sql`: cerrar salidas, historial de cada territorio y datos para el aviso de territorios recientes.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -99,6 +100,17 @@ sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se
 Los lugares de encuentro recomendados y las calles de la ficha salen de
 `public/datos/calles-norte-pinamar.json` (calles con nombre y esquinas de OpenStreetMap, vía Overture
 Maps, con coordenadas × 100.000), cruzado en la app con los límites guardados en Supabase.
+
+### Historial y aviso de territorios recientes
+
+Cuando una salida ya empezó, su conductor (en **Mis salidas**) o el encargado (en **Salidas**) toca
+**Cerrar salida** y marca qué territorios se trabajaron. Eso queda en el historial, que se ve en la ficha
+de cada territorio en el **Mapa**. Una salida que pasó y nadie cerró cuenta como trabajada con todos sus
+territorios y figura "sin cerrar". Una salida cerrada no se cambia ni se borra; si hubo un error, se reabre.
+
+Al asignar, la app avisa si el territorio tiene otra salida (hecha o programada) a menos de 14 días en la
+misma franja (mañana hasta las 13, o tarde) o a menos de 7 en la otra. Recomienda tres del mismo tipo que
+hace más que no se trabajan y pide confirmar al guardar. No bloquea.
 
 ### Probar los permisos
 

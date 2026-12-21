@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { Perfil } from '../auth/perfil'
 import { sumarDias, type SalidaFija } from '../planilla/planilla'
+import type { Trabajo } from '../historial/historial'
 import type { Lugar, Salida, TerritorioPersonal } from '../salidas/salidas'
 
 type Cuenta = { email: string; password: string; perfil: Omit<Perfil, 'congregacion'> | null }
@@ -24,6 +25,7 @@ export function supabaseFalso({
   publicadores = [],
   fijas = [],
   semanas = [],
+  historial = {},
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -46,6 +48,8 @@ export function supabaseFalso({
   fijas?: SalidaFija[]
   /** Las semanas ya armadas. */
   semanas?: { id: number; lunes: string }[]
+  /** Lo que devuelve historial_territorio, por id de territorio. */
+  historial?: Record<number, Trabajo[]>
 } = {}) {
   const listaFijas = [...fijas]
   const listaSemanas = [...semanas]
@@ -228,6 +232,17 @@ export function supabaseFalso({
       else listaSalidas.push(salida)
       return { data: id, error: null }
     }
+    if (funcion === 'cerrar_salida' || funcion === 'reabrir_salida') {
+      const i = listaSalidas.findIndex((s) => s.id === a.p_id)
+      const cerrada = funcion === 'cerrar_salida'
+      listaSalidas[i] = {
+        ...listaSalidas[i],
+        cerrada,
+        territorios: listaSalidas[i].territorios.map((t) => ({ ...t, trabajado: cerrada ? !(a.p_no_trabajados as number[]).includes(t.id) : null })),
+      }
+      return { data: null, error: null }
+    }
+    if (funcion === 'historial_territorio') return { data: historial[a.p_territorio as number] ?? [], error: null }
     if (funcion === 'salidas_fijas_lista') return { data: [...listaFijas].sort((x, y) => x.dia - y.dia || x.hora.localeCompare(y.hora)), error: null }
     if (funcion === 'guardar_salida_fija') {
       const id = (a.p_id as number | null) ?? proximoId++
