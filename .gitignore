@@ -27,3 +27,7 @@ dev-dist
 # Variables de entorno
 
 .env.local
+
+# Copias de la base: tienen datos personales y este repositorio es público
+*.dump
+/copia*/

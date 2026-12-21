@@ -82,7 +82,8 @@ desde la app: solo completa los que faltan o los que nunca se tocaron.
 
 **Copias de seguridad.** En el modo edición, **Exportar territorios** baja un GeoJSON con todos los
 territorios como están guardados, y **Cargar copia** vuelve a cargar uno (también acepta el CSV que
-se baja desde el SQL Editor de Supabase). Conviene exportar después de cada tanda de correcciones.
+se baja desde el SQL Editor de Supabase). Aparte, la base entera se copia sola todos los días
+(ver [Copia de seguridad de la base](#copia-de-seguridad-de-la-base)).
 La copia también guarda el tipo de cada territorio.
 
 **Tipos de territorio.** Cada congregación arma los suyos. En el modo edición, la pestaña **Tipos**
@@ -180,6 +181,16 @@ las mismas calles de las manzanas: no usa OpenRouteService ni ninguna clave, y a
   script de `index.html` hay que actualizar su hash ahí (una prueba avisa).
 - **Ajustes de Supabase (una sola vez).** En **Authentication > Sign In / Providers**: apagar **Allow new users to sign
   up** (los usuarios los crea el script) y, en Email, poner 8 como largo mínimo de contraseña.
+
+### Copia de seguridad de la base
+
+El plan gratis de Supabase no hace copias. Una tarea de GitHub guarda todos los días la base completa en el repositorio
+**privado** [`mi-territorio-copias`](https://github.com/ralphjacoby1-web/mi-territorio-copias), la restaura en una base
+descartable para saber que sirve y la conserva 90 días. Los pasos para configurarla y para restaurar están en su README.
+Este repositorio es público: acá no va nunca una copia de la base ni un archivo con datos de los hermanos.
+
+La copia trae también los territorios y sus tipos, así que **Exportar territorios** queda para guardar una a mano antes
+de una tanda grande de correcciones.
 
 ### Probar los permisos
 
