@@ -34,12 +34,22 @@ type Props = {
   /** Se llama cada vez que cambia la forma del territorio que se edita. */
   onCambio?: () => void
   control?: Ref<ControlMapa>
+  /** Clases del contenedor (sobre todo, el alto). */
+  className?: string
 }
 
 const TOLERANCIA_PX = 16
 
 /** Mapa de OpenStreetMap con los límites de los territorios y su número. */
-export function MapaTerritorios({ territorios, enfocado, onElegir, edicion = { tipo: 'nada' }, onCambio, control }: Props) {
+export function MapaTerritorios({
+  territorios,
+  enfocado,
+  onElegir,
+  edicion = { tipo: 'nada' },
+  onCambio,
+  control,
+  className = 'h-[70vh] min-h-[420px] w-full rounded-2xl',
+}: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const capas = useRef(new Map<number, L.Polygon>())
@@ -62,7 +72,11 @@ export function MapaTerritorios({ territorios, enfocado, onElegir, edicion = { t
     }).addTo(m)
     m.pm.setLang('es')
     mapa.current = m
+    // Si el contenedor cambia de tamaño (por ejemplo, al pasar a pantalla completa), Leaflet se reacomoda.
+    const observador = new ResizeObserver(() => m.invalidateSize())
+    observador.observe(contenedor.current)
     return () => {
+      observador.disconnect()
       m.remove()
       mapa.current = null
       porNumero.clear()
@@ -254,7 +268,7 @@ export function MapaTerritorios({ territorios, enfocado, onElegir, edicion = { t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numeroEditado, herramienta, territorios, edicion.tipo, dibujos])
 
-  return <div ref={contenedor} className="h-[70vh] min-h-[420px] w-full rounded-2xl" aria-label="Mapa de territorios" />
+  return <div ref={contenedor} className={className} aria-label="Mapa de territorios" />
 }
 
 const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersection: false, continueDrawing: false }
