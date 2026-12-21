@@ -54,9 +54,29 @@ pnpm lint
    ```
 6. En Vercel, **Settings > Environment Variables**: `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
    La clave secreta (`SUPABASE_SECRET_KEY`) no va nunca en Vercel.
+7. Publicá la función `usuarios` (ver [Usuarios](#usuarios)), para agregar al resto desde la app.
 
 Quién ve qué: sigue la "Matriz de permisos por rol" (carpeta Modelado). Nadie ve datos de otra
 congregación, y siempre queda al menos un encargado activo por congregación.
+
+### Usuarios
+
+En **Usuarios**, el encargado agrega a los conductores y a otros encargados, les cambia la contraseña, corrige el nombre
+o el rol y los desactiva. No se borran: así queda su historial, y se pueden volver a activar. Al crear uno, la app
+muestra el mensaje para pasarle, porque la contraseña no se puede volver a ver.
+
+Crear usuarios y cambiar contraseñas necesita la clave secreta, que no puede llegar al navegador. Por eso lo hace una
+Edge Function, `supabase/functions/usuarios/index.ts`, que recibe la clave sola de Supabase y le responde nada más que a
+un encargado activo, sobre su congregación. Para publicarla (una sola vez, y de nuevo si cambia el archivo):
+
+1. En Supabase, **Edge Functions > Deploy a new function > Via Editor**.
+2. Nombre de la función: `usuarios` (tal cual: es la dirección que usa la app).
+3. Borrá el código de ejemplo, pegá el de `supabase/functions/usuarios/index.ts` y tocá **Deploy function**.
+   La verificación de JWT se deja prendida, como viene.
+
+Si se cambió `VITE_USUARIOS_DOMINIO`, cargá el mismo valor como secreto `USUARIOS_DOMINIO` en **Edge Functions > Secrets**.
+
+`scripts/crear-usuario.mjs` queda para el primer encargado de cada congregación.
 
 ### Territorios
 
@@ -180,7 +200,7 @@ las mismas calles de las manzanas: no usa OpenRouteService ni ninguna clave, y a
 - **Encabezados.** `vercel.json` obliga a usar https y limita de dónde puede cargar cosas la página. Si se cambia el
   script de `index.html` hay que actualizar su hash ahí (una prueba avisa).
 - **Ajustes de Supabase (una sola vez).** En **Authentication > Sign In / Providers**: apagar **Allow new users to sign
-  up** (los usuarios los crea el script) y, en Email, poner 8 como largo mínimo de contraseña.
+  up** (los usuarios los crea el encargado desde la app) y, en Email, poner 8 como largo mínimo de contraseña.
 
 ### Copia de seguridad de la base
 
@@ -204,7 +224,7 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/prueba scripts/probar-d
 ## Estado
 
 Fases 2 y 3: el login está conectado a Supabase (con nombre de usuario), la sesión queda guardada
-y sigue andando sin internet, y cada rol ve su menú. Las pantallas del menú dicen en qué entrega llegan.
+y sigue andando sin internet, y cada rol ve su menú. Todas las pantallas del menú están hechas.
 Si faltan las variables de Supabase, la app muestra una pantalla que explica qué configurar.
 El **Mapa de territorios** ya anda: muestra los territorios de la congregación sobre OpenStreetMap,
 con su número, y se puede buscar uno por número.

@@ -12,19 +12,20 @@ import { MapaPage } from './pages/MapaPage'
 import { MisSalidasPage } from './pages/MisSalidasPage'
 import { PedidosPage } from './pages/PedidosPage'
 import { PlanillaPage } from './pages/PlanillaPage'
-import { ProximamentePage } from './pages/ProximamentePage'
 import { RutaProtegida } from './pages/RutaProtegida'
 import { SalidasPage } from './pages/SalidasPage'
+import { UsuariosPage } from './pages/UsuariosPage'
 import type { Rol } from './auth/perfil'
 
-/** Pantallas del menú que ya están hechas; el resto muestra "Próximamente". */
-const PANTALLAS_LISTAS: Record<string, ReactNode> = {
+/** La pantalla de cada opción del menú. */
+const PANTALLAS: Record<string, ReactNode> = {
   '/mapa': <MapaPage />,
   '/salidas': <SalidasPage />,
   '/planilla': <PlanillaPage />,
   '/avisos': <AvisosPage />,
   '/pedidos': <PedidosPage />,
   '/mis-salidas': <MisSalidasPage />,
+  '/usuarios': <UsuariosPage />,
 }
 
 /** Pantallas con mapa, que usan todo el ancho. */
@@ -52,7 +53,7 @@ export function Rutas() {
       </Route>
       {pantallas.map(({ opcion, roles }) => (
         <Route key={opcion.ruta} element={<RutaProtegida roles={roles} ancha={PANTALLAS_ANCHAS.has(opcion.ruta)} />}>
-          <Route path={opcion.ruta} element={PANTALLAS_LISTAS[opcion.ruta] ?? <ProximamentePage opcion={opcion} />} />
+          <Route path={opcion.ruta} element={PANTALLAS[opcion.ruta]} />
         </Route>
       ))}
       <Route element={<RutaProtegida ancha />}>

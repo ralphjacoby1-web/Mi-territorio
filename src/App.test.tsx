@@ -107,11 +107,6 @@ describe('Mi territorio: login y menú', () => {
     expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
   })
 
-  it('las pantallas que faltan dicen en qué entrega llegan', async () => {
-    abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client, '/usuarios')
-    expect(await screen.findByText('Esta pantalla llega en la entrega 4.')).toBeInTheDocument()
-  })
-
   it('sin internet sigue adentro con el último perfil guardado', async () => {
     // Primero entra con internet, así queda guardado el perfil.
     const conInternet = supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email })
