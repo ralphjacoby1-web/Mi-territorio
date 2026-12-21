@@ -1,0 +1,204 @@
+import { useEffect, useRef } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import type { Polygon } from 'geojson'
+import type { Territorio } from '../mapa/territorios'
+import type { Lugar } from './salidas'
+
+export const COLOR_ELEGIDO = '#7c3aed'
+const COLOR_LIBRE = '#64748b'
+const COLOR_OCUPADO = '#d97706'
+
+type Props = {
+  territorios: Territorio[]
+  /** Números de los territorios elegidos (se pintan en violeta). */
+  seleccionados: number[]
+  /** Números de territorios que ya están tomados (en otra salida o en forma personal): se pintan en naranja. */
+  ocupados?: number[]
+  onTocarTerritorio?: (numero: number) => void
+  lugares?: Lugar[]
+  lugarElegido?: number | null
+  onElegirLugar?: (id: number) => void
+  /** Si es true, tocar el mapa marca un punto (para un lugar de encuentro nuevo). */
+  marcandoPunto?: boolean
+  onMarcarPunto?: (lat: number, lng: number) => void
+  puntoNuevo?: { lat: number; lng: number } | null
+  /** Acerca el mapa a lo elegido (territorios y lugar) cada vez que cambia. */
+  acercarALoElegido?: boolean
+  className?: string
+}
+
+/** Mapa para armar una salida: tocar territorios para sumarlos o sacarlos y elegir el lugar de encuentro. */
+export function MapaSalida({
+  territorios,
+  seleccionados,
+  ocupados = [],
+  onTocarTerritorio,
+  lugares = [],
+  lugarElegido = null,
+  onElegirLugar,
+  marcandoPunto = false,
+  onMarcarPunto,
+  puntoNuevo = null,
+  acercarALoElegido = false,
+  className = 'h-[55vh] min-h-[360px] w-full rounded-2xl',
+}: Props) {
+  const contenedor = useRef<HTMLDivElement>(null)
+  const mapa = useRef<L.Map | null>(null)
+  const capas = useRef(new Map<number, L.Polygon>())
+  const capaLugares = useRef<L.LayerGroup | null>(null)
+  const yaEncuadrado = useRef(false)
+  const llamadas = useRef({ onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto, seleccionadosAlInicio: seleccionados })
+  useEffect(() => {
+    llamadas.current = { ...llamadas.current, onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto }
+  }, [onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto])
+
+  useEffect(() => {
+    if (!contenedor.current) return
+    const m = L.map(contenedor.current, { zoomControl: true })
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(m)
+    m.setView([-37.1, -56.86], 14)
+    m.on('click', (e: L.LeafletMouseEvent) => {
+      const { marcandoPunto: marcando, onMarcarPunto: marcar } = llamadas.current
+      if (marcando && marcar) marcar(redondear(e.latlng.lat), redondear(e.latlng.lng))
+    })
+    capaLugares.current = L.layerGroup().addTo(m)
+    mapa.current = m
+    const porNumero = capas.current
+    const observador = new ResizeObserver(() => m.invalidateSize())
+    observador.observe(contenedor.current)
+    return () => {
+      observador.disconnect()
+      m.remove()
+      mapa.current = null
+      porNumero.clear()
+    }
+  }, [])
+
+  // Los territorios.
+  useEffect(() => {
+    const m = mapa.current
+    if (!m) return
+    const grupo = L.featureGroup()
+    capas.current.clear()
+    for (const t of territorios) {
+      const capa = L.polygon(anillo(t.limite), { color: COLOR_LIBRE, weight: 1.5, fillOpacity: 0.08 })
+      capa.bindTooltip(String(t.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
+      capa.on('click', () => {
+        if (!llamadas.current.marcandoPunto) llamadas.current.onTocarTerritorio?.(t.numero)
+      })
+      capa.addTo(grupo)
+      capas.current.set(t.numero, capa)
+    }
+    grupo.addTo(m)
+    if (territorios.length && !yaEncuadrado.current && !acercarALoElegido) {
+      // Al cambiar una salida, arranca mostrando sus territorios; si no, todos.
+      const elegidos = L.latLngBounds([])
+      for (const n of llamadas.current.seleccionadosAlInicio) {
+        const capa = capas.current.get(n)
+        if (capa) elegidos.extend(capa.getBounds())
+      }
+      if (elegidos.isValid()) m.fitBounds(elegidos, { padding: [40, 40], maxZoom: 16 })
+      else m.fitBounds(grupo.getBounds(), { padding: [10, 10] })
+      yaEncuadrado.current = true
+    }
+    return () => {
+      grupo.remove()
+    }
+  }, [territorios, acercarALoElegido])
+
+  // Colores según lo elegido y lo ocupado.
+  const clave = `${seleccionados.join(',')}|${ocupados.join(',')}`
+  useEffect(() => {
+    const elegidos = new Set(seleccionados)
+    const tomados = new Set(ocupados)
+    for (const [numero, capa] of capas.current) {
+      if (elegidos.has(numero)) {
+        capa.setStyle({ color: COLOR_ELEGIDO, fillColor: COLOR_ELEGIDO, weight: 4, fillOpacity: 0.35, dashArray: undefined })
+        capa.bringToFront()
+      } else if (tomados.has(numero)) {
+        capa.setStyle({ color: COLOR_OCUPADO, fillColor: COLOR_OCUPADO, weight: 2, fillOpacity: 0.15, dashArray: '6 4' })
+      } else {
+        capa.setStyle({ color: COLOR_LIBRE, fillColor: COLOR_LIBRE, weight: 1.5, fillOpacity: 0.08, dashArray: undefined })
+      }
+    }
+    // clave resume las dos listas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave, territorios])
+
+  // Lugares de encuentro.
+  useEffect(() => {
+    const capa = capaLugares.current
+    if (!capa) return
+    capa.clearLayers()
+    for (const l of lugares) {
+      if (l.lat == null || l.lng == null) continue
+      const elegido = l.id === lugarElegido
+      const marca = L.circleMarker([l.lat, l.lng], {
+        radius: elegido ? 11 : 7,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: elegido ? '#dc2626' : '#1f2937',
+        fillOpacity: 1,
+        bubblingMouseEvents: false,
+      })
+      marca.bindTooltip(l.nombre, { permanent: elegido, direction: 'top', offset: [0, -8] })
+      marca.on('click', () => llamadas.current.onElegirLugar?.(l.id))
+      marca.addTo(capa)
+    }
+    if (puntoNuevo) {
+      L.circleMarker([puntoNuevo.lat, puntoNuevo.lng], {
+        radius: 11,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#dc2626',
+        fillOpacity: 1,
+        bubblingMouseEvents: false,
+      })
+        .bindTooltip('Lugar nuevo', { permanent: true, direction: 'top', offset: [0, -8] })
+        .addTo(capa)
+    }
+  }, [lugares, lugarElegido, puntoNuevo])
+
+  // Acercar a lo elegido (en "Mis salidas").
+  const lugar = lugares.find((l) => l.id === lugarElegido)
+  const claveEncuadre = `${seleccionados.join(',')}|${lugar?.lat},${lugar?.lng}|${territorios.length}`
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !acercarALoElegido) return
+    const limites = L.latLngBounds([])
+    for (const n of seleccionados) {
+      const capa = capas.current.get(n)
+      if (capa) limites.extend(capa.getBounds())
+    }
+    if (lugar?.lat != null && lugar.lng != null) limites.extend([lugar.lat, lugar.lng])
+    if (limites.isValid()) m.fitBounds(limites, { padding: [30, 30], maxZoom: 17 })
+    // claveEncuadre resume lo que importa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveEncuadre, acercarALoElegido])
+
+  useEffect(() => {
+    const zona = mapa.current?.getContainer()
+    if (zona) zona.style.cursor = marcandoPunto ? 'crosshair' : ''
+  }, [marcandoPunto])
+
+  return (
+    <div className={className}>
+      <div ref={contenedor} className="h-full w-full rounded-[inherit]" aria-label="Mapa de la salida" />
+    </div>
+  )
+}
+
+function anillo(limite: Polygon): L.LatLng[] {
+  const ring = limite.coordinates[0].map(([lng, lat]) => L.latLng(lat, lng))
+  const [a, b] = [ring[0], ring[ring.length - 1]]
+  return a && b && a.equals(b) ? ring.slice(0, -1) : ring
+}
+
+function redondear(x: number) {
+  return Math.round(x * 1e6) / 1e6
+}

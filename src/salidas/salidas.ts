@@ -1,0 +1,201 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+export type Lugar = { id: number; nombre: string; direccion: string | null; lat: number | null; lng: number | null }
+export type Grupo = { id: number; nombre: string }
+export type Persona = { id: string; nombre: string; rol: 'encargado' | 'conductor' }
+export type Publicador = { id: number; nombre: string }
+
+export type Salida = {
+  id: number
+  /** AAAA-MM-DD */
+  fecha: string
+  /** HH:MM o HH:MM:SS */
+  hora: string
+  conductor_id: string
+  conductor: string
+  lugar: Lugar | null
+  grupos: Grupo[]
+  territorios: { id: number; numero: number }[]
+}
+
+export type DatosSalida = {
+  id: number | null
+  fecha: string
+  hora: string
+  conductorId: string
+  lugarId: number | null
+  grupos: number[]
+  /** Ids de los territorios (no el número). */
+  territorios: number[]
+}
+
+export type TerritorioPersonal = {
+  territorio_id: number
+  numero: number
+  publicador_id: number
+  publicador: string
+  fecha_entrega: string
+  fecha_devolucion: string | null
+}
+
+/** La fecha de hoy en el celular (no en el servidor, que está en otro huso horario), AAAA-MM-DD. */
+export function hoyLocal(hoy = new Date()): string {
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`
+}
+
+export function horaCorta(hora: string): string {
+  return hora.slice(0, 5)
+}
+
+/** "jueves 24 de diciembre", con "Hoy" o "Mañana" adelante cuando corresponde. */
+export function fechaDeSalida(fecha: string, hoy = new Date()): string {
+  const [a, m, d] = fecha.split('-').map(Number)
+  const dia = new Date(a, m - 1, d)
+  const semana = dia.toLocaleDateString('es-AR', { weekday: 'long' })
+  const texto = `${semana} ${d} de ${dia.toLocaleDateString('es-AR', { month: 'long' })}`
+  const base = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  const diferencia = Math.round((dia.getTime() - base.getTime()) / 86_400_000)
+  if (diferencia === 0) return `Hoy, ${texto}`
+  if (diferencia === 1) return `Mañana, ${texto}`
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+export async function cargarSalidas(
+  client: SupabaseClient,
+  { desde = hoyLocal(), soloMias = false }: { desde?: string | null; soloMias?: boolean } = {},
+): Promise<Salida[]> {
+  const { data, error } = await client.rpc('salidas_lista', { p_desde: desde, p_hasta: null, p_solo_mias: soloMias })
+  if (error) throw error
+  return (data ?? []) as Salida[]
+}
+
+export async function guardarSalida(client: SupabaseClient, s: DatosSalida): Promise<number> {
+  const { data, error } = await client.rpc('guardar_salida', {
+    p_id: s.id,
+    p_fecha: s.fecha,
+    p_hora: s.hora,
+    p_conductor: s.conductorId,
+    p_lugar: s.lugarId,
+    p_grupos: s.grupos,
+    p_territorios: s.territorios,
+  })
+  if (error) throw error
+  return data as number
+}
+
+export async function borrarSalida(client: SupabaseClient, id: number): Promise<void> {
+  const { error } = await client.from('salidas').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function cargarLugares(client: SupabaseClient): Promise<Lugar[]> {
+  const { data, error } = await client.rpc('lugares_encuentro_mapa')
+  if (error) throw error
+  return (data ?? []) as Lugar[]
+}
+
+export async function guardarLugar(
+  client: SupabaseClient,
+  lugar: { id: number | null; nombre: string; direccion: string; lat: number; lng: number },
+): Promise<number> {
+  const { data, error } = await client.rpc('guardar_lugar_encuentro', {
+    p_id: lugar.id,
+    p_nombre: lugar.nombre,
+    p_direccion: lugar.direccion,
+    p_lat: lugar.lat,
+    p_lng: lugar.lng,
+  })
+  if (error) throw error
+  return data as number
+}
+
+export async function cargarGrupos(client: SupabaseClient): Promise<Grupo[]> {
+  const { data, error } = await client.from('grupos').select('id, nombre').order('nombre')
+  if (error) throw error
+  return (data ?? []) as Grupo[]
+}
+
+export async function crearGrupo(client: SupabaseClient, nombre: string): Promise<Grupo> {
+  const { data, error } = await client.from('grupos').insert({ nombre: nombre.trim() }).select('id, nombre').single()
+  if (error) {
+    if (error.code === '23505') throw new Error(`Ya hay un grupo que se llama "${nombre.trim()}".`)
+    if (error.code === '23514') throw new Error('Escribí un nombre para el grupo.')
+    throw error
+  }
+  return data as Grupo
+}
+
+/** Los que pueden conducir una salida: los usuarios activos de la congregación. */
+export async function cargarConductores(client: SupabaseClient): Promise<Persona[]> {
+  const { data, error } = await client.from('usuarios').select('id, nombre, rol').eq('activo', true).order('nombre')
+  if (error) throw error
+  return (data ?? []) as Persona[]
+}
+
+export async function cargarPublicadores(client: SupabaseClient): Promise<Publicador[]> {
+  const { data, error } = await client.from('publicadores').select('id, nombre').order('nombre')
+  if (error) throw error
+  return (data ?? []) as Publicador[]
+}
+
+export async function crearPublicador(client: SupabaseClient, nombre: string): Promise<Publicador> {
+  const { data, error } = await client.from('publicadores').insert({ nombre: nombre.trim() }).select('id, nombre').single()
+  if (error) {
+    if (error.code === '23514') throw new Error('Escribí el nombre del publicador.')
+    throw error
+  }
+  return data as Publicador
+}
+
+export async function cargarPersonales(client: SupabaseClient, conDevueltos = false): Promise<TerritorioPersonal[]> {
+  const { data, error } = await client.rpc('territorios_personales', { p_con_devueltos: conDevueltos })
+  if (error) throw error
+  return (data ?? []) as TerritorioPersonal[]
+}
+
+export async function entregarPersonal(client: SupabaseClient, numero: number, publicadorId: number, fecha: string): Promise<void> {
+  const { error } = await client.rpc('entregar_territorio_personal', { p_numero: numero, p_publicador: publicadorId, p_fecha: fecha })
+  if (error) throw error
+}
+
+export async function devolverPersonal(client: SupabaseClient, numero: number, fecha: string): Promise<void> {
+  const { error } = await client.rpc('devolver_territorio_personal', { p_numero: numero, p_fecha: fecha })
+  if (error) throw error
+}
+
+/** El mensaje de un error de la base, para mostrarlo tal cual (las funciones ya los escriben en castellano). */
+export function textoDeError(err: unknown, porDefecto = 'No se pudo guardar. Revisá la conexión y probá de nuevo.'): string {
+  if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
+    const m = err.message
+    if (/failed to fetch|network/i.test(m)) return 'No hay conexión. Probá de nuevo en un rato.'
+    return m
+  }
+  return porDefecto
+}
+
+const CLAVE_MIS_SALIDAS = 'mi-territorio:mis-salidas'
+
+/** Guarda "Mis salidas" para poder verlas sin internet. */
+export function guardarMisSalidas(usuarioId: string, salidas: Salida[]) {
+  try {
+    localStorage.setItem(CLAVE_MIS_SALIDAS, JSON.stringify({ usuarioId, salidas }))
+  } catch {
+    // Sin lugar: solo no quedan para ver sin internet.
+  }
+}
+
+export function leerMisSalidas(usuarioId: string): Salida[] | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_MIS_SALIDAS) ?? 'null') as { usuarioId: string; salidas: Salida[] } | null
+    return v?.usuarioId === usuarioId ? v.salidas : null
+  } catch {
+    return null
+  }
+}
+
+/** Días entre dos fechas AAAA-MM-DD. */
+export function diasEntre(desde: string, hasta: string): number {
+  const a = desde.split('-').map(Number)
+  const b = hasta.split('-').map(Number)
+  return Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86_400_000)
+}
