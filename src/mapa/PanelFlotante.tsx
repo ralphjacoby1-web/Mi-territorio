@@ -81,17 +81,17 @@ export function PanelFlotante({ titulo, acciones, children }: { titulo: string; 
       ref={panel}
       role="dialog"
       aria-label={titulo}
-      className="absolute z-[1100] w-[min(320px,calc(100vw-16px))] overflow-hidden rounded-2xl border border-neutral-300 bg-white/95 text-neutral-900 shadow-xl backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-50"
+      className="absolute z-[1100] w-[min(320px,calc(100vw-16px))] vidrio overflow-hidden rounded-2xl"
       style={{ left: pos?.x ?? MARGEN, top: pos?.y ?? MARGEN, visibility: pos ? 'visible' : 'hidden' }}
     >
       <div
-        className="flex cursor-move touch-none items-center gap-2 border-b border-neutral-200 py-1 pr-1 pl-3 select-none dark:border-neutral-700"
+        className="flex cursor-move touch-none items-center gap-2 border-b border-borde py-1 pr-1 pl-3 select-none"
         onPointerDown={empezar}
         onPointerMove={mover}
         onPointerUp={soltar}
         onPointerCancel={soltar}
       >
-        <span aria-hidden="true" className="text-neutral-400">
+        <span aria-hidden="true" className="text-suave">
           ⠿
         </span>
         <p className="min-w-0 flex-1 truncate text-base font-semibold">{titulo}</p>
@@ -100,7 +100,7 @@ export function PanelFlotante({ titulo, acciones, children }: { titulo: string; 
           aria-expanded={!chico}
           aria-label={chico ? 'Agrandar el panel' : 'Achicar el panel'}
           onClick={() => setChico((c) => !c)}
-          className="flex size-10 items-center justify-center rounded-full text-xl hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="flex size-10 items-center justify-center rounded-full text-xl hover:bg-relieve"
         >
           {chico ? '▢' : '–'}
         </button>

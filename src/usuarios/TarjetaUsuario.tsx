@@ -84,9 +84,9 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
   return (
     <li aria-label={usuario.nombre} className={tarjeta}>
       <p className="text-xl font-semibold break-words">
-        {usuario.nombre} {soyYo && <span className="font-normal text-neutral-600 dark:text-neutral-400">(vos)</span>}
+        {usuario.nombre} {soyYo && <span className="font-normal text-suave">(vos)</span>}
       </p>
-      <p className="text-lg break-words text-neutral-600 dark:text-neutral-400">
+      <p className="text-lg break-words text-suave">
         {NOMBRE_ROL[usuario.rol]}
         {entraCon && ` · entra como ${entraCon}`}
       </p>

@@ -18,33 +18,33 @@ export function TarjetaSalida({
   return (
     <article
       aria-label={`Salida de las ${horaCorta(salida.hora)}`}
-      className={`${tarjeta} ${elegida ? 'border-violet-600 ring-2 ring-violet-600 dark:border-violet-500' : ''}`}
+      className={`${tarjeta} ${elegida ? 'border-primario ring-1 ring-primario' : ''}`}
     >
-      <p className="text-2xl font-bold">
+      <p className="text-xl font-semibold">
         {horaCorta(salida.hora)}
         {mostrarConductor && <span className="font-semibold"> · {salida.conductor}</span>}
       </p>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
-        <dt className="text-neutral-600 dark:text-neutral-400">Encuentro</dt>
+        <dt className="text-suave">Encuentro</dt>
         <dd>
           {salida.por_telefono ? (
             'Por Zoom'
           ) : salida.lugar ? (
             <>
               {salida.lugar.nombre}
-              {salida.lugar.direccion && <span className="text-neutral-600 dark:text-neutral-400"> · {salida.lugar.direccion}</span>}
+              {salida.lugar.direccion && <span className="text-suave"> · {salida.lugar.direccion}</span>}
             </>
           ) : (
             'Sin lugar todavía'
           )}
         </dd>
-        <dt className="text-neutral-600 dark:text-neutral-400">Grupos</dt>
+        <dt className="text-suave">Grupos</dt>
         <dd>{salida.toda_congregacion ? 'Toda la congregación' : salida.grupos.length ? salida.grupos.map((g) => g.nombre).join(', ') : 'Sin grupos'}</dd>
-        <dt className="text-neutral-600 dark:text-neutral-400">Territorios</dt>
+        <dt className="text-suave">Territorios</dt>
         <dd className="font-semibold">{salida.por_telefono ? 'Teléfono' : salida.territorios.length ? salida.territorios.map((t) => t.numero).join(', ') : 'Sin asignar'}</dd>
         {noTrabajados.length > 0 && (
           <>
-            <dt className="text-neutral-600 dark:text-neutral-400">Sin trabajar</dt>
+            <dt className="text-suave">Sin trabajar</dt>
             <dd>{noTrabajados.map((t) => t.numero).join(', ')}</dd>
           </>
         )}

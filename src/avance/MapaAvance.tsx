@@ -82,7 +82,7 @@ export function MapaAvance(props: Props) {
     const porClave = formas.current
     porClave.clear()
     for (const { territorio, manzanas } of llamadas.current.territorios) {
-      L.polygon(territorio.limite.coordinates[0].map(aLatLng), { color: '#1e3a8a', weight: 3, fill: false, interactive: false })
+      L.polygon(territorio.limite.coordinates[0].map(aLatLng), { color: '#1e3a8a', weight: 3, fill: false, interactive: false, className: 'limite-territorio' })
         .bindTooltip(String(territorio.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
         .addTo(grupo)
       // El resto (sin forma propia) va abajo, para que las manzanas enteras se puedan tocar.

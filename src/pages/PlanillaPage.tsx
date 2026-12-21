@@ -25,7 +25,7 @@ import {
   type SalidaFija,
 } from '../planilla/planilla'
 import { TablaPlanilla } from '../planilla/TablaPlanilla'
-import { boton, botonActivo, botonPeligro, botonPrincipal, campo } from '../salidas/estilos'
+import { boton, botonPeligro, botonPrincipal, campo, clasePestana, pestanas } from '../salidas/estilos'
 import {
   cargarConductores,
   cargarGrupos,
@@ -146,15 +146,10 @@ export function PlanillaPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Planilla</h1>
-        <Link to="/" className="text-lg underline">
-          Volver al inicio
-        </Link>
-      </div>
-      <div role="tablist" aria-label="Qué ver" className="mb-5 flex flex-wrap gap-2">
+      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Planilla</h1>
+      <div role="tablist" aria-label="Qué ver" className={pestanas}>
         {(['planilla', 'horarios'] as const).map((p) => (
-          <button key={p} type="button" role="tab" aria-selected={pestana === p} onClick={() => setPestana(p)} className={pestana === p ? botonActivo : boton}>
+          <button key={p} type="button" role="tab" aria-selected={pestana === p} onClick={() => setPestana(p)} className={clasePestana(pestana === p)}>
             {p === 'planilla' ? 'Semana' : 'Horarios fijos'}
           </button>
         ))}

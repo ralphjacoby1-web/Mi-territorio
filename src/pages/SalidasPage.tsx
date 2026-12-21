@@ -27,7 +27,7 @@ import {
   type TerritorioPersonal,
 } from '../salidas/salidas'
 import { lunesDe, sumarDias } from '../planilla/planilla'
-import { boton, botonActivo, botonPeligro, botonPrincipal } from '../salidas/estilos'
+import { boton, botonPeligro, botonPrincipal, clasePestana, pestanas } from '../salidas/estilos'
 
 type Datos = {
   territorios: Territorio[]
@@ -117,17 +117,12 @@ export function SalidasPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Salidas y asignaciones</h1>
-        <Link to="/" className="text-lg underline">
-          Volver al inicio
-        </Link>
-      </div>
+      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Salidas y asignaciones</h1>
 
 
       {vista.tipo === 'lista' && (
-        <div role="tablist" aria-label="Qué ver" className="mb-5 flex flex-wrap gap-2">
-          <button type="button" role="tab" aria-selected={pestana === 'salidas'} onClick={() => setPestana('salidas')} className={pestana === 'salidas' ? botonActivo : boton}>
+        <div role="tablist" aria-label="Qué ver" className={pestanas}>
+          <button type="button" role="tab" aria-selected={pestana === 'salidas'} onClick={() => setPestana('salidas')} className={clasePestana(pestana === 'salidas')}>
             Salidas
           </button>
           <button
@@ -135,7 +130,7 @@ export function SalidasPage() {
             role="tab"
             aria-selected={pestana === 'personales'}
             onClick={() => setPestana('personales')}
-            className={pestana === 'personales' ? botonActivo : boton}
+            className={clasePestana(pestana === 'personales')}
           >
             Territorios personales
           </button>
@@ -213,11 +208,11 @@ export function SalidasPage() {
           )}
           {visibles.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Agregar salidas de la semana" para empezar.</p>}
           {sinCerrar.length > 0 && (
-            <details className="mb-6 rounded-2xl border border-neutral-300 p-4 dark:border-neutral-700">
+            <details className="mb-6 rounded-2xl border border-control p-4">
               <summary className="cursor-pointer text-xl font-semibold">
                 Falta cerrar {sinCerrar.length} {sinCerrar.length === 1 ? 'salida' : 'salidas'} de las últimas dos semanas
               </summary>
-              <p className="my-2 text-base text-neutral-600 dark:text-neutral-400">
+              <p className="my-2 text-base text-suave">
                 Mientras no se cierran, cuentan como trabajadas con todos sus territorios.
               </p>
               <div className="grid gap-3 md:grid-cols-2">
@@ -236,7 +231,7 @@ export function SalidasPage() {
           <div className="flex flex-col gap-6">
             {[...porFecha].map(([fecha, salidas]) => (
               <section key={fecha} aria-label={fechaDeSalida(fecha)}>
-                <h2 className="mb-2 text-2xl font-bold">{fechaDeSalida(fecha)}</h2>
+                <h2 className="mb-2 text-xl font-semibold">{fechaDeSalida(fecha)}</h2>
                 <div className="grid gap-3 md:grid-cols-2">
                   {salidas.map((s) => (
                     <TarjetaSalida key={s.id} salida={s}>

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { botonPrincipal, tarjeta } from '../salidas/estilos'
 import { DatosDeAcceso, type Acceso } from '../usuarios/DatosDeAcceso'
@@ -52,8 +51,8 @@ export function UsuariosPage() {
   const seccion = (titulo: string, lista: Usuario[]) =>
     lista.length > 0 && (
       <section aria-label={titulo} className="mb-7">
-        <h2 className="mb-2 text-2xl font-bold">
-          {titulo} <span className="font-normal text-neutral-600 dark:text-neutral-400">({lista.length})</span>
+        <h2 className="mb-2 text-xl font-semibold">
+          {titulo} <span className="font-normal text-suave">({lista.length})</span>
         </h2>
         <ul className="flex flex-col gap-3">
           {lista.map((u) => (
@@ -65,12 +64,7 @@ export function UsuariosPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Usuarios</h1>
-        <Link to="/" className="text-lg underline">
-          Volver al inicio
-        </Link>
-      </div>
+      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Usuarios</h1>
       {error && (
         <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
           No se pudieron cargar los usuarios. Revisá la conexión y volvé a entrar.

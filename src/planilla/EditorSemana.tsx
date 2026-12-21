@@ -190,11 +190,11 @@ export function EditorSemana({
               onClick={() => irAlDia(d.numero)}
               className={`flex min-h-14 flex-col items-center justify-center rounded-xl border text-base font-semibold ${
                 d.numero === dia
-                  ? 'border-violet-700 bg-violet-700 text-white'
+                  ? 'border-primario bg-primario text-sobre-primario'
                   : lista
                     ? 'border-green-600 bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200'
-                    : 'border-neutral-300 dark:border-neutral-700'
-              } ${d.filas.length === 0 && d.numero !== dia ? 'text-neutral-500 dark:text-neutral-400' : ''}`}
+                    : 'border-control'
+              } ${d.filas.length === 0 && d.numero !== dia ? 'text-suave' : ''}`}
             >
               <span className="sm:hidden">{d.nombre.slice(0, 3)}</span>
               <span className="hidden sm:inline">{d.nombre}</span>
@@ -205,7 +205,7 @@ export function EditorSemana({
       </nav>
 
       <section aria-label={actual.nombre} className="flex flex-col gap-3">
-        <h2 className="text-2xl font-bold">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
+        <h2 className="text-xl font-semibold">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
         {actual.filas.length === 0 && (
           <p className="text-lg">
             {nueva ? 'Este día no tiene salidas. Si hay, agregá el horario; si no, seguí con el próximo día.' : 'Este día no tiene salidas.'}
@@ -225,7 +225,7 @@ export function EditorSemana({
         {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
       </section>
 
-      <div className="sticky bottom-0 z-[600] -mx-3 flex flex-wrap items-center gap-3 border-t border-neutral-200 bg-white px-3 py-3 sm:-mx-5 sm:px-5 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="vidrio sticky bottom-[calc(var(--menu-abajo)+12px)] z-[600] flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
         {preguntando !== '' && preguntando === porConfirmar.join() && (
           <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(true)} onRevisar={() => setPreguntando('')} />
         )}
@@ -336,7 +336,7 @@ function AgregarHorario({
         onGrupoNuevo={onGrupoNuevo}
       />
       <Telefono activo={telefono} onCambiar={setTelefono} />
-      <p className="text-base text-neutral-600 dark:text-neutral-400">Este horario queda para todas las semanas.</p>
+      <p className="text-base text-suave">Este horario queda para todas las semanas.</p>
       {error && (
         <p role="alert" className="text-base text-red-700 dark:text-red-400">
           {error}
@@ -453,7 +453,7 @@ function EditorFila({
         </button>
       </div>
       {abierta && (
-        <div className="flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 rounded-xl bg-relieve p-3">
           <label className={`${etiqueta} max-w-44`}>
             Hora de esta semana
             <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
@@ -557,7 +557,7 @@ function EditorFila({
                   </button>
                 </div>
               ) : (
-                <p className="text-base text-neutral-600 dark:text-neutral-400">Tocá el mapa donde se juntan.</p>
+                <p className="text-base text-suave">Tocá el mapa donde se juntan.</p>
               )}
             </div>
           )}

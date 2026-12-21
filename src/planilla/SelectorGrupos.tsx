@@ -5,8 +5,8 @@ import { crearGrupo, textoDeError, type Grupo } from '../salidas/salidas'
 import { grupoCorto, ordenarGrupos } from './planilla'
 
 const chico = 'min-h-11 min-w-11 rounded-full border px-3 text-base font-medium'
-const apagado = `${chico} border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900`
-const prendido = `${chico} border-violet-700 bg-violet-700 text-white`
+const apagado = `${chico} border-control hover:bg-relieve`
+const prendido = `${chico} border-primario bg-primario text-sobre-primario`
 
 /** Toda la congregación, o los grupos que se toquen. */
 export function SelectorGrupos({

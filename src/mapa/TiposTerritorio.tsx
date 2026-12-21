@@ -6,10 +6,10 @@ import { COLORES_TIPO, COLOR_SIN_TIPO, borrarTipo, crearTipo, editarTipo, type T
 export type Asignando = { tipo: Tipo | null } | null
 
 const boton =
-  'min-h-10 rounded-xl border border-neutral-300 px-2 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-neutral-700'
+  'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
 const botonActivo =
-  'min-h-10 rounded-xl bg-neutral-900 px-2 py-1.5 text-sm font-medium text-white disabled:opacity-40 dark:bg-neutral-50 dark:text-neutral-900'
-const campo = 'w-full min-w-0 rounded-xl border border-neutral-300 px-3 py-1.5 text-base dark:border-neutral-700 dark:bg-neutral-900'
+  'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
+const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
 
 type Props = {
   client: SupabaseClient
@@ -136,7 +136,7 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
       ) : (
         <ul className="mb-2 space-y-1.5">
           {tipos.map((t) => (
-            <li key={t.id} className="rounded-xl border border-neutral-200 p-1.5 dark:border-neutral-700">
+            <li key={t.id} className="rounded-xl border border-borde p-1.5">
               {renombrando?.id === t.id ? (
                 <form onSubmit={renombrar} className="flex gap-1.5">
                   <label htmlFor={`renombrar-${t.id}`} className="sr-only">
@@ -163,11 +163,11 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
                     aria-label={`Cambiar el color de ${t.nombre}`}
                     aria-expanded={eligiendoColor === t.id}
                     onClick={() => setEligiendoColor(eligiendoColor === t.id ? null : t.id)}
-                    className="size-8 shrink-0 rounded-full border-2 border-white shadow ring-1 ring-neutral-300 dark:border-neutral-900 dark:ring-neutral-600"
+                    className="size-8 shrink-0 rounded-full border-2 border-tarjeta shadow ring-1 ring-control"
                     style={{ background: t.color }}
                   />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {t.nombre} <span className="font-normal text-neutral-500">({cuantos(t.id)})</span>
+                    {t.nombre} <span className="font-normal text-suave">({cuantos(t.id)})</span>
                   </span>
                   <button type="button" className={boton} disabled={ocupado} onClick={() => {
                       setMensaje(null)
@@ -202,7 +202,7 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
                       aria-label={`Color ${c}`}
                       aria-pressed={c === t.color}
                       onClick={() => cambiarColor(t.id, c)}
-                      className={`size-8 rounded-full ${c === t.color ? 'ring-2 ring-neutral-900 ring-offset-2 dark:ring-neutral-50 dark:ring-offset-neutral-900' : ''}`}
+                      className={`size-8 rounded-full ${c === t.color ? 'ring-2 ring-primario ring-offset-2 ring-offset-tarjeta' : ''}`}
                       style={{ background: c }}
                     />
                   ))}
@@ -229,7 +229,7 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
         </ul>
       )}
       {tipos.length > 0 && cuantos(null) > 0 && (
-        <p className="mb-2 text-sm text-neutral-600 dark:text-neutral-400">
+        <p className="mb-2 text-sm text-suave">
           {cuantos(null)} {cuantos(null) === 1 ? 'territorio sin tipo' : 'territorios sin tipo'} (en gris en el mapa).
         </p>
       )}

@@ -24,7 +24,7 @@ export function HistorialTerritorio({ territorioId }: { territorioId: number }) 
   }, [client, territorioId])
 
   return (
-    <section aria-label="Historial" className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-700">
+    <section aria-label="Historial" className="mt-3 border-t border-borde pt-3">
       <h3 className="text-lg font-bold">Historial</h3>
       {error && <p className="text-base">No se pudo cargar el historial. Revisá la conexión.</p>}
       {!error && !trabajos && <p className="text-base">Cargando…</p>}
@@ -37,7 +37,7 @@ export function HistorialTerritorio({ territorioId }: { territorioId: number }) 
                 {fechaCorta(t.fecha)}, {horaCorta(t.hora)}
               </span>{' '}
               · {t.conductor}
-              <span className="block text-neutral-600 dark:text-neutral-400">
+              <span className="block text-suave">
                 {[t.lugar, t.toda_congregacion ? 'Toda la congregación' : t.grupos.join(', '), t.cerrada ? '' : 'sin cerrar'].filter(Boolean).join(' · ')}
               </span>
             </li>

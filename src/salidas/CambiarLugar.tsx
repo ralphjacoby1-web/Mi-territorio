@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { cambiarLugarDeSalida, fechaDeSalida, guardarLugar, horaCorta, textoDeError, type Lugar, type Salida } from './salidas'
-import { boton, botonPrincipal, campo, etiqueta } from './estilos'
+import { boton, botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
 
 type Props = {
   salida: Salida
@@ -49,10 +49,10 @@ export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, o
   const sinCambios = !punto && lugarId === (salida.lugar?.id ?? null)
 
   return (
-    <form onSubmit={guardar} aria-label="Cambiar el lugar de encuentro" className="flex flex-col gap-4">
+    <form onSubmit={guardar} aria-label="Cambiar el lugar de encuentro" className={`${tarjeta} flex flex-col gap-4 self-start`}>
       <div>
-        <h2 className="text-2xl font-bold">Cambiar el lugar de encuentro</h2>
-        <p className="text-lg text-neutral-600 dark:text-neutral-400">
+        <h2 className="text-xl font-semibold">Cambiar el lugar de encuentro</h2>
+        <p className="text-lg text-suave">
           {fechaDeSalida(salida.fecha)}, {horaCorta(salida.hora)}
         </p>
       </div>
@@ -80,7 +80,7 @@ export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, o
           </label>
         </>
       ) : (
-        <p className="text-lg text-neutral-600 dark:text-neutral-400">Si no está en la lista, tocá el mapa donde se van a juntar.</p>
+        <p className="text-lg text-suave">Si no está en la lista, tocá el mapa donde se van a juntar.</p>
       )}
       {error && (
         <p role="alert" className="text-lg text-red-700 dark:text-red-400">
@@ -95,7 +95,7 @@ export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, o
           Cancelar
         </button>
       </div>
-      <p className="text-base text-neutral-600 dark:text-neutral-400">El cambio le aparece solo al encargado de territorios. A tu grupo avisale vos.</p>
+      <p className="text-base text-suave">El cambio le aparece solo al encargado de territorios. A tu grupo avisale vos.</p>
     </form>
   )
 }

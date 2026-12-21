@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { FeatureCollection } from 'geojson'
-import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
 import { FichaTerritorio } from '../mapa/FichaTerritorio'
@@ -34,12 +33,12 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
 ]
 
 const botonChico =
-  'min-h-10 rounded-xl border border-neutral-300 px-2 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-neutral-700'
+  'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
 const botonChicoActivo =
-  'min-h-10 rounded-xl bg-neutral-900 px-2 py-1.5 text-sm font-medium text-white disabled:opacity-40 dark:bg-neutral-50 dark:text-neutral-900'
-const campo = 'w-full min-w-0 rounded-xl border border-neutral-300 px-3 py-1.5 text-base dark:border-neutral-700 dark:bg-neutral-900'
+  'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
+const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
 const botonPrincipal =
-  'min-h-11 rounded-full bg-neutral-900 px-5 py-2 text-base font-medium text-white disabled:opacity-40 dark:bg-neutral-50 dark:text-neutral-900'
+  'min-h-11 rounded-full bg-primario px-5 py-2 text-base font-medium text-sobre-primario disabled:opacity-40'
 
 export function MapaPage() {
   const auth = useAuth()
@@ -295,120 +294,45 @@ export function MapaPage() {
     setCambiado(false)
   }
 
+  const conMapa = estado.tipo === 'listo' && (territorios.length > 0 || edicion.tipo !== 'nada')
+  const botonEditar = esEncargado && estado.tipo === 'listo' && edicion.tipo === 'nada' && (
+    <button
+      type="button"
+      className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium hover:bg-relieve"
+      onClick={() => {
+        setEdicion({ tipo: 'elegir' })
+        setMensaje(null)
+        setAviso('')
+      }}
+    >
+      Editar mapa
+    </button>
+  )
+
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Mapa de territorios</h1>
-          {estado.tipo === 'listo' && (
-            <p className="text-lg text-neutral-600 dark:text-neutral-400">
-              {territorios.length} {territorios.length === 1 ? 'territorio' : 'territorios'}
-              {enfocado != null ? ` · viendo el ${enfocado}` : ''}
+      {!conMapa && (
+        <div className="px-4 pt-6 compu:pl-[calc(var(--menu-costado)+20px)]">
+          <h1 className="mb-5 text-3xl font-semibold tracking-tight">Mapa de territorios</h1>
+          {estado.tipo === 'cargando' && <p role="status" className="text-xl">Cargando territorios…</p>}
+          {estado.tipo === 'error' && (
+            <p role="alert" className="text-xl text-red-700 dark:text-red-400">
+              No se pudieron cargar los territorios. Revisá la conexión y volvé a entrar.
             </p>
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {esEncargado && estado.tipo === 'listo' && edicion.tipo === 'nada' && (
-            <button
-              type="button"
-              className={botonPrincipal}
-              onClick={() => {
-                setEdicion({ tipo: 'elegir' })
-                setMensaje(null)
-                setAviso('')
-              }}
-            >
-              Editar mapa
-            </button>
+          {estado.tipo === 'listo' && (
+            <div className="flex flex-wrap items-center gap-4">
+              <p className="text-xl">Tu congregación todavía no tiene territorios cargados.</p>
+              {botonEditar}
+            </div>
           )}
-          <Link to="/" className="text-lg underline">
-            Volver al inicio
-          </Link>
         </div>
-      </div>
-
-      {estado.tipo === 'cargando' && <p role="status" className="text-xl">Cargando territorios…</p>}
-      {estado.tipo === 'error' && (
-        <p role="alert" className="text-xl text-red-700 dark:text-red-400">
-          No se pudieron cargar los territorios. Revisá la conexión y volvé a entrar.
-        </p>
-      )}
-      {estado.tipo === 'listo' && territorios.length === 0 && edicion.tipo === 'nada' && (
-        <p className="text-xl">Tu congregación todavía no tiene territorios cargados.</p>
       )}
 
-      {estado.tipo === 'listo' && (territorios.length > 0 || edicion.tipo !== 'nada') && (
+      {/* El mapa ocupa toda la pantalla y lo demás flota encima. Al editar tapa también el menú. */}
+      {conMapa && (
         <>
-          {edicion.tipo === 'nada' && (
-            <>
-              <form onSubmit={buscar} className="mb-3 flex flex-wrap gap-2">
-                <label htmlFor="buscar-territorio" className="sr-only">
-                  Número de territorio
-                </label>
-                <input
-                  id="buscar-territorio"
-                  inputMode="numeric"
-                  placeholder="Número de territorio"
-                  value={buscado}
-                  onChange={(e) => setBuscado(e.target.value)}
-                  className="w-48 rounded-full border border-neutral-300 px-4 py-2 text-lg dark:border-neutral-700 dark:bg-neutral-900"
-                />
-                <button type="submit" className="rounded-full bg-neutral-900 px-5 py-2 text-lg font-medium text-white dark:bg-neutral-50 dark:text-neutral-900">
-                  Ver
-                </button>
-                {enfocado != null && (
-                  <button
-                    type="button"
-                    onClick={() => setEnfocado(null)}
-                    className="rounded-full border border-neutral-300 px-5 py-2 text-lg dark:border-neutral-700"
-                  >
-                    Ver todos
-                  </button>
-                )}
-              </form>
-              {aviso && <p className="mb-2 text-lg text-red-700 dark:text-red-400">{aviso}</p>}
-              {tipos.length > 0 && (
-                <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <label className="flex items-center gap-2 text-lg">
-                    Tipo
-                    <select
-                      value={filtroTipo}
-                      onChange={(e) => {
-                        const v = e.target.value
-                        setFiltroTipo(v === 'todos' || v === 'sin' ? v : Number(v))
-                      }}
-                      className="rounded-full border border-neutral-300 px-4 py-2 text-lg dark:border-neutral-700 dark:bg-neutral-900"
-                    >
-                      <option value="todos">Todos</option>
-                      {tipos.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.nombre}
-                        </option>
-                      ))}
-                      <option value="sin">Sin tipo</option>
-                    </select>
-                  </label>
-                  <label className="flex items-center gap-2 text-lg">
-                    <input type="checkbox" className="size-5" checked={pintarPorTipo} onChange={(e) => setPintarPorTipo(e.target.checked)} />
-                    Pintar por tipo
-                  </label>
-                  {pintarPorTipo && (
-                    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-base" aria-label="Colores de cada tipo">
-                      {[...tipos, { id: 0, nombre: 'Sin tipo', color: COLOR_SIN_TIPO }].map((t) => (
-                        <li key={t.id} className="flex items-center gap-1.5">
-                          <span aria-hidden="true" className="inline-block size-3.5 rounded-full" style={{ background: t.color }} />
-                          {t.nombre}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-              {filtroTipo !== 'todos' && visibles.length === 0 && <p className="mb-2 text-lg">No hay territorios de ese tipo.</p>}
-            </>
-          )}
-          {/* Al editar, el mapa ocupa toda la pantalla y las opciones van en un cuadro que se mueve. */}
-          <div className={edicion.tipo === 'nada' ? 'relative' : 'fixed inset-0 z-[1000] bg-white dark:bg-neutral-950'}>
+          <div className={`fixed inset-0 bg-fondo ${edicion.tipo === 'nada' ? 'mapa-entero' : 'z-[1000]'}`}>
             <MapaTerritorios
               territorios={visibles}
               pintarPorTipo={pintarTipos}
@@ -417,8 +341,85 @@ export function MapaPage() {
               edicion={edicion}
               onCambio={alCambiar}
               control={control}
-              className={edicion.tipo === 'nada' ? 'h-[70vh] min-h-[420px] w-full rounded-2xl' : 'h-full w-full'}
+              conCosasEncima={edicion.tipo === 'nada'}
+              className="h-full w-full"
             />
+            {edicion.tipo === 'nada' && (
+              <div className="pointer-events-none absolute top-3 right-3 left-[calc(var(--menu-costado)+12px)] z-[600]">
+                <div className="vidrio pointer-events-auto w-full max-w-md rounded-3xl p-3">
+                  <div className="mb-2 flex items-center justify-between gap-3 pl-1">
+                    <div className="min-w-0">
+                      <h1 className="text-lg leading-snug font-semibold">Mapa de territorios</h1>
+                      <p className="text-base leading-snug text-suave">
+                        {territorios.length} {territorios.length === 1 ? 'territorio' : 'territorios'}
+                        {enfocado != null ? ` · viendo el ${enfocado}` : ''}
+                      </p>
+                    </div>
+                    {botonEditar}
+                  </div>
+                  <form onSubmit={buscar} className="flex gap-2">
+                    <label htmlFor="buscar-territorio" className="sr-only">
+                      Número de territorio
+                    </label>
+                    <input
+                      id="buscar-territorio"
+                      inputMode="numeric"
+                      placeholder="Número de territorio"
+                      value={buscado}
+                      onChange={(e) => setBuscado(e.target.value)}
+                      className="min-h-11 w-full min-w-0 flex-1 rounded-full border border-control bg-relieve px-4 text-lg"
+                    />
+                    <button type="submit" className={botonPrincipal}>
+                      Ver
+                    </button>
+                    {enfocado != null && (
+                      <button type="button" onClick={() => setEnfocado(null)} className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium">
+                        Ver todos
+                      </button>
+                    )}
+                  </form>
+                  {aviso && <p className="mt-2 px-1 text-base text-red-700 dark:text-red-400">{aviso}</p>}
+                  {tipos.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
+                      <label className="flex min-w-0 items-center gap-2 text-base">
+                        Tipo
+                        <select
+                          value={filtroTipo}
+                          onChange={(e) => {
+                            const v = e.target.value
+                            setFiltroTipo(v === 'todos' || v === 'sin' ? v : Number(v))
+                          }}
+                          className="min-h-11 max-w-36 min-w-0 rounded-full border border-control bg-relieve px-3 text-base"
+                        >
+                          <option value="todos">Todos</option>
+                          {tipos.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.nombre}
+                            </option>
+                          ))}
+                          <option value="sin">Sin tipo</option>
+                        </select>
+                      </label>
+                      <label className="flex min-h-11 items-center gap-2 text-base">
+                        <input type="checkbox" className="size-5" checked={pintarPorTipo} onChange={(e) => setPintarPorTipo(e.target.checked)} />
+                        Pintar por tipo
+                      </label>
+                      {pintarPorTipo && (
+                        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-base" aria-label="Colores de cada tipo">
+                          {[...tipos, { id: 0, nombre: 'Sin tipo', color: COLOR_SIN_TIPO }].map((t) => (
+                            <li key={t.id} className="flex items-center gap-1.5">
+                              <span aria-hidden="true" className="inline-block size-3.5 rounded-full" style={{ background: t.color }} />
+                              {t.nombre}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {filtroTipo !== 'todos' && visibles.length === 0 && <p className="mt-2 px-1 text-base">No hay territorios de ese tipo.</p>}
+                </div>
+              </div>
+            )}
             {fichaDe && (
               <FichaTerritorio
                 territorio={fichaDe}
@@ -445,7 +446,7 @@ export function MapaPage() {
                   <button
                     type="button"
                     onClick={terminar}
-                    className="min-h-10 rounded-full px-3 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    className="min-h-10 rounded-full px-3 text-sm font-medium hover:bg-relieve"
                   >
                     Terminar
                   </button>
@@ -492,6 +493,9 @@ export function MapaPage() {
                 {edicion.tipo === 'elegir' && pestana === 'limites' && (
                   <>
                     <p className="mb-2 text-sm">Tocá el territorio que querés corregir, o buscalo por número.</p>
+                    <p className="mb-2 text-sm text-suave">
+                      {territorios.length} {territorios.length === 1 ? 'territorio' : 'territorios'}
+                    </p>
                     <form onSubmit={buscar} className="mb-3 flex gap-2">
                       <label htmlFor="buscar-territorio" className="sr-only">
                         Número de territorio
@@ -525,7 +529,7 @@ export function MapaPage() {
                         Dibujar territorio
                       </button>
                     </form>
-                    <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-700">
+                    <div className="mt-3 border-t border-borde pt-3">
                       <p className="mb-2 text-sm font-semibold">Copia de seguridad</p>
                       <div className="grid grid-cols-2 gap-1.5">
                         <button type="button" className={botonChico} disabled={guardando} onClick={exportar}>
@@ -577,7 +581,7 @@ export function MapaPage() {
                             </option>
                           ))}
                         </select>
-                        {cambiado && <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Guardá el límite antes de cambiar el tipo.</p>}
+                        {cambiado && <p className="mt-1 text-xs text-suave">Guardá el límite antes de cambiar el tipo.</p>}
                       </div>
                     )}
                     {edicion.tipo === 'dibujar' && !cambiado && (
@@ -596,7 +600,7 @@ export function MapaPage() {
                         </button>
                       ))}
                     </div>
-                    <p className="mb-2 text-sm text-neutral-600 dark:text-neutral-400">
+                    <p className="mb-2 text-sm text-suave">
                       {HERRAMIENTAS.find((h) => h.id === editando.herramienta)?.ayuda}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">

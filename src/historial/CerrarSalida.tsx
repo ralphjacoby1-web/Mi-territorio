@@ -55,10 +55,10 @@ export function CerrarSalida({ salida, onCambio }: { salida: Salida; onCambio: (
     )
 
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
+    <div className="mt-3 flex flex-col gap-3 rounded-xl bg-relieve p-3">
       <ResumenAlCerrar salidaId={salida.id} fecha={salida.fecha} />
       <p className="text-lg font-medium">¿Qué territorios se trabajaron?</p>
-      <p className="text-base text-neutral-600 dark:text-neutral-400">Tocá los que no se hicieron para sacarlos. Si se hizo una parte, dejalo marcado.</p>
+      <p className="text-base text-suave">Tocá los que no se hicieron para sacarlos. Si se hizo una parte, dejalo marcado.</p>
       <div className="flex flex-wrap gap-2">
         {salida.territorios.map((t) => {
           const hecho = !noTrabajados.includes(t.id)

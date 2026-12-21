@@ -41,7 +41,7 @@ export function FormularioUsuario({ usados, onCreado, onCancelar }: Props) {
 
   return (
     <form onSubmit={(e) => void crear(e)} aria-label="Agregar usuario" className={`${tarjeta} mb-6 flex flex-col gap-4`}>
-      <h2 className="text-2xl font-bold">Agregar usuario</h2>
+      <h2 className="text-xl font-semibold">Agregar usuario</h2>
       <label className={etiqueta}>
         Nombre y apellido
         <input required maxLength={120} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />

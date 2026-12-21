@@ -19,12 +19,12 @@ export function DatosDeAcceso({ acceso, onCerrar }: { acceso: Acceso; onCerrar: 
   }
 
   return (
-    <section aria-label="Datos para entrar" className={`${tarjeta} mb-6 border-violet-700 dark:border-violet-500`}>
-      <h2 className="text-2xl font-bold">
+    <section aria-label="Datos para entrar" className={`${tarjeta} mb-6 border-primario`}>
+      <h2 className="text-xl font-semibold">
         {acceso.nuevo ? `Se creó el usuario de ${acceso.nombre}` : `${acceso.nombre} ya tiene contraseña nueva`}
       </h2>
       <p className="mt-1 text-lg">Pasale estos datos ahora: la contraseña no se puede volver a ver.</p>
-      <p className="my-3 rounded-xl bg-neutral-100 p-3 text-lg break-words whitespace-pre-line dark:bg-neutral-900">{mensaje}</p>
+      <p className="my-3 rounded-xl bg-relieve p-3 text-lg break-words whitespace-pre-line">{mensaje}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void copiar()} className={botonPrincipal}>
           Copiar mensaje

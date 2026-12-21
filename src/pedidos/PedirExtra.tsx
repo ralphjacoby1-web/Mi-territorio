@@ -139,7 +139,7 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
         </button>
       )}
       {sePuedePedir && opciones && (
-        <div role="group" aria-label="Pedir territorio extra" className="flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
+        <div role="group" aria-label="Pedir territorio extra" className="flex flex-col gap-3 rounded-xl bg-relieve p-3">
           {sugeridos.length > 0 && (
             <>
               <p className="text-lg font-medium">Los más cercanos. Tocá el que querés pedir:</p>

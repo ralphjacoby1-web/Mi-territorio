@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
 import { EnlaceAvance } from '../avance/EnlaceAvance'
@@ -105,12 +104,7 @@ export function MisSalidasPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Mis salidas</h1>
-        <Link to="/" className="text-lg underline">
-          Volver al inicio
-        </Link>
-      </div>
+      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Mis salidas</h1>
       {estado.tipo === 'cargando' && (
         <p role="status" className="text-xl">
           Cargando tus salidas…
@@ -128,7 +122,7 @@ export function MisSalidasPage() {
       )}
       {sinCerrar.length > 0 && (
         <section aria-label="Falta cerrar" className="mb-6">
-          <h2 className="mb-2 text-2xl font-bold">Falta cerrar</h2>
+          <h2 className="mb-2 text-xl font-semibold">Falta cerrar</h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {sinCerrar.map((s) => (
               <li key={s.id}>
