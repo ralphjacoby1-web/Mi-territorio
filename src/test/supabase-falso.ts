@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { Perfil } from '../auth/perfil'
 import { sumarDias, type SalidaFija } from '../planilla/planilla'
+import type { Pedido } from '../pedidos/pedidos'
 import type { Trabajo } from '../historial/historial'
 import type { Lugar, Salida, TerritorioPersonal } from '../salidas/salidas'
 
@@ -27,6 +28,8 @@ export function supabaseFalso({
   semanas = [],
   historial = {},
   avisos = [],
+  pedidos = [],
+  entregados = [],
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -53,10 +56,15 @@ export function supabaseFalso({
   historial?: Record<number, Trabajo[]>
   /** Las notificaciones sin resolver del que entró. */
   avisos?: { id: number; mensaje: string }[]
+  /** Lo que devuelve pedidos_extra_lista. */
+  pedidos?: Pedido[]
+  /** Lo que devuelve territorios_entregados: ids de territorios. */
+  entregados?: number[]
 } = {}) {
   const listaFijas = [...fijas]
   const listaSemanas = [...semanas]
   const listaAvisos = [...avisos]
+  const listaPedidos = [...pedidos]
   const listaSalidas = [...salidas]
   const listaLugares = [...lugares]
   const listaGrupos = [...grupos]
@@ -89,6 +97,7 @@ export function supabaseFalso({
     if (tabla === 'grupos') return tablaSimple(listaGrupos)
     if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
     if (tabla === 'salidas') return { ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]), update: cambiarLugar }
+    if (tabla === 'pedidos_extra') return tablaSimple(listaPedidos)
     if (tabla === 'notificaciones') return tablaAvisos()
     if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
     if (tabla === 'semanas') return tablaSemanas()
@@ -277,6 +286,41 @@ export function supabaseFalso({
       }
       return { data: null, error: null }
     }
+    if (funcion === 'territorios_entregados') return { data: entregados, error: null }
+    if (funcion === 'pedidos_extra_lista') return { data: listaPedidos.filter((p) => a.p_salida == null || p.salida_id === a.p_salida), error: null }
+    if (funcion === 'pedir_territorio_extra') {
+      const s = listaSalidas.find((x) => x.id === a.p_salida)!
+      const t = (territorios as { id: number; numero: number }[]).find((x) => x.numero === a.p_numero)
+      if (!t) return { data: null, error: new Error(`No hay un territorio ${a.p_numero}.`) }
+      const id = proximoId++
+      listaPedidos.unshift({
+        id,
+        salida_id: s.id,
+        fecha: s.fecha,
+        hora: s.hora,
+        conductor: s.conductor,
+        territorio_id: t.id,
+        numero: t.numero,
+        estado: 'pendiente',
+        motivo_rechazo: null,
+        fecha_pedido: new Date().toISOString(),
+        fecha_resolucion: null,
+      })
+      return { data: id, error: null }
+    }
+    if (funcion === 'responder_pedido_extra') {
+      const i = listaPedidos.findIndex((p) => p.id === a.p_id)
+      const p = listaPedidos[i]
+      listaPedidos[i] = {
+        ...p,
+        estado: a.p_aprobar ? 'aprobado' : 'rechazado',
+        motivo_rechazo: (a.p_motivo as string) || null,
+        fecha_resolucion: new Date().toISOString(),
+      }
+      const s = listaSalidas.findIndex((x) => x.id === p.salida_id)
+      if (a.p_aprobar && s >= 0) listaSalidas[s] = { ...listaSalidas[s], territorios: [...listaSalidas[s].territorios, { id: p.territorio_id, numero: p.numero }] }
+      return { data: null, error: null }
+    }
     if (funcion === 'historial_territorio') return { data: historial[a.p_territorio as number] ?? [], error: null }
     if (funcion === 'salidas_fijas_lista') return { data: [...listaFijas].sort((x, y) => x.dia - y.dia || x.hora.localeCompare(y.hora)), error: null }
     if (funcion === 'guardar_salida_fija') {
@@ -363,6 +407,7 @@ export function supabaseFalso({
     rpc,
     tipos: listaTipos,
     salidas: listaSalidas,
+    pedidos: listaPedidos,
     lugares: listaLugares,
     avisos: listaAvisos,
     personales: listaPersonales,

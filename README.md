@@ -35,6 +35,7 @@ pnpm lint
    - `20261227000000_salidas_y_asignaciones.sql`: varios grupos por salida, lugares de encuentro con su punto, armar salidas enteras, "Mis salidas" y territorios personales (entregar y devolver).
    - `20261228000000_planilla_semanal.sql`: horarios fijos, semanas que se guardan completas y planilla.
    - `20261229000000_historial_y_avisos.sql`: cerrar salidas, historial de cada territorio y datos para el aviso de territorios recientes.
+   - `20270101000000_pedidos_extra.sql`: pedir, aprobar y rechazar territorios extra.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -121,6 +122,14 @@ territorios y figura "sin cerrar". Una salida cerrada no se cambia ni se borra; 
 Al asignar, la app avisa si el territorio tiene otra salida (hecha o programada) a menos de 14 días en la
 misma franja (mañana hasta las 13, o tarde) o a menos de 7 en la otra. Recomienda tres del mismo tipo que
 hace más que no se trabajan y pide confirmar al guardar. No bloquea.
+
+### Territorio extra
+
+En **Mis salidas**, el conductor toca **Pedir territorio extra** en su salida. Se le sugieren los más cercanos
+a los que ya tiene, sin los entregados en forma personal ni los trabajados hace poco; también puede escribir otro
+número. El encargado responde en **Pedidos de territorio extra**: al aprobar, el territorio se suma a la salida;
+al rechazar puede poner el motivo. Al conductor le aparece la respuesta en la misma salida. Si la salida se
+cierra antes, los pedidos sin responder se rechazan solos.
 
 ### Probar los permisos
 
