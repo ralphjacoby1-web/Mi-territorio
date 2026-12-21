@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { Perfil } from '../auth/perfil'
+import { sumarDias, type SalidaFija } from '../planilla/planilla'
 import type { Lugar, Salida, TerritorioPersonal } from '../salidas/salidas'
 
 type Cuenta = { email: string; password: string; perfil: Omit<Perfil, 'congregacion'> | null }
@@ -21,6 +22,8 @@ export function supabaseFalso({
   conductores = [],
   personales = [],
   publicadores = [],
+  fijas = [],
+  semanas = [],
 }: {
   cuentas?: Cuenta[]
   /** Email de la cuenta que ya tiene la sesión abierta al cargar la app. */
@@ -39,7 +42,13 @@ export function supabaseFalso({
   conductores?: { id: string; nombre: string; rol: string }[]
   personales?: TerritorioPersonal[]
   publicadores?: { id: number; nombre: string }[]
+  /** Lo que devuelve salidas_fijas_lista. */
+  fijas?: SalidaFija[]
+  /** Las semanas ya armadas. */
+  semanas?: { id: number; lunes: string }[]
 } = {}) {
+  const listaFijas = [...fijas]
+  const listaSemanas = [...semanas]
   const listaSalidas = [...salidas]
   const listaLugares = [...lugares]
   const listaGrupos = [...grupos]
@@ -72,6 +81,8 @@ export function supabaseFalso({
     if (tabla === 'grupos') return tablaSimple(listaGrupos)
     if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
     if (tabla === 'salidas') return tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[])
+    if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
+    if (tabla === 'semanas') return tablaSemanas()
     let id: string | undefined
     const consulta = {
       select: () => consulta,
@@ -136,6 +147,24 @@ export function supabaseFalso({
     return consulta
   }
 
+  /** semanas: select().eq('lunes').maybeSingle() y delete().eq('id'), que se lleva las salidas. */
+  function tablaSemanas() {
+    return {
+      select: () => ({
+        eq: (_columna: string, lunes: string) => ({
+          maybeSingle: async () => ({ data: listaSemanas.find((s) => s.lunes === lunes) ?? null, error: null }),
+        }),
+      }),
+      delete: () => ({
+        eq: async (_columna: string, id: number) => {
+          listaSemanas.splice(0, listaSemanas.length, ...listaSemanas.filter((s) => s.id !== id))
+          listaSalidas.splice(0, listaSalidas.length, ...listaSalidas.filter((s) => s.semana_id !== id))
+          return { error: null }
+        },
+      }),
+    }
+  }
+
   /** Una tabla con id y nombre: select().order(), insert().select().single() y delete().eq(). */
   function tablaSimple(lista: { id: number; nombre?: string }[]) {
     let fila: { nombre?: string } | null = null
@@ -173,7 +202,7 @@ export function supabaseFalso({
     if (funcion === 'salidas_lista') {
       const yo = usuario()?.id
       const lista = listaSalidas.filter(
-        (s) => (!a.p_solo_mias || s.conductor_id === yo) && (a.p_desde == null || s.fecha >= (a.p_desde as string)),
+        (s) => (!a.p_solo_mias || s.conductor_id === yo) && (a.p_desde == null || s.fecha >= (a.p_desde as string)) && (a.p_hasta == null || s.fecha <= (a.p_hasta as string)),
       )
       return { data: lista, error: null }
     }
@@ -198,6 +227,47 @@ export function supabaseFalso({
       if (i >= 0) listaSalidas[i] = salida
       else listaSalidas.push(salida)
       return { data: id, error: null }
+    }
+    if (funcion === 'salidas_fijas_lista') return { data: [...listaFijas].sort((x, y) => x.dia - y.dia || x.hora.localeCompare(y.hora)), error: null }
+    if (funcion === 'guardar_salida_fija') {
+      const id = (a.p_id as number | null) ?? proximoId++
+      const fija: SalidaFija = {
+        id,
+        dia: a.p_dia as number,
+        hora: a.p_hora as string,
+        toda_congregacion: a.p_toda as boolean,
+        por_telefono: a.p_telefono as boolean,
+        grupos: listaGrupos.filter((g) => (a.p_grupos as number[]).includes(g.id)),
+      }
+      const i = listaFijas.findIndex((f) => f.id === id)
+      if (i >= 0) listaFijas[i] = fija
+      else listaFijas.push(fija)
+      return { data: id, error: null }
+    }
+    if (funcion === 'guardar_semana') {
+      const lunes = a.p_lunes as string
+      const semana = listaSemanas.find((s) => s.lunes === lunes) ?? { id: proximoId++, lunes }
+      if (!listaSemanas.includes(semana)) listaSemanas.push(semana)
+      for (const f of a.p_salidas as Record<string, unknown>[]) {
+        const anterior = listaSalidas.find((s) => s.id === f.salida_id)
+        const fija = listaFijas.find((x) => x.id === f.fija_id)
+        const salida: Salida = {
+          id: anterior?.id ?? proximoId++,
+          fecha: anterior?.fecha ?? sumarDias(lunes, (fija?.dia ?? 1) - 1),
+          hora: f.hora as string,
+          conductor_id: f.conductor_id as string,
+          conductor: conductores.find((c) => c.id === f.conductor_id)?.nombre ?? '',
+          lugar: listaLugares.find((l) => l.id === f.lugar_id) ?? null,
+          grupos: listaGrupos.filter((g) => (f.grupos as number[]).includes(g.id)),
+          territorios: (territorios as { id: number; numero: number }[]).filter((t) => (f.territorios as number[]).includes(t.id)),
+          semana_id: semana.id,
+          toda_congregacion: f.toda as boolean,
+          por_telefono: f.telefono as boolean,
+        }
+        if (anterior) listaSalidas[listaSalidas.indexOf(anterior)] = salida
+        else listaSalidas.push(salida)
+      }
+      return { data: semana.id, error: null }
     }
     if (funcion === 'lugares_encuentro_mapa') return { data: [...listaLugares], error: null }
     if (funcion === 'guardar_lugar_encuentro') {

@@ -210,7 +210,11 @@ export function SalidasPage() {
                   {salidas.map((s) => (
                     <TarjetaSalida key={s.id} salida={s}>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {borrando === s.id ? (
+                        {s.semana_id != null ? (
+                          <Link to={`/planilla?semana=${s.fecha}`} className={`${boton} inline-flex items-center`}>
+                            Cambiar en la planilla
+                          </Link>
+                        ) : borrando === s.id ? (
                           <>
                             <span className="self-center text-lg">¿Borrar esta salida?</span>
                             <button type="button" className={botonPeligro} onClick={() => void borrar(s.id)}>

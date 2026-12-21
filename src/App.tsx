@@ -8,6 +8,7 @@ import { InicioPage } from './pages/InicioPage'
 import { LoginPage } from './pages/LoginPage'
 import { MapaPage } from './pages/MapaPage'
 import { MisSalidasPage } from './pages/MisSalidasPage'
+import { PlanillaPage } from './pages/PlanillaPage'
 import { ProximamentePage } from './pages/ProximamentePage'
 import { RutaProtegida } from './pages/RutaProtegida'
 import { SalidasPage } from './pages/SalidasPage'
@@ -17,11 +18,12 @@ import type { Rol } from './auth/perfil'
 const PANTALLAS_LISTAS: Record<string, ReactNode> = {
   '/mapa': <MapaPage />,
   '/salidas': <SalidasPage />,
+  '/planilla': <PlanillaPage />,
   '/mis-salidas': <MisSalidasPage />,
 }
 
 /** Pantallas con mapa, que usan todo el ancho. */
-const PANTALLAS_ANCHAS = new Set(['/mapa', '/salidas', '/mis-salidas'])
+const PANTALLAS_ANCHAS = new Set(['/mapa', '/salidas', '/planilla', '/mis-salidas'])
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {

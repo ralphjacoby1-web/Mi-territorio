@@ -26,7 +26,9 @@ export function TarjetaSalida({
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
         <dt className="text-neutral-600 dark:text-neutral-400">Encuentro</dt>
         <dd>
-          {salida.lugar ? (
+          {salida.por_telefono ? (
+            'Por Zoom'
+          ) : salida.lugar ? (
             <>
               {salida.lugar.nombre}
               {salida.lugar.direccion && <span className="text-neutral-600 dark:text-neutral-400"> · {salida.lugar.direccion}</span>}
@@ -36,9 +38,9 @@ export function TarjetaSalida({
           )}
         </dd>
         <dt className="text-neutral-600 dark:text-neutral-400">Grupos</dt>
-        <dd>{salida.grupos.length ? salida.grupos.map((g) => g.nombre).join(', ') : 'Sin grupos'}</dd>
+        <dd>{salida.toda_congregacion ? 'Toda la congregación' : salida.grupos.length ? salida.grupos.map((g) => g.nombre).join(', ') : 'Sin grupos'}</dd>
         <dt className="text-neutral-600 dark:text-neutral-400">Territorios</dt>
-        <dd className="font-semibold">{salida.territorios.length ? salida.territorios.map((t) => t.numero).join(', ') : 'Sin asignar'}</dd>
+        <dd className="font-semibold">{salida.por_telefono ? 'Teléfono' : salida.territorios.length ? salida.territorios.map((t) => t.numero).join(', ') : 'Sin asignar'}</dd>
       </dl>
       {children}
     </article>
