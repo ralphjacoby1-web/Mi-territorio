@@ -30,6 +30,16 @@ export type Marca = { territorioId: number; manzana: Manzana; cuadras: string[];
 export const claveCuadra = (manzana: Manzana, cuadra: { clave: string }) => `${manzana.clave}/${cuadra.clave}`
 export const clavesDe = (manzanas: Manzana[]) => manzanas.flatMap((m) => m.cuadras.map((c) => claveCuadra(m, c)))
 
+export const estaHecha = (manzana: Manzana, hechas: ReadonlySet<string>) => manzana.cuadras.every((c) => hechas.has(claveCuadra(manzana, c)))
+
+/** Cuántas manzanas están hechas enteras, entre todos los territorios. */
+export function cuantasManzanas(territorios: { manzanas: Manzana[]; hechas: ReadonlySet<string> }[]): { hechas: number; total: number } {
+  return {
+    hechas: territorios.reduce((n, t) => n + t.manzanas.filter((m) => estaHecha(m, t.hechas)).length, 0),
+    total: territorios.reduce((n, t) => n + t.manzanas.length, 0),
+  }
+}
+
 export async function cargarAvance(client: SupabaseClient, salidaId: number): Promise<Avance[]> {
   const { data, error } = await client.rpc('avance_salida', { p_salida: salidaId })
   if (error) throw error

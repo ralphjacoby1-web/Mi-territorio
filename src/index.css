@@ -43,6 +43,9 @@
   --territorio: rgb(255 255 255 / 0.62);
   --territorio-borde: rgb(12 12 15 / 0.42);
   --halo: #f3f4f6;
+  /* Las manzanas que faltan, al marcar. */
+  --manzana: rgb(255 255 255 / 0.86);
+  --manzana-borde: rgb(12 12 15 / 0.36);
   --personal: #d3202f;
   /* Acá estás vos. */
   --yo: #7a5cff;
@@ -81,6 +84,8 @@
   --territorio: rgb(255 255 255 / 0.055);
   --territorio-borde: rgb(255 255 255 / 0.3);
   --halo: #0c0d10;
+  --manzana: rgb(255 255 255 / 0.1);
+  --manzana-borde: rgb(255 255 255 / 0.36);
   --calor-0: #262932;
   --calor-1: #4b2597;
   --calor-2: #b02f95;
@@ -246,14 +251,14 @@ body {
   color: var(--numero, var(--sobre-primario));
   text-shadow: none;
 }
-/* Sobre un mapa con muchos colores el número va en una píldora. */
+/* Sobre las manzanas pintadas, y en los personales, el número va en una píldora. */
 .leaflet-tooltip.numero-territorio.numero-pildora,
 .leaflet-tooltip.numero-territorio.numero-personal {
   border-radius: 999px;
   padding: 3px 11px;
-  background: var(--pildora);
+  background: var(--tarjeta);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
-  color: var(--sobre-primario);
+  color: var(--texto);
   text-shadow: none;
 }
 .leaflet-tooltip.numero-territorio.numero-personal {
@@ -345,6 +350,27 @@ body {
 /* Con el mapa en toda la pantalla, los controles van más arriba que el menú. */
 .mapa-entero .leaflet-bottom {
   bottom: var(--menu-abajo);
+}
+/* Al marcar manzanas los controles van arriba a la derecha, al lado de lo que tape cada panel. */
+.marcar .leaflet-top {
+  top: 74px;
+}
+.marcar .leaflet-bottom {
+  bottom: var(--tapado-abajo, 0px);
+}
+@media (min-width: 768px) and (min-height: 560px) {
+  .marcar .leaflet-top {
+    top: 6px;
+  }
+  .marcar .leaflet-right {
+    right: 424px;
+  }
+}
+@media not ((min-width: 768px) and (min-height: 560px)) {
+  .marcar .leaflet-tooltip.numero-territorio.numero-pildora {
+    padding: 1px 8px;
+    font-size: 12px;
+  }
 }
 /* En el celular la ficha ocupa todo el ancho y taparía los botones de acercar. */
 @media not ((min-width: 768px) and (min-height: 560px)) {

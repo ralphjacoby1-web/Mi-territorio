@@ -57,6 +57,18 @@ export function horaCorta(hora: string): string {
   return hora.slice(0, 5)
 }
 
+/** "9:30", como se dice. */
+export const horaSinCero = (hora: string) => horaCorta(hora).replace(/^0/, '')
+
+/** Para donde hay poco lugar: "Hoy", o "jue 24 dic". */
+export function fechaCorta(fecha: string, hoy = new Date()): string {
+  if (fecha === hoyLocal(hoy)) return 'Hoy'
+  const [a, m, d] = fecha.split('-').map(Number)
+  const dia = new Date(a, m - 1, d)
+  const palabra = (o: Intl.DateTimeFormatOptions) => dia.toLocaleDateString('es-AR', o).replace('.', '')
+  return `${palabra({ weekday: 'short' })} ${d} ${palabra({ month: 'short' })}`
+}
+
 /** "jueves 24 de diciembre", con "Hoy" o "Mañana" adelante cuando corresponde. */
 export function fechaDeSalida(fecha: string, hoy = new Date()): string {
   const [a, m, d] = fecha.split('-').map(Number)

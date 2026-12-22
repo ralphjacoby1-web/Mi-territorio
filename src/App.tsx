@@ -66,14 +66,7 @@ export function Rutas() {
             }
           />
         ))}
-        <Route
-          path="/salida/:fecha/:id"
-          element={
-            <Ventana key="cuadras" titulo="Cuadras de la salida" medida="ancha">
-              <AvancePage />
-            </Ventana>
-          }
-        />
+        <Route path="/salida/:fecha/:id" element={<AvancePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

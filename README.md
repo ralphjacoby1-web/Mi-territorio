@@ -209,13 +209,20 @@ La base revisa los plazos todos los días a las 6 de la mañana (`pg_cron`, tare
 que se abre la bandeja. Si el territorio se trabaja o se devuelve, el aviso se va solo. Uno marcado como resuelto no
 vuelve por 30 días. Para ver si la tarea corrió: `select * from cron.job_run_details order by start_time desc limit 5;`
 
-### Cuadras hechas y "No visitar"
+### Marcar manzanas y "No visitar"
 
-Desde el día de la salida, el conductor toca **Marcar cuadras** en **Mis salidas**: tocar una manzana la marca
-entera y, con el mapa cerca, tocar un lado marca solo esa cuadra. Se deshace tocando de nuevo o con **Deshacer**.
-El encargado ve lo mismo desde **Salidas > Ver las cuadras**, y al cerrar la salida aparece el resumen. Si la vez
-anterior el territorio quedó a medias, las cuadras que faltaron salen en naranja. Sin internet se puede seguir
-marcando: queda en el celular y se manda solo. En la misma pantalla se cargan las direcciones a no visitar.
+Desde el día de la salida, el conductor toca **Marcar cuadras** en **Mis salidas** y se abre el mapa entero con las
+manzanas que le tocan. Las que hicieron se pintan pasando el dedo:
+
+- Un dedo que empieza sobre una manzana pinta; si empieza afuera, mueve el mapa. Con dos dedos siempre se mueve y se acerca.
+- Un toque marca o borra una sola. Con el mapa cerca, tocar un lado marca solo esa cuadra. La **Lista** hace lo mismo con casilleros.
+- **Deshacer** saca de a una pasada. Seguir pintando desde una ya hecha no la borra (`src/avance/trazo.ts`).
+- Lo que faltó la vez anterior sale en naranja. Sin internet queda en el celular y se manda solo.
+
+**Terminar** abre el cierre: qué se completó, qué quedó a medias y qué no se hizo. Si se usó el mapa, los territorios sin
+nada pintado no cuentan como trabajados, salvo que los toquen. No se cierra mientras haya marcas sin mandar, porque la base
+no las acepta en una salida cerrada. El encargado ve lo mismo desde **Salidas > Ver las cuadras**. En la misma pantalla
+están el recorrido a pie y las direcciones a no visitar.
 
 Las manzanas no se cargan a mano: salen de `public/datos/manzanas-norte-pinamar.json` (calles de OpenStreetMap, vía
 Overture Maps), cruzadas en la app con los límites guardados en Supabase. Si se corrige un límite se recalculan solas.
@@ -223,7 +230,7 @@ Ese archivo se arma con `scripts/generar-manzanas.py`. En la base se guarda cada
 
 ### Recorrido a pie
 
-En la pantalla de cuadras, **Ver recorrido** dibuja un camino numerado que pasa por todas las cuadras que faltan y repite
+En la pantalla de marcar, **Recorrido** dibuja un camino numerado que pasa por todas las cuadras que faltan y repite
 lo menos posible, con distancia y tiempo caminando (a unos 4 km/h, sin contar las visitas). Arranca en el lugar de
 encuentro, o en el territorio si queda a más de 1 km; con la ubicación prendida también puede arrancar **Desde donde estoy**.
 Si el territorio quedó a medias, primero va por lo que faltó. Se calcula en el celular (`src/recorrido/recorrido.ts`) con

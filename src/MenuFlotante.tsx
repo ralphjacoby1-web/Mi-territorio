@@ -47,6 +47,9 @@ export function MenuFlotante({ perfil }: { perfil: Perfil }) {
     }
   }
 
+  // En el celular, marcar manzanas usa toda la pantalla.
+  if (!compu && pathname.startsWith('/salida/')) return null
+
   const datos = { perfil, pathname, pendientes }
   return expandido ? (
     <Expandido {...datos} compu={compu} onPlegar={() => expandir(false)} />

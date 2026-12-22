@@ -158,9 +158,9 @@ export function useAvance(salidaId: number, fecha: string) {
   }, [datos, manzanas, marcas])
 
   const marcar = useCallback(
-    (marca: Marca) => {
+    (nuevas: Marca[]) => {
       setError('')
-      ponerCola([...cola.current, marca])
+      ponerCola([...cola.current, ...nuevas])
       void enviar()
     },
     [enviar, ponerCola],
