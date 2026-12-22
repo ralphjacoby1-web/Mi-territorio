@@ -78,35 +78,57 @@ describe('Planilla', () => {
     expect(within(ventana).queryByRole('link', { name: 'Abrir en Planilla' })).not.toBeInTheDocument()
   })
 
-  it('no deja crear la semana hasta que están todas las salidas, y después la planilla se llena sola', async () => {
+  it('una semana nueva ya viene armada: se elige quién conduce, se crea y la planilla se llena sola', async () => {
     const user = userEvent.setup()
-    const { rpc } = abrir()
-    expect(await screen.findByText('0 de 2 salidas completas.')).toBeInTheDocument()
-    // Un día a la vez: el lunes muestra solo lo suyo.
-    const lunes = screen.getByRole('article')
-    await user.selectOptions(within(lunes).getByLabelText('Conductor'), 'u-juan')
-    await user.type(within(lunes).getByLabelText('Territorios'), '4-5')
-    // La esquina recomendada sale de las calles de los territorios y se guarda como lugar.
-    await user.selectOptions(within(lunes).getByLabelText('Lugar de encuentro'), await within(lunes).findByRole('option', { name: 'Ayacucho y Mons' }))
-    expect(rpc).toHaveBeenCalledWith('guardar_lugar_encuentro', expect.objectContaining({ p_nombre: 'Ayacucho y Mons' }))
-    expect(await screen.findByRole('button', { name: 'Lunes, completo' })).toBeInTheDocument()
+    // El lunes pasado a las 18 salió Juan; al miércoles por teléfono no lo tuvo nadie.
+    const { rpc } = abrir({ lugares: [], salidas: [{ ...salida, id: 80, fecha: '2026-11-30', lugar: null }] })
+    expect(await screen.findByText(/^Ya está armada con 1 territorio/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /18:00, Juan Pérez.*Grupo 1, Ayacucho y Mons/ })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Falta un conductor.')
     expect(screen.queryByRole('button', { name: 'Crear la semana' })).not.toBeInTheDocument()
 
-    // El martes no tiene salidas: sigue directo con el miércoles.
-    await user.click(screen.getByRole('button', { name: 'Seguir con el miércoles' }))
-    await user.selectOptions(screen.getByLabelText('Conductor'), 'u-juan')
-    expect(screen.getByText('Las 2 salidas están completas.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /19:30, falta conductor/ }))
+    const quien = screen.getByRole('dialog', { name: '¿Quién sale el miércoles a las 19:30?' })
+    await user.click(within(quien).getByRole('button', { name: /Juan Pérez.*Sale una vez esta semana/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('Las 2 salidas están completas.')
+    // La esquina propuesta recién se guarda como lugar al crear la semana.
+    expect(rpc).not.toHaveBeenCalledWith('guardar_lugar_encuentro', expect.anything())
     await user.click(screen.getByRole('button', { name: 'Crear la semana' }))
 
     const tabla = await screen.findByRole('table', { name: 'PROGRAMA DE PREDICACIÓN DEL 14 AL 20 DE DICIEMBRE' })
-    expect(within(tabla).getByRole('row', { name: 'Lunes 18:00 Ayacucho y Mons Juan Pérez 1 4-5' })).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('guardar_lugar_encuentro', expect.objectContaining({ p_nombre: 'Ayacucho y Mons' }))
+    expect(within(tabla).getByRole('row', { name: /^Lunes 18:00 Ayacucho y Mons Juan Pérez 1 [45]$/ })).toBeInTheDocument()
     expect(within(tabla).getByRole('row', { name: 'Miércoles 19:30 Zoom Juan Pérez Cong Teléfono' })).toBeInTheDocument()
   })
 
-  it('un territorio personal no entra en la semana', async () => {
+  it('"Armar otra" propone otros territorios y deja lo que se eligió a mano', async () => {
     const user = userEvent.setup()
-    abrir({ personales: [{ territorio_id: 50, numero: 5, publicador: 'Marta Ruiz', fecha_entrega: '2026-12-01', fecha_devolucion: null }] })
-    const lunes = await screen.findByRole('article')
+    const { unmount } = abrir({ fijas: [fijas[0], { ...fijas[0], id: 3, dia: 5 }], territorios: [4, 5, 6, 7, 8, 9].map((n) => ({ ...territorios[0], id: n * 10, numero: n })) })
+    await screen.findByText(/^Ya está armada/)
+    const tarjeta = (dia: string) => within(screen.getByRole('listitem', { name: dia })).getByRole('button', { name: /18:00/ })
+    const elViernes = tarjeta('Viernes 18').textContent
+    await user.click(tarjeta('Lunes 14'))
+    await user.clear(screen.getByLabelText('Territorios'))
+    await user.type(screen.getByLabelText('Territorios'), '9')
+    await user.click(screen.getByRole('button', { name: 'Armar otra' }))
+    expect(tarjeta('Lunes 14')).toHaveTextContent('Territorio 9')
+    expect(tarjeta('Viernes 18')).toHaveTextContent(/Territorios \d-\d/)
+    expect(tarjeta('Viernes 18')).not.toHaveTextContent(elViernes!)
+    // Queda como estaba al volver a entrar.
+    const elegida = tarjeta('Viernes 18').textContent
+    unmount()
+    abrir({ fijas: [fijas[0], { ...fijas[0], id: 3, dia: 5 }] })
+    expect(await screen.findByRole('button', { name: 'Armar otra' })).toBeInTheDocument()
+    expect(tarjeta('Viernes 18')).toHaveTextContent(elegida!)
+  })
+
+  it('un territorio personal no se propone ni entra en la semana', async () => {
+    const user = userEvent.setup()
+    abrir({ fijas: [fijas[0]], personales: [{ territorio_id: 50, numero: 5, publicador: 'Marta Ruiz', fecha_entrega: '2026-12-01', fecha_devolucion: null }] })
+    await user.click(await screen.findByRole('button', { name: /18:00, falta conductor\s*Territorio 4\s*/ }))
+    await user.click(within(screen.getByRole('dialog', { name: /¿Quién sale/ })).getByRole('button', { name: 'Cerrar' }))
+    const lunes = screen.getByRole('article')
+    await user.clear(within(lunes).getByLabelText('Territorios'))
     await user.type(within(lunes).getByLabelText('Territorios'), '5')
     expect(within(lunes).getByRole('alert')).toHaveTextContent('El 5 es el territorio personal de Marta Ruiz: está bloqueado para las salidas.')
     expect(within(lunes).getByText(/^Todavía falta.*los territorios/)).toBeInTheDocument()
@@ -115,7 +137,7 @@ describe('Planilla', () => {
     expect(within(lunes).queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('la primera vez se cargan los horarios ahí mismo, día por día', async () => {
+  it('la primera vez se cargan los horarios ahí mismo, en cada día', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir({ fijas: [] })
     await user.click(await screen.findByRole('button', { name: /Agregar un horario al lunes/ }))
@@ -125,8 +147,11 @@ describe('Planilla', () => {
     await user.click(within(form).getByRole('button', { name: 'Agregar horario' }))
     expect(rpc).toHaveBeenCalledWith('guardar_salida_fija', { p_id: null, p_dia: 1, p_hora: '18:00', p_toda: false, p_telefono: false, p_grupos: [1] })
     expect(await screen.findByRole('heading', { name: '18:00, grupo 1' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Seguir con el martes' }))
-    expect(screen.getByText(/Este día no tiene salidas/)).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'Martes 15' })).getByText('Sin salidas')).toBeInTheDocument()
+    // Con los horarios puestos, la app completa lo demás.
+    await user.click(screen.getByRole('button', { name: 'Completar lo que falta' }))
+    expect(screen.getByLabelText('Territorios')).toHaveValue('4-5')
+    expect(screen.getByRole('status')).toHaveTextContent('Falta un conductor.')
   })
 
   it('sin grupos todavía, se crean al cargar el horario', async () => {
@@ -176,13 +201,51 @@ describe('Planilla', () => {
   it('cambia el horario de esa semana sin tocar el fijo', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida] })
-    await user.click(await screen.findByRole('button', { name: 'Cambiar la semana' }))
+    await user.click(await screen.findByRole('button', { name: 'Cambiar o borrar salidas' }))
+    await user.click(screen.getByRole('button', { name: /18:00, Juan Pérez/ }))
     await user.click(screen.getByRole('button', { name: 'Cambiar hora o grupos' }))
     await user.clear(screen.getByLabelText('Hora de esta semana'))
     await user.type(screen.getByLabelText('Hora de esta semana'), '17:00')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByRole('row', { name: /Lunes 17:00/ })).toBeInTheDocument()
     expect(rpc).not.toHaveBeenCalledWith('guardar_salida_fija', expect.anything())
+  })
+
+  it('borra una salida de una semana ya creada, y hasta guardar se puede volver a poner', async () => {
+    const user = userEvent.setup()
+    abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida, { ...salida, id: 91, fecha: '2026-12-15', territorios: [{ id: 50, numero: 5 }] }] })
+    await user.click(await screen.findByRole('button', { name: 'Cambiar o borrar salidas' }))
+    const martes = screen.getByRole('listitem', { name: 'Martes 15' })
+    const borrar = async () => {
+      await user.click(within(martes).getByRole('button', { name: /^18:00/ }))
+      await user.click(within(martes).getByRole('button', { name: 'Borrar de esta semana' }))
+    }
+    await borrar()
+    expect(screen.getByText('La salida está completa.')).toBeInTheDocument()
+    await user.click(within(martes).getByRole('button', { name: /Volver a poner/ }))
+    expect(screen.getByText('Las 2 salidas están completas.')).toBeInTheDocument()
+    await borrar()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText(/^lunes$/i)).toBeInTheDocument()
+    expect(within(tabla).queryByText(/^martes$/i)).not.toBeInTheDocument()
+  })
+
+  it('una semana nueva se crea sin la salida que no se hace', async () => {
+    const user = userEvent.setup()
+    abrir()
+    await screen.findByText(/^Ya está armada/)
+    const lunes = screen.getByRole('listitem', { name: 'Lunes 14' })
+    const miercoles = screen.getByRole('listitem', { name: 'Miércoles 16' })
+    await user.click(within(miercoles).getByRole('button', { name: /^19:30/ }))
+    await user.click(within(screen.getByRole('dialog', { name: /¿Quién sale/ })).getByRole('button', { name: 'Cerrar' }))
+    await user.click(within(miercoles).getByRole('button', { name: 'Borrar de esta semana' }))
+    expect(within(miercoles).getByText('No se hace esta semana.')).toBeInTheDocument()
+    await user.click(within(lunes).getByRole('button', { name: /^18:00/ }))
+    await user.click(within(screen.getByRole('dialog', { name: /¿Quién sale/ })).getByRole('button', { name: /Juan Pérez/ }))
+    await user.click(screen.getByRole('button', { name: 'Crear la semana' }))
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).queryByText('Teléfono')).not.toBeInTheDocument()
   })
 
   it('cambia un horario fijo', async () => {
@@ -208,7 +271,11 @@ describe('Planilla', () => {
   it('avisa antes de crear la semana si un territorio se repite o se trabajó la semana anterior', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir({ fijas: [fijas[0]], salidas: [{ ...salida, fecha: '2026-12-09', semana_id: null }] })
-    await user.selectOptions(await screen.findByLabelText('Conductor'), 'u-juan')
+    // La app propone el 5, que está libre.
+    await user.click(await screen.findByRole('button', { name: /18:00, falta conductor\s*Territorio 5/ }))
+    await user.click(within(screen.getByRole('dialog', { name: /¿Quién sale/ })).getByRole('button', { name: /Juan Pérez/ }))
+    await user.click(screen.getByRole('button', { name: /18:00, Juan Pérez/ }))
+    await user.clear(screen.getByLabelText('Territorios'))
     await user.type(screen.getByLabelText('Territorios'), '4')
     expect(await screen.findByText(/^El 4 .*miércoles 9\/12 a la tarde/)).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Lugar de encuentro'), '7')

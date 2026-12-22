@@ -3,10 +3,11 @@ import { Link } from 'react-router'
 import { useCompu } from './compu'
 import { Icono } from './Iconos'
 
-export type Medida = 'angosta' | 'ancha'
+export type Medida = 'angosta' | 'media' | 'ancha'
 
 const ANCHOS: Record<Medida, string> = {
   angosta: 'compu:w-[min(452px,calc(100vw-var(--menu-costado)-32px))]',
+  media: 'compu:w-[min(840px,calc(100vw-var(--menu-costado)-32px))]',
   ancha: 'compu:w-[min(1080px,calc(100vw-var(--menu-costado)-32px))]',
 }
 /** Lo que siempre queda a la vista de una ventana que se arrastra. */

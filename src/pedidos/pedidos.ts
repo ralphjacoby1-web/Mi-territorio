@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { avisarCambio } from '../avisos/avisos'
 import { usoReciente, type Uso } from '../historial/historial'
+import { METROS_AL_LADO, metrosEntreFiguras, type Punto } from '../mapa/cercania'
 import type { Territorio } from '../mapa/territorios'
 import type { Salida } from '../salidas/salidas'
 
@@ -54,9 +55,6 @@ export async function cargarEntregados(client: SupabaseClient): Promise<number[]
 /** metros: distancia a la salida, o null si la salida no tiene territorios ni lugar. */
 export type Sugerencia = { territorio: Territorio; metros: number | null }
 
-/** Hasta esta distancia dos territorios se consideran pegados (una calle de por medio). */
-const METROS_AL_LADO = 40
-
 /**
  * Territorios para pedir: los más cercanos a los de la salida (o al lugar de encuentro, si no tiene),
  * sin los que ya tiene, los excluidos ni los trabajados hace poco. A igual distancia,
@@ -71,7 +69,7 @@ export function sugerencias(salida: Salida, territorios: Territorio[], usos: Uso
     .filter((t) => !propios.has(t.numero) && !excluidos.includes(t.numero) && !usoReciente(t.numero, salida.fecha, salida.hora, usos))
     .map((territorio) => ({
       territorio,
-      metros: desde.length ? Math.min(...desde.map((d) => distancia(d, territorio.limite.coordinates[0] as Punto[]))) : null,
+      metros: desde.length ? Math.min(...desde.map((d) => metrosEntreFiguras(d, territorio.limite.coordinates[0] as Punto[]))) : null,
     }))
     .sort(
       (a, b) =>
@@ -80,36 +78,4 @@ export function sugerencias(salida: Salida, territorios: Territorio[], usos: Uso
         a.territorio.numero - b.territorio.numero,
     )
     .slice(0, cantidad)
-}
-
-export function textoCercania(metros: number | null): string {
-  if (metros == null) return ''
-  if (metros <= METROS_AL_LADO) return 'al lado'
-  if (metros < 950) return `a ${Math.ceil(metros / 50) * 50} m`
-  return `a ${(metros / 1000).toFixed(1).replace('.', ',')} km`
-}
-
-/** [lng, lat] */
-type Punto = [number, number]
-
-/** Metros entre los bordes de dos figuras: del vértice de una al lado más cercano de la otra. */
-function distancia(a: Punto[], b: Punto[]): number {
-  const escala = Math.cos((a[0][1] * Math.PI) / 180)
-  const enMetros = (ps: Punto[]): Punto[] => ps.map(([x, y]) => [x * escala * 111_320, y * 111_320])
-  const [ma, mb] = [enMetros(a), enMetros(b)]
-  return Math.min(deVerticesALados(ma, mb), deVerticesALados(mb, ma))
-}
-
-function deVerticesALados(vertices: Punto[], figura: Punto[]): number {
-  let minimo = Infinity
-  for (const [px, py] of vertices) {
-    for (let i = 0; i < figura.length; i++) {
-      const [ax, ay] = figura[i]
-      const [bx, by] = figura[Math.min(i + 1, figura.length - 1)]
-      const largo = (bx - ax) ** 2 + (by - ay) ** 2
-      const t = largo ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / largo)) : 0
-      minimo = Math.min(minimo, Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay)))
-    }
-  }
-  return minimo
 }

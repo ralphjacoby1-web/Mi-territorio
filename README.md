@@ -42,6 +42,7 @@ pnpm lint
    - `20270104000000_territorios_personales.sql`: los territorios personales guardan solo un nombre (sin lista de publicadores) y quedan bloqueados para las salidas. **Correrla después de publicar la app con este cambio.**
    - `20270106000000_permisos_y_grupos.sql`: administrador y grupo de cada usuario. **Correrla antes de publicar la app con
      este cambio** y antes de volver a pegar la función `usuarios`; después, marcar al administrador (ver [Usuarios](#usuarios)).
+   - `20270107000000_borrar_salida_de_la_semana.sql`: borrar una salida de una semana sin tocar el horario fijo.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -144,6 +145,13 @@ congregación lo ve en rojo y con el nombre en el mapa, y no se puede usar en ni
 Uno que ya está en una salida que viene no se entrega hasta sacarlo de ahí. Las entregas quedan en el historial de la ficha
 (las ya devueltas las ve solo el encargado).
 
+### La salida de hoy
+
+A quien conduce una salida hoy, al entrar lo espera una hoja sobre el mapa: la hora, dónde se juntan y en qué orden conviene
+hacer los territorios. Primero va el que quedó a medias la vez anterior; si no hay, el más cercano al punto de encuentro, y
+después siempre el más cercano al anterior (`src/salidas/orden.ts`). Desde ahí se empieza a marcar o se abre **Cómo llegar**.
+Si la cierra, no vuelve a aparecer hasta la próxima vez que abra la app. Sin internet usa la última salida guardada.
+
 ### Cómo llegar y lugar de encuentro
 
 En **Mis salidas**, **Cómo llegar** abre Google Maps con el recorrido hasta el lugar de encuentro (no usa clave
@@ -156,11 +164,21 @@ encargado en la bandeja de **Avisos**.
 
 ### Planilla semanal
 
-En **Salidas**, **Armar la semana** va día por día con todas las salidas de cada uno; ahí mismo se
-agregan los horarios que se repiten (también están en **Planilla > Horarios fijos**). Cada semana se
-completa entera (conductor, grupos, territorios y lugar de cada salida) y se guarda toda junta: si a
-una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
-sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
+En **Salidas**, **Armar la semana** muestra los siete días juntos. Una semana nueva ya viene armada: para
+cada horario fijo la app propone (`src/planilla/proponer.ts`)
+
+- **territorios** pegados entre sí, los que hace más que esperan, tantos como llevó ese horario la última
+  vez. No repite ninguno en la semana, ni usa los personales o los trabajados hace poco;
+- **dónde juntarse**: un lugar guardado a menos de 300 m o, si no hay, la mejor esquina (recién se guarda
+  como lugar al crear la semana);
+- **quién conduce**: quien tuvo ese horario la última vez. Si ya no está, queda para elegir.
+
+**Armar otra** propone otros territorios y deja como está lo que se eligió a mano. Al tocar una salida se
+abre para cambiarla y, en la compu, se ve en el mapa. Los horarios que se repiten se agregan con el + de
+cada día o en **Planilla > Horarios fijos**. La semana se guarda toda junta: si a una salida le falta algo,
+`guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar sin tocar el fijo, y una
+salida que no se hace se saca con **Borrar de esta semana** (se puede volver a poner hasta guardar). La planilla
+se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
 
 La pantalla llega hasta la semana pasada. Las planillas más viejas se miran, se bajan y se imprimen en **Reportes**.
 

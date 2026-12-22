@@ -115,6 +115,12 @@ export function conQuien(s: Salida): string {
   return `con ${listaDe(s.grupos.map((g) => g.nombre))}`
 }
 
+/** "Juan Pérez" es JP. */
+export function iniciales(nombre: string): string {
+  const palabras = nombre.trim().split(/\s+/)
+  return [palabras[0], palabras.length > 1 ? palabras[palabras.length - 1] : ''].map((p) => p.charAt(0).toUpperCase()).join('')
+}
+
 /** "63", "63 y 70", "63, 70 y 71". */
 export function listaDe(cosas: (string | number)[]): string {
   return cosas.length < 2 ? cosas.join('') : `${cosas.slice(0, -1).join(', ')} y ${cosas[cosas.length - 1]}`

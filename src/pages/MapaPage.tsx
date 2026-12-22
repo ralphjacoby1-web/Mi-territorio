@@ -11,7 +11,7 @@ import { FichaTerritorio } from '../mapa/FichaTerritorio'
 import { PanelFlotante } from '../mapa/PanelFlotante'
 import { TiposTerritorio, type Asignando } from '../mapa/TiposTerritorio'
 import { PanelVista, type FiltroTipo } from '../mapa/VistaMapa'
-import { ContextoMapa } from '../mapa/contexto'
+import { ContextoMapa, type Resaltado } from '../mapa/contexto'
 import { useVista } from '../mapa/useVista'
 import { DE_LA_SALIDA, DE_OTRA_SALIDA, LIBRE, PERSONAL, pintar, type Pintura } from '../mapa/vistas'
 import {
@@ -27,6 +27,8 @@ import {
   type Territorio,
   type Tipo,
 } from '../mapa/territorios'
+import { HojaDeHoy } from '../salidas/HojaDeHoy'
+import { useSalidaDeHoy } from '../salidas/useSalidaDeHoy'
 import { cargarPersonales, personalesAbiertos, type TerritorioPersonal } from '../salidas/salidas'
 import { boton as botonDialogo, botonPeligro, botonPrincipal, clasePestana, grupoPestanas } from '../salidas/estilos'
 
@@ -116,7 +118,12 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const [centrar, setCentrar] = useState(0)
   // Lo que pide mostrar la ventana que está abierta.
   const { resaltado: pedido, ubicacion } = useContext(ContextoMapa)
-  const resaltado = alFrente ? null : pedido
+  // Al entrar, a quien sale hoy lo espera su salida. Si la cierra, no vuelve a aparecer hasta la próxima vez que abra la app.
+  const salidaDeHoy = useSalidaDeHoy(alFrente)
+  const [hoyCerrada, setHoyCerrada] = useState<number | null>(null)
+  const hoja = alFrente && !editandoMapa && enfocado == null && salidaDeHoy && salidaDeHoy.id !== hoyCerrada ? salidaDeHoy : null
+  const resaltadoDeHoy = useMemo(() => hoja && { elegidos: hoja.territorios.map((t) => t.numero), lugar: hoja.lugar }, [hoja])
+  const resaltado: Resaltado | null = alFrente ? (vista === 'normal' ? resaltadoDeHoy : null) : pedido
   const visibles =
     editandoMapa || vista !== 'tipos' || filtroTipo === 'todos'
       ? territorios
@@ -416,7 +423,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
       {/* El mapa ocupa toda la pantalla y lo demás flota encima. Al editar tapa también el menú. */}
       {conMapa && (
         <>
-          <div className={`fixed inset-0 bg-fondo ${edicion.tipo === 'nada' ? `mapa-entero ${!alFrente || fichaDe ? 'con-hoja' : ''}` : 'z-[1000]'}`}>
+          <div className={`fixed inset-0 bg-fondo ${edicion.tipo === 'nada' ? `mapa-entero ${!alFrente || fichaDe || hoja ? 'con-hoja' : ''}` : 'z-[1000]'}`}>
             <MapaTerritorios
               territorios={visibles}
               pintar={pintarTerritorio}
@@ -427,7 +434,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
               edicion={edicion}
               onCambio={alCambiar}
               control={control}
-              encima={edicion.tipo !== 'nada' ? undefined : !alFrente ? 'ventana' : fichaDe ? 'ficha' : 'menu'}
+              encima={edicion.tipo !== 'nada' ? undefined : !alFrente ? 'ventana' : fichaDe || hoja ? 'ficha' : 'menu'}
               aLaVista={resaltado?.onTocar ? undefined : resaltado?.elegidos}
               lugar={resaltado?.lugar?.lat != null && resaltado.lugar.lng != null ? { lat: resaltado.lugar.lat, lng: resaltado.lugar.lng } : null}
               yo={ubicacion.posicion}
@@ -478,7 +485,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
             )}
             {conControles && (
               <div className="vidrio absolute top-3.5 right-3.5 z-[600] flex w-12 flex-col rounded-3xl py-[3px] compu:top-4 compu:right-4">
-                {!resaltado && (
+                {(alFrente || !resaltado) && (
                   <Control icono="mapa" nombre="Cambiar la vista del mapa" activo={verVistas || vista !== 'normal'} expandido={verVistas} onClick={() => setVerVistas((v) => !v)} />
                 )}
                 <Control icono="flecha" nombre={ubicacion.estado === 'apagada' ? 'Ver dónde estoy' : 'Dejar de mostrarme'} activo={ubicacion.estado !== 'apagada'} latiendo={ubicacion.estado === 'buscando'} onClick={irAMi} />
@@ -490,7 +497,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                 {ubicacion.error}
               </p>
             )}
-            {conVistas && !resaltado && (
+            {conVistas && (alFrente || !resaltado) && (
               <PanelVista
                 datos={datosVista}
                 tipos={tipos}
@@ -499,6 +506,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                 className="absolute top-3.5 right-[74px] left-3.5 z-[650] max-h-[calc(100dvh-120px)] overflow-y-auto compu:top-4 compu:left-auto compu:w-[368px]"
               />
             )}
+            {hoja && <HojaDeHoy key={hoja.id} salida={hoja} territorios={territorios} yo={ubicacion.posicion} onVer={setEnfocado} onCerrar={() => setHoyCerrada(hoja.id)} />}
             {alFrente && fichaDe && (
               <FichaTerritorio
                 key={`${fichaDe.id}-${abiertos.get(fichaDe.numero)?.fecha_entrega ?? ''}`}

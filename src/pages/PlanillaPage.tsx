@@ -202,26 +202,21 @@ export function PlanillaPage() {
               Cargando la semana…
             </p>
           ) : actual.id == null ? (
-              <>
-                <p className="mb-4 px-1 text-lg text-suave">
-                  Completá las salidas de cada día. Cuando estén todas, se crea la semana y la planilla se llena sola.
-                </p>
-                <EditorSemana
-                  key={lunes}
-                  lunes={lunes}
-                  nueva
-                  filasIniciales={filasNuevas(datos.fijas, lunes, usuarioId)}
-                  {...listas}
-                  onFijaNueva={(f) =>
-                    setDatos((d) => (d ? { ...d, fijas: [...d.fijas, f].sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora)) } : d))
-                  }
-                  onFilas={(filas) => guardarBorrador(filas, datos.fijas, lunes, usuarioId)}
-                  onGuardada={() => {
-                    borrarBorrador(lunes, usuarioId)
-                    void recargar()
-                  }}
-                />
-              </>
+            <EditorSemana
+              key={lunes}
+              lunes={lunes}
+              nueva
+              filasIniciales={filasNuevas(datos.fijas, lunes, usuarioId)}
+              {...listas}
+              onFijaNueva={(f) =>
+                setDatos((d) => (d ? { ...d, fijas: [...d.fijas, f].sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora)) } : d))
+              }
+              onFilas={(filas) => guardarBorrador(filas, datos.fijas, lunes, usuarioId)}
+              onGuardada={() => {
+                borrarBorrador(lunes, usuarioId)
+                void recargar()
+              }}
+            />
           ) : cambiando ? (
             <EditorSemana
               key={lunes}
@@ -289,7 +284,7 @@ function PlanillaArmada({
           La planilla no se puede sacar todavía: hay salidas incompletas.
         </p>
         <button type="button" onClick={onCambiar} className={`${botonGrande} compu:max-w-xs`}>
-          Cambiar la semana
+          Cambiar o borrar salidas
         </button>
         <Lista>
           {incompletas.map(({ s, falta }) => (
@@ -310,7 +305,7 @@ function PlanillaArmada({
       <VistaPlanilla lunes={lunes} salidas={salidas} grupos={grupos} />
       <Lista className="mt-4 max-w-md">
         <RenglonAccion icono="lapiz" onClick={onCambiar}>
-          Cambiar la semana
+          Cambiar o borrar salidas
         </RenglonAccion>
         <RenglonAccion icono="borrar" peligro onClick={() => setBorrando(true)}>
           Borrar la semana

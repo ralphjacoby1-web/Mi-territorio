@@ -1,20 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Dialogo } from '../Dialogo'
-import { Icono } from '../Iconos'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Circulo } from '../Piezas'
 import { useAuth } from '../auth/auth-context'
-import { cargarCalles, esquinasRecomendadas, type Calles, type Esquina } from '../calles/calles'
-import { AvisoRecientes, ConfirmarRecientes } from '../historial/AvisoRecientes'
+import { cargarCalles, type Calles } from '../calles/calles'
+import { ConfirmarRecientes } from '../historial/AvisoRecientes'
 import { DIAS_MISMA_FRANJA, franjaDe, recientesDe, textoReciente, usosDe, type Uso } from '../historial/historial'
+import { useResaltar } from '../mapa/contexto'
 import type { Territorio } from '../mapa/territorios'
-import { boton, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
-import { MapaSalida } from '../salidas/MapaSalida'
+import { boton, botonPrincipal } from '../salidas/estilos'
 import {
   cargarSalidas,
-  fechaDeSalida,
   guardarLugar,
   horaSinCero,
+  iniciales,
   personalesAbiertos,
-  textoBloqueado,
   textoDeError,
   type Grupo,
   type Lugar,
@@ -22,23 +20,14 @@ import {
   type Salida,
   type TerritorioPersonal,
 } from '../salidas/salidas'
-import {
-  DIAS,
-  diaDe,
-  decirFalta,
-  faltaEnFila,
-  filaDeFija,
-  grupoCorto,
-  guardarFija,
-  guardarSemana,
-  leerNumeros,
-  ordenarGrupos,
-  sumarDias,
-  type DatosFija,
-  type FilaSemana,
-  type SalidaFija,
-} from './planilla'
-import { SelectorGrupos } from './SelectorGrupos'
+import { AgregarHorario } from './AgregarHorario'
+import { EditorFila } from './EditorFila'
+import { ElegirConductor } from './ElegirConductor'
+import { DIAS, decirFalta, diaDe, faltaEnFila, filaDeFija, guardarFija, guardarSemana, quienes, sumarDias, type DatosFija, type FilaSemana, type Propuesto, type SalidaFija } from './planilla'
+import { lugarPara, proponerSemana, resumirSemana, sinLoPropuesto } from './proponer'
+
+/** Hasta cuántos días atrás se mira quién tuvo cada horario. */
+const DIAS_ATRAS = 28
 
 type Props = {
   lunes: string
@@ -59,7 +48,10 @@ type Props = {
   onCancelar?: () => void
 }
 
-/** Se completan las salidas de la semana, un día a la vez, y se guardan todas juntas. */
+/**
+ * La semana entera en una pantalla. Una semana nueva ya viene armada: la app propone los territorios, el lugar y el
+ * conductor de cada salida, y acá se completa o se cambia lo que haga falta. Se guardan todas juntas.
+ */
 export function EditorSemana({
   lunes,
   nueva,
@@ -77,54 +69,108 @@ export function EditorSemana({
   onCancelar,
 }: Props) {
   const auth = useAuth()
-  const [filas, setFilas] = useState(filasIniciales)
-  const [primeraVez] = useState(filasIniciales.length === 0)
-  const [dia, setDia] = useState(() => {
-    const primera = filasIniciales.find((f) => faltaEnFila(f).length > 0) ?? filasIniciales[0]
-    return primera ? diaDe(primera.fecha) : 1
-  })
-  const arriba = useRef<HTMLDivElement>(null)
+  /** Todas las de la semana, también las que se sacaron: hasta guardar se pueden volver a poner. */
+  const [todas, setTodas] = useState(filasIniciales)
+  const filas = useMemo(() => todas.filter((f) => !f.sacada), [todas])
+  /** La salida abierta, por su clave, o un día entero ("dia-3"). */
+  const [mirando, setMirando] = useState('')
+  const [sinConductor, setSinConductor] = useState('')
+  /** Cambia con cada propuesta, para que lo que está abierto se vuelva a dibujar. */
+  const [vuelta, setVuelta] = useState(0)
+  const [yaPropuestos, setYaPropuestos] = useState<ReadonlySet<number>>(new Set())
   const [calles, setCalles] = useState<Calles | null>(null)
-  const [cercanas, setCercanas] = useState<Salida[]>([])
+  const [cercanas, setCercanas] = useState<Salida[] | null>(null)
   const [sinCercanas, setSinCercanas] = useState(false)
   /** Los avisos que se están por confirmar; si cambian, se vuelve a preguntar. */
   const [preguntando, setPreguntando] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
+  const laAbierta = useRef<HTMLLIElement>(null)
   useEffect(() => {
-    // Las salidas de alrededor, para avisar si un territorio se trabajó hace poco.
+    if (mirando) laAbierta.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [mirando])
+
+  /** Completa lo que falta con lo que conviene. */
+  function proponer(a: FilaSemana[], salidas: Salida[], conCalles: Calles | null, evitar?: ReadonlySet<number>): FilaSemana[] {
+    const usos = usosDe(salidas.filter((s) => !todas.some((f) => f.salidaId === s.id)))
+    return proponerSemana(a, { territorios, lugares, calles: conCalles, conductores, cercanas: salidas, usos, bloqueados: new Set(personalesAbiertos(personales).keys()) }, evitar)
+  }
+  const alLlegar = useRef(proponer)
+  useEffect(() => {
+    alLlegar.current = proponer
+  })
+
+  useEffect(() => {
+    // Las salidas de alrededor: para saber quién tuvo cada horario y si un territorio se trabajó hace poco.
     let vigente = true
-    cargarSalidas(auth.client, { desde: sumarDias(lunes, 1 - DIAS_MISMA_FRANJA), hasta: sumarDias(lunes, 5 + DIAS_MISMA_FRANJA) }).then(
-      (s) => vigente && setCercanas(s),
-      () => vigente && setSinCercanas(true),
-    )
+    Promise.all([
+      cargarSalidas(auth.client, { desde: sumarDias(lunes, -DIAS_ATRAS), hasta: sumarDias(lunes, 5 + DIAS_MISMA_FRANJA) }).catch(() => null),
+      // Sin las calles no hay esquinas recomendadas, pero la semana se arma igual.
+      cargarCalles().catch(() => null),
+    ]).then(([salidas, lasCalles]) => {
+      if (!vigente) return
+      setSinCercanas(salidas == null)
+      setCercanas(salidas ?? [])
+      setCalles(lasCalles)
+      // Una semana nueva arranca armada, si no se había empezado a completar.
+      if (nueva) setTodas((t) => (t.every(estaVacia) ? conCambios(t, alLlegar.current(t.filter((f) => !f.sacada), salidas ?? [], lasCalles)) : t))
+    })
     return () => {
       vigente = false
     }
-  }, [auth.client, lunes])
+  }, [auth.client, lunes, nueva])
 
-  useEffect(() => {
-    // Sin las calles no hay esquinas recomendadas, pero la semana se arma igual.
-    cargarCalles().then(setCalles, () => {})
-  }, [])
-
-  function cambiar(clave: string, cambio: Partial<FilaSemana>) {
-    const nuevas = filas.map((f) => (f.clave === clave ? { ...f, ...cambio } : f))
-    setFilas(nuevas)
+  function poner(cambiadas: FilaSemana[]) {
+    const nuevas = conCambios(todas, cambiadas)
+    setTodas(nuevas)
     onFilas?.(nuevas)
+  }
+  function sacar(f: FilaSemana, sacada: boolean) {
+    poner([{ ...f, sacada }])
+    setMirando('')
+  }
+  function cambiar(clave: string, cambio: Partial<FilaSemana>) {
+    poner(
+      filas.map((f) => {
+        if (f.clave !== clave) return f
+        // Lo que se cambia a mano ya no se vuelve a proponer.
+        const cambiada = { ...f, ...cambio, propuesto: f.propuesto?.filter((p) => !(p in cambio)) }
+        if ('lugarId' in cambio) return { ...cambiada, lugarNuevo: undefined }
+        // Con otros territorios conviene juntarse en otro lado, si el lugar no lo había elegido nadie.
+        return cambio.territorios && tiene(f, 'lugarId') ? { ...cambiada, ...lugarPara(cambio.territorios, { territorios, lugares, calles }) } : cambiada
+      }),
+    )
+  }
+
+  const territoriosPropuestos = filas.flatMap((f) => (tiene(f, 'territorios') ? f.territorios : []))
+  const faltanTerritorios = filas.some((f) => !f.telefono && f.territorios.length === 0)
+  function completar() {
+    poner(proponer(filas, cercanas ?? [], calles))
+    setVuelta(vuelta + 1)
+  }
+  function armarOtra() {
+    const evitar = new Set([...yaPropuestos, ...territoriosPropuestos])
+    const nuevas = proponer(sinLoPropuesto(filas), cercanas ?? [], calles, evitar)
+    // Cuando ya pasaron todos, se vuelve a empezar.
+    const repite = nuevas.some((f) => tiene(f, 'territorios') && f.territorios.some((n) => evitar.has(n)))
+    setYaPropuestos(repite ? new Set() : evitar)
+    poner(nuevas)
+    setVuelta(vuelta + 1)
   }
 
   const numeroAId = useMemo(() => new Map(territorios.map((t) => [t.numero, t.id])), [territorios])
-  const completas = filas.filter((f) => faltaEnFila(f).length === 0).length
-  const lista = filas.length > 0 && completas === filas.length
+  const incompletas = filas.filter((f) => faltaEnFila(f).length > 0)
+  const lista = filas.length > 0 && incompletas.length === 0
 
-  const usosGuardados = useMemo(() => usosDe(cercanas.filter((s) => !filas.some((f) => f.salidaId === s.id))), [cercanas, filas])
+  const usosGuardados = useMemo(() => usosDe((cercanas ?? []).filter((s) => !todas.some((f) => f.salidaId === s.id))), [cercanas, todas])
+  /** También el de alguien que ya no está en la lista, en una semana que se había guardado con esa persona. */
+  const conductorDe = (id: string) => conductores.find((c) => c.id === id)?.nombre ?? cercanas?.find((s) => s.conductor_id === id)?.conductor
   /** Los usos que ve una salida: las guardadas de alrededor y las otras de esta semana. */
   function usosPara(clave: string): Uso[] {
     const deLaSemana = filas
       .filter((f) => f.clave !== clave && !f.telefono)
-      .map((f) => ({ fecha: f.fecha, hora: f.hora, conductor: conductores.find((c) => c.id === f.conductorId)?.nombre ?? '', territorios: f.territorios }))
+      .map((f) => ({ fecha: f.fecha, hora: f.hora, conductor: conductorDe(f.conductorId) ?? '', territorios: f.territorios }))
     return [...usosGuardados, ...deLaSemana]
   }
   const porConfirmar = filas.flatMap((f) => {
@@ -137,34 +183,35 @@ export function EditorSemana({
       .map((r) => `${DIAS[diaDe(f.fecha) - 1]} ${f.hora}: ${textoReciente(r, f.fecha)}`)
   })
 
+  /** Las esquinas que propuso la app pasan a ser lugares guardados; la misma esquina, una sola vez. */
+  async function guardarEsquinas(): Promise<FilaSemana[]> {
+    const guardadas = new Map<string, number>()
+    for (const { lugarNuevo } of filas) {
+      if (!lugarNuevo || guardadas.has(lugarNuevo.nombre)) continue
+      const { nombre, lat, lng } = lugarNuevo
+      const ya = lugares.find((l) => l.nombre.toLowerCase() === nombre.toLowerCase() && !l.direccion)
+      const id = ya?.id ?? (await guardarLugar(auth.client, { id: null, nombre, direccion: '', lat, lng }))
+      guardadas.set(nombre, id)
+      if (!ya) onLugarNuevo({ id, nombre, direccion: null, lat, lng })
+    }
+    if (guardadas.size === 0) return filas
+    const nuevas = filas.map((f) => (f.lugarNuevo ? { ...f, lugarId: guardadas.get(f.lugarNuevo.nombre)!, lugarNuevo: undefined } : f))
+    poner(nuevas)
+    return nuevas
+  }
+
   async function guardar(confirmado = false) {
     setError('')
     if (porConfirmar.length > 0 && !confirmado) return setPreguntando(porConfirmar.join())
     setPreguntando('')
     setGuardando(true)
     try {
-      await guardarSemana(auth.client, lunes, filas, numeroAId)
+      await guardarSemana(auth.client, lunes, [...(await guardarEsquinas()), ...todas.filter((f) => f.sacada)], numeroAId)
       onGuardada()
     } catch (err) {
       setError(textoDeError(err))
       setGuardando(false)
     }
-  }
-
-  const dias = DIAS.map((nombre, i) => {
-    const numero = i + 1
-    const delDia = filas.filter((f) => diaDe(f.fecha) === numero)
-    return { numero, nombre, filas: delDia, completas: delDia.filter((f) => faltaEnFila(f).length === 0).length }
-  })
-  const actual = dias[dia - 1]
-  // La primera vez se pasa por los siete días para cargar los horarios; después, solo por los que tienen salida.
-  const recorrido = dias.filter((d) => primeraVez || d.filas.length > 0)
-  const siguiente = recorrido.find((d) => d.numero > dia) ?? recorrido.find((d) => d.numero !== dia && d.completas < d.filas.length)
-  const anterior = recorrido.findLast((d) => d.numero < dia)
-
-  function irAlDia(numero: number) {
-    setDia(numero)
-    arriba.current?.scrollIntoView?.({ block: 'start' })
   }
 
   async function agregarHorario(h: DatosFija) {
@@ -177,59 +224,120 @@ export function EditorSemana({
       por_telefono: h.telefono,
       grupos: h.toda ? [] : grupos.filter((g) => h.grupos.includes(g.id)),
     }
-    setFilas([...filas, filaDeFija(fija, lunes)].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)))
+    const fila = filaDeFija(fija, lunes)
+    setTodas([...todas, fila].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)))
+    setMirando(fila.clave)
     onFijaNueva?.(fija)
   }
 
+  function tocar(f: FilaSemana) {
+    if (mirando === f.clave) return setMirando('')
+    // Si solo falta el conductor, se elige directamente.
+    if (faltaEnFila(f).join() === 'conductor') setSinConductor(f.clave)
+    setMirando(f.clave)
+  }
+
+  const enMirada = filas.filter((f) => !f.telefono && (f.clave === mirando || `dia-${diaDe(f.fecha)}` === mirando))
+  // En la compu se ven en el mapa de atrás.
+  useResaltar({
+    elegidos: enMirada.flatMap((f) => f.territorios),
+    otros: filas.flatMap((f) => (f.telefono || enMirada.includes(f) ? [] : f.territorios)),
+    lugar: enMirada.length === 1 ? (enMirada[0].lugarNuevo ? { id: 0, direccion: null, ...enMirada[0].lugarNuevo } : lugares.find((l) => l.id === enMirada[0].lugarId)) : null,
+  })
+
+  const eligiendo = filas.find((f) => f.clave === sinConductor)
+  const { total, viejos, sinRegistro } = resumirSemana(filas, territorios)
+  const estado = filas.length === 0 && todas.length > 0 ? 'Tiene que quedar al menos una salida.' : decirEstado(filas, incompletas)
+
   return (
-    <div ref={arriba} className="flex flex-col gap-5">
-      <nav aria-label="Días de la semana" className="grid grid-cols-7 gap-1 sm:gap-2">
-        {dias.map((d) => {
-          const lista = d.filas.length > 0 && d.completas === d.filas.length
-          const estado = d.filas.length === 0 ? 'sin salidas' : lista ? 'completo' : `${d.completas} de ${d.filas.length}`
-          return (
-            <button
-              key={d.numero}
-              type="button"
-              aria-label={`${d.nombre}, ${estado}`}
-              aria-current={d.numero === dia ? 'step' : undefined}
-              onClick={() => irAlDia(d.numero)}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-[15px] text-base font-semibold ${
-                d.numero === dia ? 'bg-primario text-sobre-primario' : 'bg-relieve hover:bg-(--relieve-fuerte)'
-              } ${d.filas.length === 0 && d.numero !== dia ? 'text-suave' : ''}`}
-            >
-              <span className="sm:hidden">{d.nombre.slice(0, 3)}</span>
-              <span className="hidden sm:inline">{d.nombre}</span>
-              <span className={`flex h-[18px] items-center text-sm font-medium ${lista && d.numero !== dia ? 'text-bien' : ''}`}>
-                {d.filas.length === 0 ? '–' : lista ? <Icono de="listo" className="size-4" grosor={3.4} /> : `${d.completas} de ${d.filas.length}`}
-              </span>
+    <div className="flex flex-col gap-3">
+      {nueva && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-1">
+          <p className="min-w-0 flex-1 basis-72 text-lg text-suave">
+            {todas.length === 0
+              ? 'Cargá los horarios de salida de cada día. Quedan para todas las semanas.'
+              : cercanas == null
+                ? 'Armando la semana…'
+                : territoriosPropuestos.length > 0
+                  ? decirPropuesta(total, viejos, sinRegistro)
+                  : 'Tocá una salida para completarla. Cuando estén todas, se crea la semana.'}
+          </p>
+          {cercanas != null && (faltanTerritorios || territoriosPropuestos.length > 0) && (
+            <button type="button" onClick={faltanTerritorios ? completar : armarOtra} className={boton}>
+              {faltanTerritorios ? 'Completar lo que falta' : 'Armar otra'}
             </button>
+          )}
+        </div>
+      )}
+
+      <ol aria-label="Días de la semana" className="flex flex-col gap-2 compu:gap-1.5">
+        {DIAS.map((nombre, i) => {
+          const numero = i + 1
+          const delDia = filas.filter((f) => diaDe(f.fecha) === numero)
+          const sacadas = todas.filter((f) => f.sacada && diaDe(f.fecha) === numero)
+          const abierta = delDia.find((f) => f.clave === mirando)
+          const elDia = mirando === `dia-${numero}`
+          const fecha = Number(sumarDias(lunes, i).slice(8))
+          const tarjetas = (franja: string) => delDia.filter((f) => franjaDe(f.hora || '00:00') === franja).map((f) => <TarjetaSalida key={f.clave} fila={f} conductor={conductorDe(f.conductorId)} {...{ lugares, grupos }} abierta={f === abierta} onTocar={() => tocar(f)} />)
+          return (
+            <li key={numero} ref={abierta ? laAbierta : undefined} aria-label={`${nombre} ${fecha}`} className={`scroll-mb-[210px] rounded-3xl compu:scroll-mb-24 p-2 compu:p-1.5 ${elDia || abierta ? 'bg-relieve' : 'bg-tarjeta'}`}>
+              <div className="flex flex-col gap-2 compu:flex-row compu:items-stretch">
+                <div className="flex shrink-0 items-center justify-between gap-1 pl-2 compu:w-[124px]">
+                  <button
+                    type="button"
+                    disabled={delDia.every((f) => f.telefono)}
+                    aria-pressed={elDia}
+                    aria-label={`Ver los territorios del ${nombre.toLowerCase()} en el mapa`}
+                    onClick={() => setMirando(elDia ? '' : `dia-${numero}`)}
+                    className="pointer-events-none flex items-baseline gap-2 text-left leading-tight compu:pointer-events-auto compu:block"
+                  >
+                    <span className="block text-base font-semibold text-suave">{nombre}</span>
+                    <span className="block titulo-parte">{fecha}</span>
+                  </button>
+                  {nueva && <AgregarHorario dia={numero} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
+                </div>
+                {delDia.length === 0 && sacadas.length > 0 ? null : delDia.length === 0 ? (
+                  <p className="flex min-h-11 items-center px-2 text-base text-suave">Sin salidas</p>
+                ) : (
+                  <div className="grid min-w-0 flex-1 gap-2 compu:grid-cols-[2fr_1fr]">
+                    <div className="grid content-start gap-2 empty:hidden compu:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] compu:empty:block">{tarjetas('mañana')}</div>
+                    <div className="grid content-start gap-2 empty:hidden compu:empty:block">{tarjetas('tarde')}</div>
+                  </div>
+                )}
+              </div>
+              {sacadas.map((f) => (
+                <div key={f.clave} className="mt-1 flex flex-wrap items-center justify-between gap-x-3 py-1 pl-2 text-base text-suave compu:ml-[132px]">
+                  <span>
+                    <span className="line-through">
+                      {f.hora ? horaSinCero(f.hora) : 'Sin hora'}, {quienes(f, grupos)}
+                    </span>{' '}
+                    {f.salidaId == null ? 'No se hace esta semana.' : 'Se borra al guardar.'}
+                  </span>
+                  <button type="button" aria-label={`Volver a poner la salida del ${nombre.toLowerCase()} a las ${horaSinCero(f.hora)}`} onClick={() => sacar(f, false)} className="min-h-11 px-3 font-semibold text-enlace">
+                    Volver a poner
+                  </button>
+                </div>
+              ))}
+              {abierta && (
+                <div className="mt-2">
+                  <EditorFila
+                    key={`${abierta.clave}-${vuelta}`}
+                    fila={abierta}
+                    usos={usosPara(abierta.clave)}
+                    conductor={conductorDe(abierta.conductorId)}
+                    {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo, onGrupoNuevo }}
+                    onCambiar={(c) => cambiar(abierta.clave, c)}
+                    onCerrar={() => setMirando('')}
+                    onSacar={() => sacar(abierta, true)}
+                  />
+                </div>
+              )}
+            </li>
           )
         })}
-      </nav>
+      </ol>
 
-      <section aria-label={actual.nombre} className="flex flex-col gap-3">
-        <h2 className="titulo-parte">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
-        {actual.filas.length === 0 && (
-          <p className="text-lg">
-            {nueva ? 'Este día no tiene salidas. Si hay, agregá el horario; si no, seguí con el próximo día.' : 'Este día no tiene salidas.'}
-          </p>
-        )}
-        <div className="grid items-start gap-3 xl:grid-cols-2">
-          {actual.filas.map((f) => (
-            <EditorFila
-              key={f.clave}
-              fila={f}
-              usos={usosPara(f.clave)}
-              {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo, onGrupoNuevo }}
-              onCambiar={(c) => cambiar(f.clave, c)}
-            />
-          ))}
-        </div>
-        {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
-      </section>
-
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-tarjeta px-4 py-3 compu:sticky compu:bottom-0 compu:z-[600] compu:bg-(--hoja) compu:shadow-(--sombra) compu:backdrop-blur-xl">
+      <div className="z-[600] flex flex-wrap items-center gap-x-3 gap-y-3 rounded-3xl bg-(--hoja) py-3 pr-3 pl-4 shadow-(--sombra) backdrop-blur-xl [@media(min-height:700px)]:sticky [@media(min-height:700px)]:bottom-0">
         {preguntando !== '' && preguntando === porConfirmar.join() && (
           <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(true)} onRevisar={() => setPreguntando('')} />
         )}
@@ -238,32 +346,40 @@ export function EditorSemana({
             No se pudieron cargar las otras semanas: el aviso de territorios trabajados hace poco mira solo esta.
           </p>
         )}
-        <p role="status" className="w-full text-lg font-medium sm:w-auto">
-          {filas.length === 0
-            ? 'Todavía no hay salidas.'
-            : lista
-              ? `Las ${filas.length} salidas están completas.`
-              : `${completas} de ${filas.length} salidas completas.`}
-        </p>
-        {anterior && (
-          <button type="button" onClick={() => irAlDia(anterior.numero)} className={boton}>
-            Volver
-          </button>
-        )}
-        {siguiente && (
-          <button type="button" onClick={() => irAlDia(siguiente.numero)} className={lista ? boton : botonPrincipal}>
-            Seguir con el {siguiente.nombre.toLowerCase()}
-          </button>
-        )}
-        {lista && (
-          <button type="button" disabled={guardando} onClick={() => void guardar()} className={botonPrincipal}>
-            {guardando ? 'Guardando…' : nueva ? 'Crear la semana' : 'Guardar cambios'}
-          </button>
-        )}
+        <div className={`min-w-0 flex-1 ${onCancelar ? 'basis-full compu:basis-0' : 'basis-[120px]'}`}>
+          <p role="status" className="text-lg font-semibold">
+            {estado}
+          </p>
+          {filas.length > 0 && (
+            <div aria-hidden="true" className="mt-2 flex max-w-sm gap-1">
+              {filas.map((f) => (
+                <span key={f.clave} className={`h-1.5 flex-1 rounded-full ${faltaEnFila(f).length === 0 ? 'bg-(--azul)' : 'bg-relieve'}`} />
+              ))}
+            </div>
+          )}
+        </div>
         {onCancelar && (
           <button type="button" onClick={onCancelar} className={boton}>
             Cancelar
           </button>
+        )}
+        {lista ? (
+          <button type="button" disabled={guardando} onClick={() => void guardar()} className={`${botonPrincipal} ${onCancelar ? 'flex-1 compu:flex-none' : ''}`}>
+            {guardando ? 'Guardando…' : nueva ? 'Crear la semana' : 'Guardar cambios'}
+          </button>
+        ) : (
+          incompletas.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMirando('')
+                tocar(incompletas[0])
+              }}
+              className={botonPrincipal}
+            >
+              Completar
+            </button>
+          )
         )}
         {error && (
           <p role="alert" className="w-full text-lg text-peligro">
@@ -271,358 +387,75 @@ export function EditorSemana({
           </p>
         )}
       </div>
+
+      {eligiendo && (
+        <ElegirConductor
+          fila={eligiendo}
+          filas={filas}
+          conductores={conductores}
+          onCerrar={() => setSinConductor('')}
+          onElegir={(id) => {
+            cambiar(eligiendo.clave, { conductorId: id })
+            setSinConductor('')
+            setMirando('')
+          }}
+        />
+      )}
     </div>
   )
 }
 
-/** Suma un horario al día que se está completando. Queda para todas las semanas. */
-function AgregarHorario({
-  dia,
-  grupos,
-  onGrupoNuevo,
-  onAgregar,
-}: {
-  dia: number
-  grupos: Grupo[]
-  onGrupoNuevo: (g: Grupo) => void
-  onAgregar: (h: DatosFija) => Promise<void>
-}) {
-  const [abierto, setAbierto] = useState(false)
-  const [hora, setHora] = useState('')
-  const [toda, setToda] = useState(false)
-  const [elegidos, setElegidos] = useState<number[]>([])
-  const [telefono, setTelefono] = useState(false)
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState('')
+/** Las filas de la semana con las que cambiaron en su lugar. */
+const conCambios = (todas: FilaSemana[], cambiadas: FilaSemana[]) => todas.map((f) => cambiadas.find((c) => c.clave === f.clave) ?? f)
+const estaVacia = (f: FilaSemana) => !f.conductorId && f.lugarId == null && !f.lugarNuevo && f.territorios.length === 0
+const tiene = (f: FilaSemana, que: Propuesto) => f.propuesto?.includes(que) ?? false
 
-  async function agregar(e: FormEvent) {
-    e.preventDefault()
-    if (!hora) return setError('Poné la hora.')
-    if (!toda && elegidos.length === 0) return setError('Elegí los grupos, o toda la congregación.')
-    setError('')
-    setGuardando(true)
-    try {
-      await onAgregar({ id: null, dia, hora, toda, telefono, grupos: elegidos })
-      setAbierto(false)
-      setHora('')
-      setToda(false)
-      setElegidos([])
-      setTelefono(false)
-    } catch (err) {
-      setError(textoDeError(err))
-    } finally {
-      setGuardando(false)
-    }
-  }
+function decirPropuesta(total: number, viejos: number, sinRegistro: number): string {
+  const partes = [`Ya está armada con ${total} ${total === 1 ? 'territorio' : 'territorios'}, los de cada salida cerca entre sí.`]
+  if (viejos > 0) partes.push(`${viejos} ${viejos === 1 ? 'llevaba' : 'llevaban'} más de cuatro meses esperando.`)
+  if (sinRegistro > 0) partes.push(`${sinRegistro} todavía no ${sinRegistro === 1 ? 'tiene' : 'tienen'} ninguna salida anotada.`)
+  return partes.join(' ')
+}
 
+/** "Las 11 salidas están completas.", "Falta un conductor para crear la semana." o cuántas van. */
+function decirEstado(filas: FilaSemana[], incompletas: FilaSemana[]): string {
+  if (filas.length === 0) return 'Todavía no hay salidas.'
+  if (incompletas.length === 0) return filas.length === 1 ? 'La salida está completa.' : `Las ${filas.length} salidas están completas.`
+  if (incompletas.every((f) => faltaEnFila(f).join() === 'conductor')) return incompletas.length === 1 ? 'Falta un conductor.' : `Faltan ${incompletas.length} conductores.`
+  return `${filas.length - incompletas.length} de ${filas.length} salidas completas.`
+}
+
+/** Una salida en la semana: la hora, quién conduce y a dónde van. */
+function TarjetaSalida({ fila, conductor, lugares, grupos, abierta, onTocar }: { fila: FilaSemana; conductor?: string; lugares: Lugar[]; grupos: Grupo[]; abierta: boolean; onTocar: () => void }) {
+  const falta = faltaEnFila(fila).filter((f) => f !== 'conductor')
+  const grupo = quienes(fila, grupos)
   return (
-    <>
-      <button type="button" onClick={() => setAbierto(true)} className={`${boton} self-start`}>
-        <Icono de="mas" className="size-[18px]" grosor={2.8} />
-        Agregar un horario al {DIAS[dia - 1].toLowerCase()}
-      </button>
-      {abierto && (
-        <Dialogo titulo={`Agregar un horario al ${DIAS[dia - 1].toLowerCase()}`} onCerrar={() => setAbierto(false)}>
-          <form onSubmit={agregar} aria-label="Horario nuevo" className="flex flex-col gap-4">
-            <label className={`${etiqueta} max-w-44`}>
-              ¿A qué hora?
-              <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
-            </label>
-            <p className="text-lg font-medium">¿Quiénes van?</p>
-            <SelectorGrupos
-              grupos={grupos}
-              toda={toda}
-              elegidos={elegidos}
-              onCambiar={(c) => {
-                setToda(c.toda)
-                setElegidos(c.grupos)
-              }}
-              onGrupoNuevo={onGrupoNuevo}
-            />
-            <Telefono activo={telefono} onCambiar={setTelefono} />
-            <p className="text-base text-suave">Este horario queda para todas las semanas.</p>
-            {error && (
-              <p role="alert" className="text-base text-peligro">
-                {error}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={guardando} className={botonPrincipal}>
-                Agregar horario
-              </button>
-              <button type="button" onClick={() => setAbierto(false)} className={boton}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </Dialogo>
+    <button
+      type="button"
+      aria-expanded={abierta}
+      onClick={onTocar}
+      className={`flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2 text-left leading-snug compu:py-1.5 compu:leading-[1.3] ${
+        abierta ? 'bg-primario text-sobre-primario' : conductor ? 'bg-relieve hover:bg-(--relieve-fuerte)' : 'border-2 border-dashed border-control hover:bg-relieve'
+      }`}
+    >
+      {conductor && !abierta ? (
+        <Circulo color="azul">{iniciales(conductor)}</Circulo>
+      ) : (
+        <span aria-hidden="true" className={`grid size-[38px] shrink-0 place-items-center rounded-full font-bold ${abierta ? 'bg-white text-[0.8125rem] text-(--azul)' : 'bg-relieve text-lg'}`}>
+          {conductor ? iniciales(conductor) : '?'}
+        </span>
       )}
-    </>
+      <span className="min-w-0 flex-1 text-base">
+        <span className="block font-semibold break-words">
+          {fila.hora ? horaSinCero(fila.hora) : 'Sin hora'}, {conductor ?? 'falta conductor'}
+        </span>
+        <span className="block">{fila.telefono ? 'Por teléfono' : fila.territorios.length > 0 ? `${fila.territorios.length === 1 ? 'Territorio' : 'Territorios'} ${fila.territorios.join('-')}` : 'Sin territorios'}</span>
+        <span className={`block compu:truncate ${abierta ? 'opacity-85' : 'text-suave'}`}>
+          {falta.length > 0 ? `${mayuscula(decirFalta(falta))}.` : [mayuscula(grupo), !fila.telefono && (fila.lugarNuevo ?? lugares.find((l) => l.id === fila.lugarId))?.nombre].filter(Boolean).join(', ')}
+        </span>
+      </span>
+    </button>
   )
 }
 
-function Telefono({ activo, onCambiar }: { activo: boolean; onCambiar: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-lg">
-      <input type="checkbox" className="size-5" checked={activo} onChange={(e) => onCambiar(e.target.checked)} />
-      Por teléfono (Zoom, sin territorio)
-    </label>
-  )
-}
-
-function EditorFila({
-  fila,
-  usos,
-  territorios,
-  lugares,
-  grupos,
-  conductores,
-  personales,
-  calles,
-  onLugarNuevo,
-  onGrupoNuevo,
-  onCambiar,
-}: {
-  fila: FilaSemana
-  usos: Uso[]
-  territorios: Territorio[]
-  lugares: Lugar[]
-  grupos: Grupo[]
-  conductores: Persona[]
-  personales: TerritorioPersonal[]
-  calles: Calles | null
-  onLugarNuevo: (l: Lugar) => void
-  onGrupoNuevo: (g: Grupo) => void
-  onCambiar: (c: Partial<FilaSemana>) => void
-}) {
-  const auth = useAuth()
-  const [texto, setTexto] = useState(fila.territorios.join('-'))
-  const [enMapa, setEnMapa] = useState(false)
-  const [punto, setPunto] = useState<{ lat: number; lng: number } | null>(null)
-  const [nombre, setNombre] = useState('')
-  const [direccion, setDireccion] = useState('')
-  const [error, setError] = useState('')
-  const [abierta, setAbierta] = useState(!fila.toda && fila.grupos.length === 0)
-
-  // Los que ya estaban en la salida guardada se quedan: pueden ser de antes de la entrega.
-  const [deAntes] = useState(fila.territorios)
-  const abiertos = personalesAbiertos(personales)
-  const bloqueado = (n: number) => abiertos.has(n) && !deAntes.includes(n)
-  const bloqueados = leerNumeros(texto).filter(bloqueado)
-  const inexistentes = leerNumeros(texto).filter((n) => !territorios.some((t) => t.numero === n))
-  const clave = fila.territorios.join('-')
-  const recomendadas = useMemo(() => {
-    if (!calles) return []
-    const numeros = clave.split('-').map(Number)
-    return esquinasRecomendadas(
-      territorios.filter((t) => numeros.includes(t.numero)).map((t) => t.limite),
-      calles,
-    )
-  }, [calles, clave, territorios])
-
-  const avisos = fila.territorios.flatMap((n) => {
-    const lista: string[] = []
-    const p = abiertos.get(n)
-    if (p) lista.push(`El ${n} lo tiene ${p.publicador} en forma personal.`)
-    return lista
-  })
-
-  async function guardarYElegir(l: Esquina & { direccion?: string }) {
-    setError('')
-    const existente = lugares.find((x) => x.nombre.toLowerCase() === l.nombre.trim().toLowerCase() && (x.direccion ?? '') === (l.direccion ?? '').trim())
-    if (existente) return onCambiar({ lugarId: existente.id })
-    try {
-      const datos = { nombre: l.nombre.trim(), direccion: (l.direccion ?? '').trim(), lat: l.lat, lng: l.lng }
-      const id = await guardarLugar(auth.client, { id: null, ...datos })
-      onLugarNuevo({ ...datos, id, direccion: datos.direccion || null })
-      onCambiar({ lugarId: id })
-    } catch (err) {
-      setError(textoDeError(err))
-    }
-  }
-
-  async function guardarDelMapa() {
-    if (!punto) return
-    if (!nombre.trim()) return setError('Escribí un nombre para el lugar de encuentro.')
-    await guardarYElegir({ nombre, direccion, ...punto })
-    setEnMapa(false)
-    setPunto(null)
-    setNombre('')
-    setDireccion('')
-  }
-
-  const falta = faltaEnFila(fila)
-
-  return (
-    <article aria-label={`Salida del ${fechaDeSalida(fila.fecha)} a las ${fila.hora || 'sin hora'}`} className={`${tarjeta} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="titulo-parte">
-          {fila.hora ? horaSinCero(fila.hora) : 'Sin hora'}, {quienes(fila, grupos)}
-          {fila.telefono && ', por teléfono'}
-        </h3>
-        <button type="button" aria-expanded={abierta} onClick={() => setAbierta(!abierta)} className={boton}>
-          {abierta ? 'Listo' : 'Cambiar hora o grupos'}
-        </button>
-      </div>
-      {abierta && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-relieve p-3">
-          <label className={`${etiqueta} max-w-44`}>
-            Hora de esta semana
-            <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
-          </label>
-          <SelectorGrupos grupos={grupos} toda={fila.toda} elegidos={fila.grupos} onCambiar={onCambiar} onGrupoNuevo={onGrupoNuevo} />
-          <Telefono activo={fila.telefono} onCambiar={(telefono) => onCambiar({ telefono })} />
-        </div>
-      )}
-      <label className={etiqueta}>
-        Conductor
-        <select value={fila.conductorId} onChange={(e) => onCambiar({ conductorId: e.target.value })} className={campo}>
-          <option value="">Elegí quién conduce</option>
-          {conductores.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!fila.telefono && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-[170px_1fr]">
-            <label className={etiqueta}>
-              Territorios
-              <input
-                value={texto}
-                placeholder="Ej.: 4-5"
-                onChange={(e) => {
-                  setTexto(e.target.value)
-                  onCambiar({ territorios: leerNumeros(e.target.value).filter((n) => territorios.some((t) => t.numero === n) && !bloqueado(n)) })
-                }}
-                className={campo}
-              />
-            </label>
-            <label className={etiqueta}>
-              Lugar de encuentro
-              <select
-                value={fila.lugarId ?? ''}
-                onChange={(e) => {
-                  const v = e.target.value
-                  if (v.startsWith('esquina-')) void guardarYElegir(recomendadas[Number(v.slice(8))])
-                  else onCambiar({ lugarId: v ? Number(v) : null })
-                }}
-                className={campo}
-              >
-                <option value="">Elegí dónde se juntan</option>
-                {recomendadas.length > 0 && (
-                  <optgroup label="Recomendados por los territorios">
-                    {recomendadas.map((e, i) => (
-                      <option key={`${e.nombre}-${i}`} value={`esquina-${i}`}>
-                        {e.nombre}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {lugares.length > 0 && (
-                  <optgroup label="Lugares guardados">
-                    {lugares.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.nombre}
-                        {l.direccion ? ` (${l.direccion})` : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </label>
-          </div>
-          <button type="button" aria-expanded={enMapa} onClick={() => setEnMapa(!enMapa)} className={`${boton} self-start`}>
-            {enMapa ? 'Cerrar el mapa' : 'Marcar otro lugar en el mapa'}
-          </button>
-          {enMapa && (
-            <div className="flex flex-col gap-2">
-              <MapaSalida
-                territorios={territorios}
-                seleccionados={fila.territorios}
-                personales={personales}
-                lugares={lugares}
-                lugarElegido={fila.lugarId}
-                onElegirLugar={(id) => {
-                  onCambiar({ lugarId: id })
-                  setEnMapa(false)
-                }}
-                marcandoPunto
-                onMarcarPunto={(lat, lng) => setPunto({ lat, lng })}
-                puntoNuevo={punto}
-                acercarALoElegido
-                className="h-[45vh] min-h-[300px] w-full overflow-hidden rounded-3xl"
-              />
-              {punto ? (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className={etiqueta}>
-                    Nombre del lugar
-                    <input value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
-                  </label>
-                  <label className={etiqueta}>
-                    Dirección (opcional)
-                    <input value={direccion} onChange={(e) => setDireccion(e.target.value)} className={campo} />
-                  </label>
-                  <button type="button" onClick={() => void guardarDelMapa()} className={`${botonPrincipal} justify-self-start`}>
-                    Guardar lugar
-                  </button>
-                </div>
-              ) : (
-                <p className="text-base text-suave">Tocá el mapa donde se juntan.</p>
-              )}
-            </div>
-          )}
-        </>
-      )}
-      {!fila.telefono && bloqueados.length > 0 && (
-        <ul role="alert" className="rounded-[17px] bg-(--rojo)/12 px-4 py-2.5 text-base text-peligro dark:bg-(--rojo)/25">
-          {bloqueados.map((n) => (
-            <li key={n}>{textoBloqueado(abiertos.get(n)!)}</li>
-          ))}
-        </ul>
-      )}
-      {!fila.telefono && (inexistentes.length > 0 || avisos.length > 0) && (
-        <ul className="rounded-[17px] bg-(--aviso) px-4 py-2.5 text-base text-(--sobre-aviso)">
-          {inexistentes.map((n) => (
-            <li key={n}>No hay un territorio {n}.</li>
-          ))}
-          {avisos.map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-        </ul>
-      )}
-      {!fila.telefono && (
-        <AvisoRecientes
-          recientes={recientesDe(fila.territorios, fila.fecha, fila.hora, usos)}
-          fecha={fila.fecha}
-          hora={fila.hora}
-          territorios={territorios}
-          usos={usos}
-          excluidos={[...fila.territorios, ...abiertos.keys()]}
-          onReemplazar={(n, por) => {
-            const nuevos = fila.territorios.map((x) => (x === n ? por : x))
-            setTexto(nuevos.join('-'))
-            onCambiar({ territorios: nuevos })
-          }}
-        />
-      )}
-      {error && (
-        <p role="alert" className="text-base text-peligro">
-          {error}
-        </p>
-      )}
-      <p className={`text-base ${falta.length ? 'text-suave' : 'font-semibold text-bien'}`}>
-        {falta.length ? `Todavía ${decirFalta(falta)}.` : 'Completa.'}
-      </p>
-    </article>
-  )
-}
-
-function quienes(fila: FilaSemana, grupos: Grupo[]): string {
-  if (fila.toda) return 'toda la congregación'
-  const elegidos = ordenarGrupos(grupos.filter((g) => fila.grupos.includes(g.id)))
-  if (elegidos.length === 0) return 'sin grupos'
-  return `${elegidos.length === 1 ? 'grupo' : 'grupos'} ${elegidos.map((g) => grupoCorto(g.nombre)).join('-')}`
-}
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)

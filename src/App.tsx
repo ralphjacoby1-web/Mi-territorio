@@ -31,7 +31,7 @@ const PANTALLAS: Record<string, ReactNode> = {
 }
 
 /** Las que necesitan una ventana más ancha. */
-const MEDIDAS: Record<string, Medida> = { '/planilla': 'ancha', '/reportes': 'ancha' }
+const MEDIDAS: Record<string, Medida> = { '/planilla': 'media', '/reportes': 'ancha' }
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {

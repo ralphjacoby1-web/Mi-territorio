@@ -8,7 +8,8 @@ import type { Uso } from '../historial/historial'
 import type { Territorio } from '../mapa/territorios'
 import { hoyLocal, type Salida } from '../salidas/salidas'
 import { conductor, encargado, supabaseFalso } from '../test/supabase-falso'
-import { sugerencias, textoCercania, type Pedido } from './pedidos'
+import { textoCercania } from '../mapa/cercania'
+import { sugerencias, type Pedido } from './pedidos'
 
 vi.mock('../salidas/MapaSalida', () => ({ MapaSalida: () => null }))
 
