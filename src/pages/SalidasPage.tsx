@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { EnlaceAvance } from '../avance/EnlaceAvance'
 import { CerrarSalida } from '../historial/CerrarSalida'
@@ -17,6 +18,7 @@ import {
   cargarPublicadores,
   cargarSalidas,
   fechaDeSalida,
+  horaCorta,
   hoyLocal,
   textoDeError,
   type Grupo,
@@ -117,61 +119,63 @@ export function SalidasPage() {
 
   return (
     <>
+      <div role="tablist" aria-label="Qué ver" className={pestanas}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pestana === 'salidas'}
+          onClick={() => setPestana('salidas')}
+          className={clasePestana(pestana === 'salidas')}
+        >
+          Salidas
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pestana === 'personales'}
+          onClick={() => setPestana('personales')}
+          className={clasePestana(pestana === 'personales')}
+        >
+          Territorios personales
+        </button>
+      </div>
 
-
-      {vista.tipo === 'lista' && (
-        <div role="tablist" aria-label="Qué ver" className={pestanas}>
-          <button type="button" role="tab" aria-selected={pestana === 'salidas'} onClick={() => setPestana('salidas')} className={clasePestana(pestana === 'salidas')}>
-            Salidas
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={pestana === 'personales'}
-            onClick={() => setPestana('personales')}
-            className={clasePestana(pestana === 'personales')}
-          >
-            Territorios personales
-          </button>
-        </div>
-      )}
-
-      {pestana === 'personales' && vista.tipo === 'lista' && (
+      {pestana === 'personales' && (
         <TerritoriosPersonales
           territorios={datos.territorios}
           personales={datos.personales}
           publicadores={datos.publicadores}
           onCambio={recargarPersonales}
-          onPublicadorNuevo={(p) =>
-            setDatos((d) => (d ? { ...d, publicadores: [...d.publicadores, p].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))
-          }
+          onPublicadorNuevo={(p) => setDatos((d) => (d ? { ...d, publicadores: [...d.publicadores, p].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
         />
       )}
 
       {vista.tipo === 'formulario' && (
-        <FormularioSalida
-          salida={vista.salida}
-          fechaInicial={hoyLocal()}
-          territorios={datos.territorios}
-          lugares={datos.lugares}
-          grupos={datos.grupos}
-          conductores={datos.conductores}
-          otras={datos.salidas}
-          personales={datos.personales}
-          onLugarNuevo={(l) => setDatos((d) => (d ? { ...d, lugares: [...d.lugares, l].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
-          onGrupoNuevo={(g) => setDatos((d) => (d ? { ...d, grupos: [...d.grupos, g].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
-          onCancelar={() => setVista({ tipo: 'lista' })}
-          onGuardada={() => {
-            const eraNueva = vista.salida == null
-            void recargarSalidas().then(() => {
-              setVista({ tipo: 'lista' })
-              setMensaje({ ok: true, texto: eraNueva ? 'Se creó la salida.' : 'Se guardaron los cambios.' })
-            })
-          }}
-        />
+        <Dialogo titulo={vista.salida ? 'Cambiar la salida' : 'Nueva salida'} ancho="grande" onCerrar={() => setVista({ tipo: 'lista' })}>
+          <FormularioSalida
+            salida={vista.salida}
+            fechaInicial={hoyLocal()}
+            territorios={datos.territorios}
+            lugares={datos.lugares}
+            grupos={datos.grupos}
+            conductores={datos.conductores}
+            otras={datos.salidas}
+            personales={datos.personales}
+            onLugarNuevo={(l) => setDatos((d) => (d ? { ...d, lugares: [...d.lugares, l].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
+            onGrupoNuevo={(g) => setDatos((d) => (d ? { ...d, grupos: [...d.grupos, g].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
+            onCancelar={() => setVista({ tipo: 'lista' })}
+            onGuardada={() => {
+              const eraNueva = vista.salida == null
+              void recargarSalidas().then(() => {
+                setVista({ tipo: 'lista' })
+                setMensaje({ ok: true, texto: eraNueva ? 'Se creó la salida.' : 'Se guardaron los cambios.' })
+              })
+            }}
+          />
+        </Dialogo>
       )}
 
-      {pestana === 'salidas' && vista.tipo === 'lista' && (
+      {pestana === 'salidas' && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-4">
             <Link to={`/planilla?semana=${semanaPorArmar(datos.salidas)}`} className={`${botonPrincipal} inline-flex items-center`}>
@@ -201,7 +205,10 @@ export function SalidasPage() {
             </label>
           </div>
           {mensaje && (
-            <p role={mensaje.ok ? 'status' : 'alert'} className={`mb-3 text-lg ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+            <p
+              role={mensaje.ok ? 'status' : 'alert'}
+              className={`mb-3 text-lg ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
+            >
               {mensaje.texto}
             </p>
           )}
@@ -211,9 +218,7 @@ export function SalidasPage() {
               <summary className="cursor-pointer text-xl font-semibold">
                 Falta cerrar {sinCerrar.length} {sinCerrar.length === 1 ? 'salida' : 'salidas'} de las últimas dos semanas
               </summary>
-              <p className="my-2 text-base text-suave">
-                Mientras no se cierran, cuentan como trabajadas con todos sus territorios.
-              </p>
+              <p className="my-2 text-base text-suave">Mientras no se cierran, cuentan como trabajadas con todos sus territorios.</p>
               <div className="grid gap-3 md:grid-cols-2">
                 {sinCerrar.map((s) => (
                   <div key={s.id}>
@@ -241,17 +246,7 @@ export function SalidasPage() {
                           <Link to={`/planilla?semana=${s.fecha}`} className={`${boton} inline-flex items-center`}>
                             Cambiar en la planilla
                           </Link>
-                        ) : s.cerrada ? null : borrando === s.id ? (
-                          <>
-                            <span className="self-center text-lg">¿Borrar esta salida?</span>
-                            <button type="button" className={botonPeligro} onClick={() => void borrar(s.id)}>
-                              Sí, borrar
-                            </button>
-                            <button type="button" className={boton} onClick={() => setBorrando(null)}>
-                              No
-                            </button>
-                          </>
-                        ) : (
+                        ) : s.cerrada ? null : (
                           <>
                             <button
                               type="button"
@@ -266,6 +261,22 @@ export function SalidasPage() {
                             <button type="button" className={boton} onClick={() => setBorrando(s.id)}>
                               Borrar
                             </button>
+                            {borrando === s.id && (
+                              <Dialogo titulo="¿Borrar esta salida?" confirmar ancho="chico" onCerrar={() => setBorrando(null)}>
+                                <p className="mb-5 text-lg">
+                                  {fechaDeSalida(s.fecha)}, {horaCorta(s.hora)}
+                                  {s.conductor ? `, con ${s.conductor}` : ''}. No se puede deshacer.
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  <button type="button" className={botonPeligro} onClick={() => void borrar(s.id)}>
+                                    Sí, borrar
+                                  </button>
+                                  <button type="button" className={boton} onClick={() => setBorrando(null)}>
+                                    No
+                                  </button>
+                                </div>
+                              </Dialogo>
+                            )}
                           </>
                         )}
                       </div>

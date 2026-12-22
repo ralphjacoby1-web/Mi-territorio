@@ -37,58 +37,64 @@ export function FichaTerritorio({
   return (
     <section
       aria-label={`Ficha del territorio ${territorio.numero}`}
-      className="vidrio absolute bottom-[calc(var(--menu-abajo)+12px)] left-[calc(var(--menu-costado)+12px)] z-[500] max-h-[38%] w-[min(340px,calc(100%-68px))] overflow-y-auto rounded-2xl p-4 compu:max-h-[70%]"
+      className="ficha absolute inset-x-2 bottom-[calc(var(--menu-abajo)+8px)] z-[500] flex max-h-[44%] flex-col overflow-hidden rounded-[2rem] border border-(--vidrio-borde) bg-(--ventana) shadow-2xl backdrop-blur-2xl compu:inset-x-auto compu:top-3 compu:right-3 compu:bottom-auto compu:max-h-[calc(100%-120px)] compu:w-[380px]"
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="flex shrink-0 items-start justify-between gap-2 pt-4 pr-3 pb-2 pl-6">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold">Territorio {territorio.numero}</h2>
+          <h2 className="text-2xl leading-tight font-normal tracking-tight">Territorio {territorio.numero}</h2>
           {territorio.nombre && <p className="truncate text-lg">{territorio.nombre}</p>}
         </div>
         <button
           type="button"
           onClick={onCerrar}
           aria-label="Cerrar la ficha"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-2xl hover:bg-relieve"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-tarjeta hover:bg-relieve"
         >
-          ×
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
-        <dt className="text-suave">Tipo</dt>
-        <dd className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="inline-block size-3.5 shrink-0 rounded-full"
-            style={{ background: territorio.tipo_color ?? COLOR_SIN_TIPO }}
-          />
-          {territorio.tipo ?? 'Sin tipo'}
-        </dd>
-        <dt className="text-suave">Última vez</dt>
-        <dd>{territorio.ultima_vez ? `${fechaLarga(territorio.ultima_vez)} (${haceCuanto(dias!)})` : 'Todavía no hay salidas registradas'}</dd>
-        {calles && calles.borde.length > 0 && (
-          <>
-            <dt className="text-suave">Entre</dt>
-            <dd>{calles.borde.map(calleCorta).join(', ')}</dd>
-          </>
-        )}
-        {calles && calles.dentro.length > 0 && (
-          <>
-            <dt className="text-suave">Adentro</dt>
-            <dd>{calles.dentro.map(calleCorta).join(', ')}</dd>
-          </>
-        )}
-      </dl>
-      {territorio.ultima_vez && haceMucho && (
-        <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Hace más de {plazoEnTexto(plazo)} que no se trabaja.
-        </p>
-      )}
-      {auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado' && territorio.id > 0 && (
-        <div className="mt-3">
-          <PlazoTerritorio territorioId={territorio.id} dias={plazo} onCambio={onPlazo} />
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-3">
+        <div className="rounded-3xl bg-tarjeta p-4">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
+            <dt className="text-suave">Tipo</dt>
+            <dd className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-block size-3.5 shrink-0 rounded-full"
+                style={{ background: territorio.tipo_color ?? COLOR_SIN_TIPO }}
+              />
+              {territorio.tipo ?? 'Sin tipo'}
+            </dd>
+            <dt className="text-suave">Última vez</dt>
+            <dd>{territorio.ultima_vez ? `${fechaLarga(territorio.ultima_vez)} (${haceCuanto(dias!)})` : 'Todavía no hay salidas registradas'}</dd>
+            {calles && calles.borde.length > 0 && (
+              <>
+                <dt className="text-suave">Entre</dt>
+                <dd>{calles.borde.map(calleCorta).join(', ')}</dd>
+              </>
+            )}
+            {calles && calles.dentro.length > 0 && (
+              <>
+                <dt className="text-suave">Adentro</dt>
+                <dd>{calles.dentro.map(calleCorta).join(', ')}</dd>
+              </>
+            )}
+          </dl>
+          {territorio.ultima_vez && haceMucho && (
+            <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              Hace más de {plazoEnTexto(plazo)} que no se trabaja.
+            </p>
+          )}
+          {auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado' && territorio.id > 0 && (
+            <div className="mt-3">
+              <PlazoTerritorio territorioId={territorio.id} dias={plazo} onCambio={onPlazo} />
+            </div>
+          )}
+          <HistorialTerritorio key={territorio.id} territorioId={territorio.id} />
         </div>
-      )}
-      <HistorialTerritorio key={territorio.id} territorioId={territorio.id} />
+      </div>
     </section>
   )
 }

@@ -1,3 +1,5 @@
+import { Dialogo } from '../Dialogo'
+import { boton as botonDialogo, botonPeligro } from '../salidas/estilos'
 import { useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { COLORES_TIPO, COLOR_SIN_TIPO, borrarTipo, crearTipo, editarTipo, type Territorio, type Tipo } from './territorios'
@@ -5,10 +7,8 @@ import { COLORES_TIPO, COLOR_SIN_TIPO, borrarTipo, crearTipo, editarTipo, type T
 /** A qué tipo se le asignan los territorios que se tocan en el mapa (null = sacarles el tipo). */
 export type Asignando = { tipo: Tipo | null } | null
 
-const boton =
-  'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
-const botonActivo =
-  'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
+const boton = 'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
+const botonActivo = 'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
 const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
 
 type Props = {
@@ -169,10 +169,15 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">
                     {t.nombre} <span className="font-normal text-suave">({cuantos(t.id)})</span>
                   </span>
-                  <button type="button" className={boton} disabled={ocupado} onClick={() => {
+                  <button
+                    type="button"
+                    className={boton}
+                    disabled={ocupado}
+                    onClick={() => {
                       setMensaje(null)
                       onAsignando({ tipo: t })
-                    }}>
+                    }}
+                  >
                     Asignar
                   </button>
                   <button
@@ -209,20 +214,19 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
                 </div>
               )}
               {borrando === t.id && (
-                <div role="alertdialog" aria-label="Confirmar" className="mt-1.5 rounded-xl bg-red-50 p-2 dark:bg-red-950">
-                  <p className="mb-2 text-sm">
-                    ¿Borrar el tipo {t.nombre}?
-                    {cuantos(t.id) > 0 ? ` Los ${cuantos(t.id)} territorios que lo tienen quedan sin tipo.` : ''}
+                <Dialogo titulo={`¿Borrar el tipo ${t.nombre}?`} confirmar ancho="chico" onCerrar={() => setBorrando(null)}>
+                  <p className="mb-4 text-lg">
+                    {cuantos(t.id) > 0 ? `Los ${cuantos(t.id)} territorios que lo tienen quedan sin tipo.` : 'Ningún territorio lo tiene.'}
                   </p>
-                  <div className="flex gap-1.5">
-                    <button type="button" className={`${botonActivo} bg-red-700 dark:bg-red-400`} disabled={ocupado} onClick={() => borrar(t.id)}>
+                  <div className="flex gap-2">
+                    <button type="button" className={botonPeligro} disabled={ocupado} onClick={() => borrar(t.id)}>
                       Sí, borrarlo
                     </button>
-                    <button type="button" className={boton} onClick={() => setBorrando(null)}>
+                    <button type="button" className={botonDialogo} onClick={() => setBorrando(null)}>
                       No
                     </button>
                   </div>
-                </div>
+                </Dialogo>
               )}
             </li>
           ))}
@@ -243,7 +247,10 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
         </button>
       </form>
       {mensaje && (
-        <p role={mensaje.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+        <p
+          role={mensaje.ok ? 'status' : 'alert'}
+          className={`mt-2 text-sm ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
+        >
           {mensaje.texto}
         </p>
       )}

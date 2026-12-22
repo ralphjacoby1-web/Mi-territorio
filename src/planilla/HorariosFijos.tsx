@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { boton, botonPeligro, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
 import { horaCorta, textoDeError, type Grupo } from '../salidas/salidas'
@@ -47,57 +48,62 @@ export function HorariosFijos({
     void hacer(() => guardarFija(auth.client, edicion))
   }
 
+  const aviso = error && (
+    <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+      {error}
+    </p>
+  )
+
   const formulario = edicion && (
-    <form onSubmit={guardar} aria-label={edicion.id ? 'Cambiar el horario' : 'Horario nuevo'} className={`${tarjeta} flex flex-col gap-3`}>
-      <div className="grid grid-cols-2 gap-3">
-        <label className={etiqueta}>
-          Día
-          <select value={edicion.dia} onChange={(e) => setEdicion({ ...edicion, dia: Number(e.target.value) })} className={campo}>
-            {DIAS.map((d, i) => (
-              <option key={d} value={i + 1}>
-                {d}
-              </option>
-            ))}
-          </select>
+    <Dialogo titulo={edicion.id ? 'Cambiar el horario' : 'Horario nuevo'} onCerrar={() => setEdicion(null)}>
+      <form onSubmit={guardar} aria-label={edicion.id ? 'Cambiar el horario' : 'Horario nuevo'} className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-3">
+          <label className={etiqueta}>
+            Día
+            <select value={edicion.dia} onChange={(e) => setEdicion({ ...edicion, dia: Number(e.target.value) })} className={campo}>
+              {DIAS.map((d, i) => (
+                <option key={d} value={i + 1}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={etiqueta}>
+            Hora
+            <input type="time" required value={edicion.hora} onChange={(e) => setEdicion({ ...edicion, hora: e.target.value })} className={campo} />
+          </label>
+        </div>
+        <SelectorGrupos
+          grupos={grupos}
+          toda={edicion.toda}
+          elegidos={edicion.grupos}
+          onCambiar={(c) => setEdicion((e) => e && { ...e, ...c })}
+          onGrupoNuevo={onGrupoNuevo}
+        />
+        <label className="flex items-center gap-2 text-lg">
+          <input type="checkbox" className="size-5" checked={edicion.telefono} onChange={(e) => setEdicion({ ...edicion, telefono: e.target.checked })} />
+          Por teléfono (Zoom, sin territorio)
         </label>
-        <label className={etiqueta}>
-          Hora
-          <input type="time" required value={edicion.hora} onChange={(e) => setEdicion({ ...edicion, hora: e.target.value })} className={campo} />
-        </label>
-      </div>
-      <SelectorGrupos
-        grupos={grupos}
-        toda={edicion.toda}
-        elegidos={edicion.grupos}
-        onCambiar={(c) => setEdicion((e) => e && { ...e, ...c })}
-        onGrupoNuevo={onGrupoNuevo}
-      />
-      <label className="flex items-center gap-2 text-lg">
-        <input type="checkbox" className="size-5" checked={edicion.telefono} onChange={(e) => setEdicion({ ...edicion, telefono: e.target.checked })} />
-        Por teléfono (Zoom, sin territorio)
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={ocupado} className={botonPrincipal}>
-          Guardar horario
-        </button>
-        <button type="button" onClick={() => setEdicion(null)} className={boton}>
-          Cancelar
-        </button>
-      </div>
-    </form>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={ocupado} className={botonPrincipal}>
+            Guardar horario
+          </button>
+          <button type="button" onClick={() => setEdicion(null)} className={boton}>
+            Cancelar
+          </button>
+        </div>
+        {aviso}
+      </form>
+    </Dialogo>
   )
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <p className="text-lg text-suave">
-        Estos horarios se repiten todas las semanas. Lo que cambies acá vale para las semanas que armes de ahora en adelante; las que ya están armadas
-        quedan igual.
+        Estos horarios se repiten todas las semanas. Lo que cambies acá vale para las semanas que armes de ahora en adelante; las que ya están armadas quedan
+        igual.
       </p>
-      {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {!edicion && aviso}
       {fijas.length === 0 && <p className="text-xl">Todavía no hay horarios fijos.</p>}
       {DIAS.map((nombre, i) => {
         const delDia = fijas.filter((f) => f.dia === i + 1)
@@ -108,69 +114,68 @@ export function HorariosFijos({
             <ul className="flex flex-col gap-2">
               {delDia.map((f) => (
                 <li key={f.id}>
-                  {edicion?.id === f.id ? (
-                    formulario
-                  ) : (
-                    <div className={`${tarjeta} flex flex-wrap items-center justify-between gap-3`}>
-                      <p className="text-lg">
-                        <strong className="text-xl">{horaCorta(f.hora)}</strong>
-                        {' · '}
-                        {f.toda_congregacion ? 'Toda la congregación' : `${f.grupos.length === 1 ? 'Grupo' : 'Grupos'} ${ordenarGrupos(f.grupos).map((g) => grupoCorto(g.nombre)).join('-') || 'sin elegir'}`}
-                        {f.por_telefono && ' · Por teléfono'}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {borrando === f.id ? (
-                          <>
-                            <button type="button" disabled={ocupado} className={botonPeligro} onClick={() => void hacer(() => borrarFija(auth.client, f.id))}>
-                              Sí, borrar
-                            </button>
-                            <button type="button" className={boton} onClick={() => setBorrando(null)}>
-                              No
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              className={boton}
-                              onClick={() =>
-                                setEdicion({
-                                  id: f.id,
-                                  dia: f.dia,
-                                  hora: horaCorta(f.hora),
-                                  toda: f.toda_congregacion,
-                                  telefono: f.por_telefono,
-                                  grupos: f.grupos.map((g) => g.id),
-                                })
-                              }
-                            >
-                              Cambiar
-                            </button>
-                            <button type="button" className={boton} onClick={() => setBorrando(f.id)}>
-                              Borrar
-                            </button>
-                          </>
-                        )}
-                      </div>
+                  <div className={`${tarjeta} flex flex-wrap items-center justify-between gap-3`}>
+                    <p className="text-lg">
+                      <strong className="text-xl">{horaCorta(f.hora)}</strong>
+                      {' · '}
+                      {f.toda_congregacion
+                        ? 'Toda la congregación'
+                        : `${f.grupos.length === 1 ? 'Grupo' : 'Grupos'} ${
+                            ordenarGrupos(f.grupos)
+                              .map((g) => grupoCorto(g.nombre))
+                              .join('-') || 'sin elegir'
+                          }`}
+                      {f.por_telefono && ' · Por teléfono'}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {borrando === f.id ? (
+                        <>
+                          <button type="button" disabled={ocupado} className={botonPeligro} onClick={() => void hacer(() => borrarFija(auth.client, f.id))}>
+                            Sí, borrar
+                          </button>
+                          <button type="button" className={boton} onClick={() => setBorrando(null)}>
+                            No
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={boton}
+                            onClick={() =>
+                              setEdicion({
+                                id: f.id,
+                                dia: f.dia,
+                                hora: horaCorta(f.hora),
+                                toda: f.toda_congregacion,
+                                telefono: f.por_telefono,
+                                grupos: f.grupos.map((g) => g.id),
+                              })
+                            }
+                          >
+                            Cambiar
+                          </button>
+                          <button type="button" className={boton} onClick={() => setBorrando(f.id)}>
+                            Borrar
+                          </button>
+                        </>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
         )
       })}
-      {edicion && edicion.id == null ? (
-        formulario
-      ) : (
-        <button
-          type="button"
-          className={`${botonPrincipal} self-start`}
-          onClick={() => setEdicion({ id: null, dia: 1, hora: '09:00', toda: false, telefono: false, grupos: [] })}
-        >
-          Agregar horario
-        </button>
-      )}
+      <button
+        type="button"
+        className={`${botonPrincipal} self-start`}
+        onClick={() => setEdicion({ id: null, dia: 1, hora: '09:00', toda: false, telefono: false, grupos: [] })}
+      >
+        Agregar horario
+      </button>
+      {formulario}
     </div>
   )
 }

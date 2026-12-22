@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { DIAS_MISMA_FRANJA, textoReciente, usoReciente, usosDe, type Uso } from '../historial/historial'
 import type { Territorio } from '../mapa/territorios'
@@ -51,9 +52,7 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
   // Un pedido aprobado que todavía no figura en la salida: hay que volver a traerla (una sola vez).
   const avisados = useRef(new Set<number>())
   useEffect(() => {
-    const nuevos = pedidos.filter(
-      (p) => p.estado === 'aprobado' && !salida.territorios.some((t) => t.id === p.territorio_id) && !avisados.current.has(p.id),
-    )
+    const nuevos = pedidos.filter((p) => p.estado === 'aprobado' && !salida.territorios.some((t) => t.id === p.territorio_id) && !avisados.current.has(p.id))
     if (nuevos.length === 0) return
     for (const p of nuevos) avisados.current.add(p.id)
     void Promise.resolve(onAprobado()).catch(() => {})
@@ -93,13 +92,16 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
 
   const pendientes = pedidos.filter((p) => p.estado === 'pendiente').map((p) => p.numero)
   const sugeridos = opciones
-    ? sugerencias(salida, territorios, opciones.usos, [
-        ...pendientes,
-        ...territorios.filter((t) => opciones.entregados.includes(t.id)).map((t) => t.numero),
-      ])
+    ? sugerencias(salida, territorios, opciones.usos, [...pendientes, ...territorios.filter((t) => opciones.entregados.includes(t.id)).map((t) => t.numero)])
     : []
   const escrito = Number(numero)
   const reciente = opciones && escrito ? usoReciente(escrito, salida.fecha, salida.hora, opciones.usos) : null
+
+  const aviso = error && (
+    <p role="alert" className="text-base text-red-700 dark:text-red-400">
+      {error}
+    </p>
+  )
 
   return (
     <div className="mt-3 flex flex-col gap-3">
@@ -108,8 +110,7 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
           {pedidos.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0">
-                <strong>Territorio {p.numero}:</strong>{' '}
-                {p.estado === 'pendiente' && 'esperando respuesta'}
+                <strong>Territorio {p.numero}:</strong> {p.estado === 'pendiente' && 'esperando respuesta'}
                 {p.estado === 'aprobado' && <span className="text-green-800 dark:text-green-400">aprobado ✓</span>}
                 {p.estado === 'rechazado' && `no se aprobó${p.motivo_rechazo ? ` (${p.motivo_rechazo})` : ''}`}
               </span>
@@ -133,56 +134,62 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
           ))}
         </ul>
       )}
-      {sePuedePedir && !opciones && (
+      {sePuedePedir && (
         <button type="button" disabled={ocupado} onClick={() => void abrir()} className={`${boton} self-start`}>
           Pedir territorio extra
         </button>
       )}
       {sePuedePedir && opciones && (
-        <div role="group" aria-label="Pedir territorio extra" className="flex flex-col gap-3 rounded-xl bg-relieve p-3">
-          {sugeridos.length > 0 && (
-            <>
-              <p className="text-lg font-medium">Los más cercanos. Tocá el que querés pedir:</p>
-              <div className="flex flex-wrap gap-2">
-                {sugeridos.map(({ territorio: t, metros }) => (
-                  <button key={t.numero} type="button" disabled={ocupado} aria-label={`Pedir el ${t.numero}`} onClick={() => void pedir(t.numero)} className={boton}>
-                    <strong>{t.numero}</strong>
-                    {[textoCercania(metros), t.tipo ?? ''].filter(Boolean).map((x) => ` · ${x}`)}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (escrito) void pedir(escrito)
-            }}
-          >
-            <label className="flex flex-col gap-1 text-lg font-medium">
-              Otro número
-              <input inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))} className={`${campo} max-w-32`} />
-            </label>
-            <button type="submit" disabled={ocupado || !escrito} className={botonPrincipal}>
-              Pedir
-            </button>
-            <button type="button" onClick={() => setOpciones(null)} className={boton}>
-              Cerrar
-            </button>
-          </form>
-          {reciente && (
-            <p role="status" className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-              {textoReciente({ numero: escrito, uso: reciente }, salida.fecha)} Lo podés pedir igual.
-            </p>
-          )}
-        </div>
+        <Dialogo titulo="Pedir territorio extra" onCerrar={() => setOpciones(null)}>
+          <div className="flex flex-col gap-4">
+            {sugeridos.length > 0 && (
+              <>
+                <p className="text-lg font-medium">Los más cercanos. Tocá el que querés pedir:</p>
+                <div className="flex flex-wrap gap-2">
+                  {sugeridos.map(({ territorio: t, metros }) => (
+                    <button
+                      key={t.numero}
+                      type="button"
+                      disabled={ocupado}
+                      aria-label={`Pedir el ${t.numero}`}
+                      onClick={() => void pedir(t.numero)}
+                      className={boton}
+                    >
+                      <strong>{t.numero}</strong>
+                      {[textoCercania(metros), t.tipo ?? ''].filter(Boolean).map((x) => ` · ${x}`)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (escrito) void pedir(escrito)
+              }}
+            >
+              <label className="flex flex-col gap-1 text-lg font-medium">
+                Otro número
+                <input inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))} className={`${campo} max-w-32`} />
+              </label>
+              <button type="submit" disabled={ocupado || !escrito} className={botonPrincipal}>
+                Pedir
+              </button>
+              <button type="button" onClick={() => setOpciones(null)} className={boton}>
+                Cerrar
+              </button>
+            </form>
+            {reciente && (
+              <p role="status" className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                {textoReciente({ numero: escrito, uso: reciente }, salida.fecha)} Lo podés pedir igual.
+              </p>
+            )}
+            {aviso}
+          </div>
+        </Dialogo>
       )}
-      {error && (
-        <p role="alert" className="text-base text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {!opciones && aviso}
     </div>
   )
 }

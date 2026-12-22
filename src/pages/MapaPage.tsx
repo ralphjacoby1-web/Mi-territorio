@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { useNavigate } from 'react-router'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
 import { FichaTerritorio } from '../mapa/FichaTerritorio'
@@ -19,6 +20,7 @@ import {
   type Territorio,
   type Tipo,
 } from '../mapa/territorios'
+import { boton as botonDialogo, botonPeligro } from '../salidas/estilos'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; territorios: Territorio[] }
 
@@ -33,13 +35,10 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
   { id: 'borrar-arista', nombre: 'Borrar lados', ayuda: 'Tocá un lado para borrarlo: sus dos vértices se juntan en uno.' },
 ]
 
-const botonChico =
-  'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
-const botonChicoActivo =
-  'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
+const botonChico = 'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
+const botonChicoActivo = 'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
 const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
-const botonPrincipal =
-  'min-h-11 rounded-full bg-primario px-5 py-2 text-base font-medium text-sobre-primario disabled:opacity-40'
+const botonPrincipal = 'min-h-11 rounded-full bg-primario px-5 py-2 text-base font-medium text-sobre-primario disabled:opacity-40'
 
 /** El inicio: el mapa a pantalla completa. Queda de fondo (alFrente = false) mientras hay una ventana abierta. */
 export function MapaPage({ alFrente }: { alFrente: boolean }) {
@@ -338,7 +337,11 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
       {!conMapa && (
         <div className="px-4 pt-6 compu:pl-[calc(var(--menu-costado)+20px)]">
           <h1 className="mb-3 text-3xl font-semibold tracking-tight">Mapa de territorios</h1>
-          {estado.tipo === 'cargando' && <p role="status" className="text-xl">Cargando territorios…</p>}
+          {estado.tipo === 'cargando' && (
+            <p role="status" className="text-xl">
+              Cargando territorios…
+            </p>
+          )}
           {estado.tipo === 'error' && (
             <p role="alert" className="text-xl text-red-700 dark:text-red-400">
               No se pudieron cargar los territorios. Revisá la conexión y volvé a entrar.
@@ -356,7 +359,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
       {/* El mapa ocupa toda la pantalla y lo demás flota encima. Al editar tapa también el menú. */}
       {conMapa && (
         <>
-          <div className={`fixed inset-0 bg-fondo ${edicion.tipo === 'nada' ? 'mapa-entero' : 'z-[1000]'}`}>
+          <div className={`fixed inset-0 bg-fondo ${edicion.tipo === 'nada' ? `mapa-entero ${alFrente && fichaDe ? 'con-ficha' : ''}` : 'z-[1000]'}`}>
             <MapaTerritorios
               territorios={visibles}
               pintarPorTipo={pintarTipos}
@@ -368,7 +371,8 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
               conCosasEncima={edicion.tipo === 'nada'}
               className="h-full w-full"
             />
-            {edicion.tipo === 'nada' && (
+            {/* Con una ventana abierta el mapa queda limpio, así no asoman cuadros por detrás. */}
+            {alFrente && edicion.tipo === 'nada' && (
               <div className="pointer-events-none absolute top-3 right-3 left-[calc(var(--menu-costado)+12px)] z-[600]">
                 <div className="vidrio pointer-events-auto w-full max-w-md rounded-3xl p-3">
                   <div className="mb-2 flex items-center justify-between gap-3 pl-1">
@@ -397,7 +401,11 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                       Ver
                     </button>
                     {enfocado != null && (
-                      <button type="button" onClick={() => setEnfocado(null)} className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium">
+                      <button
+                        type="button"
+                        onClick={() => setEnfocado(null)}
+                        className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium"
+                      >
                         Ver todos
                       </button>
                     )}
@@ -444,15 +452,13 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                 </div>
               </div>
             )}
-            {fichaDe && (
+            {alFrente && fichaDe && (
               <FichaTerritorio
                 territorio={fichaDe}
                 onCerrar={() => setEnfocado(null)}
                 onPlazo={(dias) =>
                   setEstado((e) =>
-                    e.tipo === 'listo'
-                      ? { ...e, territorios: e.territorios.map((t) => (t.id === fichaDe.id ? { ...t, plazo_aviso_dias: dias } : t)) }
-                      : e,
+                    e.tipo === 'listo' ? { ...e, territorios: e.territorios.map((t) => (t.id === fichaDe.id ? { ...t, plazo_aviso_dias: dias } : t)) } : e,
                   )
                 }
               />
@@ -460,18 +466,10 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
             {edicion.tipo !== 'nada' && (
               <PanelFlotante
                 titulo={
-                  edicion.tipo === 'dibujar'
-                    ? `Dibujando el ${edicion.numero}`
-                    : edicion.tipo === 'editar'
-                      ? `Editando el ${edicion.numero}`
-                      : 'Editar mapa'
+                  edicion.tipo === 'dibujar' ? `Dibujando el ${edicion.numero}` : edicion.tipo === 'editar' ? `Editando el ${edicion.numero}` : 'Editar mapa'
                 }
                 acciones={
-                  <button
-                    type="button"
-                    onClick={terminar}
-                    className="min-h-10 rounded-full px-3 text-sm font-medium hover:bg-relieve"
-                  >
+                  <button type="button" onClick={terminar} className="min-h-10 rounded-full px-3 text-sm font-medium hover:bg-relieve">
                     Terminar
                   </button>
                 }
@@ -561,24 +559,29 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                         </button>
                         <label className={`${botonChico} flex cursor-pointer items-center justify-center text-center`}>
                           Cargar copia
-                          <input type="file" accept=".geojson,.json,.csv,application/geo+json,application/json,text/csv" className="sr-only" onChange={elegirCopia} />
+                          <input
+                            type="file"
+                            accept=".geojson,.json,.csv,application/geo+json,application/json,text/csv"
+                            className="sr-only"
+                            onChange={elegirCopia}
+                          />
                         </label>
                       </div>
                       {copiaPendiente && (
-                        <div role="alertdialog" aria-label="Confirmar copia" className="mt-2 rounded-xl bg-amber-50 p-2 dark:bg-amber-950">
-                          <p className="mb-2 text-sm">
-                            La copia trae {copiaPendiente.cantidad} territorios. Se van a reemplazar sus límites por los del archivo. Los que no
-                            están en el archivo quedan como están. ¿Seguir?
+                        <Dialogo titulo="¿Cargar esta copia?" confirmar ancho="chico" onCerrar={() => setCopiaPendiente(null)}>
+                          <p className="mb-4 text-lg">
+                            La copia trae {copiaPendiente.cantidad} territorios. Se van a reemplazar sus límites por los del archivo. Los que no están en el
+                            archivo quedan como están.
                           </p>
-                          <div className="flex gap-1.5">
-                            <button type="button" className={botonChicoActivo} disabled={guardando} onClick={cargarCopia}>
+                          <div className="flex gap-2">
+                            <button type="button" className={botonPrincipal} disabled={guardando} onClick={cargarCopia}>
                               {guardando ? 'Cargando…' : 'Sí, cargar la copia'}
                             </button>
-                            <button type="button" className={botonChico} disabled={guardando} onClick={() => setCopiaPendiente(null)}>
+                            <button type="button" className={botonDialogo} disabled={guardando} onClick={() => setCopiaPendiente(null)}>
                               No
                             </button>
                           </div>
-                        </div>
+                        </Dialogo>
                       )}
                     </div>
                   </>
@@ -624,9 +627,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                         </button>
                       ))}
                     </div>
-                    <p className="mb-2 text-sm text-suave">
-                      {HERRAMIENTAS.find((h) => h.id === editando.herramienta)?.ayuda}
-                    </p>
+                    <p className="mb-2 text-sm text-suave">{HERRAMIENTAS.find((h) => h.id === editando.herramienta)?.ayuda}</p>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button type="button" className={botonChicoActivo} disabled={!cambiado || guardando} onClick={guardar}>
                         {guardando ? 'Guardando…' : 'Guardar'}
@@ -649,20 +650,17 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                       )}
                     </div>
                     {edicion.tipo === 'editar' && confirmarQuitar && (
-                      <div role="alertdialog" aria-label="Confirmar" className="mt-2 rounded-xl bg-red-50 p-2 dark:bg-red-950">
-                        <p className="mb-2 text-sm">
-                          ¿Quitar el territorio {edicion.numero} del mapa? Su historial se guarda y lo podés volver a dibujar con el mismo
-                          número.
-                        </p>
-                        <div className="flex gap-1.5">
-                          <button type="button" className={`${botonChicoActivo} bg-red-700 dark:bg-red-400`} disabled={guardando} onClick={quitar}>
+                      <Dialogo titulo={`¿Quitar el territorio ${edicion.numero}?`} confirmar ancho="chico" onCerrar={() => setConfirmarQuitar(false)}>
+                        <p className="mb-4 text-lg">Sale del mapa. Su historial se guarda y lo podés volver a dibujar con el mismo número.</p>
+                        <div className="flex gap-2">
+                          <button type="button" className={botonPeligro} disabled={guardando} onClick={quitar}>
                             Sí, quitarlo
                           </button>
-                          <button type="button" className={botonChico} onClick={() => setConfirmarQuitar(false)}>
+                          <button type="button" className={botonDialogo} onClick={() => setConfirmarQuitar(false)}>
                             No
                           </button>
                         </div>
-                      </div>
+                      </Dialogo>
                     )}
                   </>
                 )}

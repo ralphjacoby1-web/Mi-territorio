@@ -75,6 +75,34 @@
   accent-color: var(--primario);
 }
 
+/* Las ventanas de encima van afuera de .app: solo toman la letra y el color. */
+.app-texto {
+  color: var(--texto);
+  font-family: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  accent-color: var(--primario);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialogo-fondo {
+    animation: aparecer 0.18s ease-out;
+  }
+  .dialogo,
+  .ventana,
+  .ficha {
+    animation: subir 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes subir {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+
 /* Tarjeta con los colores del otro modo, para lo que tiene que resaltar en una ventana. */
 .contraste {
   --tarjeta: #0c0c0c;
@@ -199,6 +227,12 @@ body {
 /* Con el mapa en toda la pantalla, los controles van más arriba que el menú. */
 .mapa-entero .leaflet-bottom {
   bottom: var(--menu-abajo);
+}
+/* En el celular la ficha ocupa todo el ancho y taparía los botones de acercar. */
+@media not ((min-width: 768px) and (min-height: 560px)) {
+  .con-ficha .leaflet-bottom {
+    display: none;
+  }
 }
 
 /* Impresión de la planilla: solo la imagen, en una hoja apaisada y lo más grande que entre. */
