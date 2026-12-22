@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -237,7 +237,7 @@ describe('Salidas (encargado)', () => {
 
   it('el conductor no entra a armar salidas', async () => {
     abrir('/salidas', { cuentas: [conductor], sesionDe: conductor.email })
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
   })
 })
 

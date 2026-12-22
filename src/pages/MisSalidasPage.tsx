@@ -104,7 +104,6 @@ export function MisSalidasPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Mis salidas</h1>
       {estado.tipo === 'cargando' && (
         <p role="status" className="text-xl">
           Cargando tus salidas…

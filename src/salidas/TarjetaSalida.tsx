@@ -18,7 +18,7 @@ export function TarjetaSalida({
   return (
     <article
       aria-label={`Salida de las ${horaCorta(salida.hora)}`}
-      className={`${tarjeta} ${elegida ? 'border-primario ring-1 ring-primario' : ''}`}
+      className={`${tarjeta} ${elegida ? 'contraste' : ''}`}
     >
       <p className="text-xl font-semibold">
         {horaCorta(salida.hora)}

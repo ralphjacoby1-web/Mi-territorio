@@ -225,10 +225,15 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/prueba scripts/probar-d
 
 Fases 2 y 3: el login está conectado a Supabase (con nombre de usuario), la sesión queda guardada
 y sigue andando sin internet, y cada rol ve su menú. Todas las pantallas del menú están hechas.
-El menú flota sobre la pantalla (abajo en el celular, al costado en la compu) y el modo claro u oscuro y
-**Cerrar sesión** están en el botón redondo de la cuenta. Los colores de los dos modos se cambian en `src/index.css`.
+El inicio es el mapa a pantalla completa y cada pantalla se abre como una ventana encima (en la compu se arrastra
+desde el título). El menú flota abajo en el celular y al costado en la compu; se expande para ver los nombres, quién
+entró y **Cerrar sesión**. Los colores de los dos modos se cambian en `src/index.css`.
 Si faltan las variables de Supabase, la app muestra una pantalla que explica qué configurar.
-El **Mapa de territorios** ya anda: muestra los territorios de la congregación sobre OpenStreetMap,
+El **Mapa de territorios** ya anda: muestra los territorios de la congregación sobre un fondo propio de Pinamar,
 con su número, y se puede buscar uno por número.
+
+El fondo (calles, mar, playa y bosques) se dibuja en la app con `public/datos/base-pinamar.json`, que sale de
+OpenStreetMap vía Overture Maps. No pide imágenes a ningún servidor. Las calles nuevas aparecen recién al volver a
+generar ese archivo. Los límites para alejar y arrastrar están en `src/mapa/crear.ts`.
 
 Pruebas: `pnpm test` (usa un Supabase simulado, no hace falta uno de verdad).

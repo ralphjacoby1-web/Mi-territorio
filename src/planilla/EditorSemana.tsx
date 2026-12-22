@@ -225,7 +225,7 @@ export function EditorSemana({
         {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
       </section>
 
-      <div className="vidrio sticky bottom-[calc(var(--menu-abajo)+12px)] z-[600] flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+      <div className="vidrio sticky bottom-0 z-[600] flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
         {preguntando !== '' && preguntando === porConfirmar.join() && (
           <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(true)} onRevisar={() => setPreguntando('')} />
         )}

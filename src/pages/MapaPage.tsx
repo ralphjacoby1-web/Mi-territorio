@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { FeatureCollection } from 'geojson'
+import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
 import { FichaTerritorio } from '../mapa/FichaTerritorio'
@@ -40,8 +41,10 @@ const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 p
 const botonPrincipal =
   'min-h-11 rounded-full bg-primario px-5 py-2 text-base font-medium text-sobre-primario disabled:opacity-40'
 
-export function MapaPage() {
+/** El inicio: el mapa a pantalla completa. Queda de fondo (alFrente = false) mientras hay una ventana abierta. */
+export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const auth = useAuth()
+  const navegar = useNavigate()
   const esEncargado = auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado'
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [enfocado, setEnfocado] = useState<number | null>(null)
@@ -63,11 +66,24 @@ export function MapaPage() {
   const [filtroTipo, setFiltroTipo] = useState<'todos' | 'sin' | number>('todos')
   const [pintarPorTipo, setPintarPorTipo] = useState(false)
 
+  const editandoAhora = useRef(false)
   useEffect(() => {
+    editandoAhora.current = edicion.tipo !== 'nada'
+  }, [edicion.tipo])
+
+  // Se vuelve a pedir al cerrar una ventana: ahí se pudo cerrar una salida o cambiar un plazo.
+  const cargado = useRef(false)
+  useEffect(() => {
+    if (cargado.current && !alFrente) return
     let vigente = true
     cargarTerritorios(auth.client)
-      .then((territorios) => vigente && setEstado({ tipo: 'listo', territorios }))
-      .catch(() => vigente && setEstado({ tipo: 'error' }))
+      .then((territorios) => {
+        // Si ya empezó a editar, la lista nueva le borraría lo que está moviendo.
+        if (!vigente || editandoAhora.current) return
+        cargado.current = true
+        setEstado({ tipo: 'listo', territorios })
+      })
+      .catch(() => vigente && setEstado((e) => (e.tipo === 'listo' ? e : { tipo: 'error' })))
     // Si los tipos no se pueden traer, el mapa se ve igual (sin filtro por tipo).
     cargarTipos(auth.client)
       .then((t) => vigente && setTipos(t))
@@ -75,7 +91,7 @@ export function MapaPage() {
     return () => {
       vigente = false
     }
-  }, [auth.client])
+  }, [auth.client, alFrente])
 
   const territorios = estado.tipo === 'listo' ? estado.territorios : []
   const visibles =
@@ -289,6 +305,13 @@ export function MapaPage() {
     setAviso('')
   }
 
+  // Con "atrás" se puede abrir otra pantalla mientras se edita: se deja de editar para no taparla.
+  const [antesAlFrente, setAntesAlFrente] = useState(alFrente)
+  if (antesAlFrente !== alFrente) {
+    setAntesAlFrente(alFrente)
+    if (!alFrente && edicion.tipo !== 'nada') terminar()
+  }
+
   function deshacer() {
     control.current?.deshacerCambios()
     setCambiado(false)
@@ -300,6 +323,7 @@ export function MapaPage() {
       type="button"
       className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium hover:bg-relieve"
       onClick={() => {
+        if (!alFrente) void navegar('/')
         setEdicion({ tipo: 'elegir' })
         setMensaje(null)
         setAviso('')
@@ -313,7 +337,7 @@ export function MapaPage() {
     <>
       {!conMapa && (
         <div className="px-4 pt-6 compu:pl-[calc(var(--menu-costado)+20px)]">
-          <h1 className="mb-5 text-3xl font-semibold tracking-tight">Mapa de territorios</h1>
+          <h1 className="mb-3 text-3xl font-semibold tracking-tight">Mapa de territorios</h1>
           {estado.tipo === 'cargando' && <p role="status" className="text-xl">Cargando territorios…</p>}
           {estado.tipo === 'error' && (
             <p role="alert" className="text-xl text-red-700 dark:text-red-400">

@@ -88,13 +88,10 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Cuadras de la salida</h1>
-          <p className="text-lg">
-            {fechaDeSalida(salida.fecha)}, {horaCorta(salida.hora)}
-            {salida.conductor_id !== perfil?.id && ` · ${salida.conductor}`}
-          </p>
-        </div>
+        <p className="text-lg font-medium">
+          {fechaDeSalida(salida.fecha)}, {horaCorta(salida.hora)}
+          {salida.conductor_id !== perfil?.id && ` · ${salida.conductor}`}
+        </p>
         {volver}
       </div>
 
@@ -164,7 +161,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <section aria-label="Cómo va" className={tarjeta}>
+          <section aria-label="Cómo va" className={`${tarjeta} contraste`}>
             <h2 className="mb-2 text-xl font-semibold">Cómo va</h2>
             {territorios.length === 0 && <p className="text-lg">Esta salida no tiene territorios en el mapa.</p>}
             <Resumen territorios={territorios} />

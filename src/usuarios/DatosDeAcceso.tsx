@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { boton, botonPrincipal, tarjeta } from '../salidas/estilos'
 import { mensajeDeAcceso } from './usuarios'
 
@@ -7,6 +7,11 @@ export type Acceso = { nombre: string; usuario: string; contrasena: string; nuev
 /** Lo que hay que pasarle a la persona. La contraseña no se guarda: al cerrar esto no se puede volver a ver. */
 export function DatosDeAcceso({ acceso, onCerrar }: { acceso: Acceso; onCerrar: () => void }) {
   const [copiado, setCopiado] = useState<boolean | null>(null)
+  const zona = useRef<HTMLElement>(null)
+  // Se abre arriba de la lista, y el botón que se tocó puede estar bien abajo.
+  useEffect(() => {
+    zona.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
   const mensaje = mensajeDeAcceso(acceso.nombre, acceso.usuario, acceso.contrasena)
 
   async function copiar() {
@@ -19,7 +24,7 @@ export function DatosDeAcceso({ acceso, onCerrar }: { acceso: Acceso; onCerrar: 
   }
 
   return (
-    <section aria-label="Datos para entrar" className={`${tarjeta} mb-6 border-primario`}>
+    <section ref={zona} aria-label="Datos para entrar" className={`${tarjeta} contraste mb-6`}>
       <h2 className="text-xl font-semibold">
         {acceso.nuevo ? `Se creó el usuario de ${acceso.nombre}` : `${acceso.nombre} ya tiene contraseña nueva`}
       </h2>

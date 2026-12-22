@@ -6,20 +6,18 @@ import { MENU } from './menu'
 import { AvisosPage } from './pages/AvisosPage'
 import { AvancePage } from './pages/AvancePage'
 import { FaltaConfigurar } from './pages/FaltaConfigurar'
-import { InicioPage } from './pages/InicioPage'
 import { LoginPage } from './pages/LoginPage'
-import { MapaPage } from './pages/MapaPage'
 import { MisSalidasPage } from './pages/MisSalidasPage'
 import { PedidosPage } from './pages/PedidosPage'
 import { PlanillaPage } from './pages/PlanillaPage'
-import { RutaProtegida, type Medida } from './pages/RutaProtegida'
+import { RutaProtegida, SoloRoles } from './pages/RutaProtegida'
 import { SalidasPage } from './pages/SalidasPage'
 import { UsuariosPage } from './pages/UsuariosPage'
 import type { Rol } from './auth/perfil'
+import { Ventana, type Medida } from './Ventana'
 
-/** La pantalla de cada opción del menú. */
+/** La pantalla de cada opción del menú (el mapa no está: es el fondo de todas). */
 const PANTALLAS: Record<string, ReactNode> = {
-  '/mapa': <MapaPage />,
   '/salidas': <SalidasPage />,
   '/planilla': <PlanillaPage />,
   '/avisos': <AvisosPage />,
@@ -28,14 +26,15 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/usuarios': <UsuariosPage />,
 }
 
-/** Las que no usan la medida común. */
-const MEDIDAS: Record<string, Medida> = { '/mapa': 'entera', '/salidas': 'ancha', '/planilla': 'ancha', '/mis-salidas': 'ancha' }
+/** Las que necesitan una ventana más ancha. */
+const MEDIDAS: Record<string, Medida> = { '/salidas': 'ancha', '/planilla': 'ancha', '/mis-salidas': 'ancha' }
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {
   const porRuta = new Map<string, { opcion: (typeof MENU)[Rol][number]; roles: Rol[] }>()
   for (const rol of Object.keys(MENU) as Rol[]) {
     for (const opcion of MENU[rol]) {
+      if (opcion.ruta === '/') continue
       const actual = porRuta.get(opcion.ruta)
       if (actual) actual.roles.push(rol)
       else porRuta.set(opcion.ruta, { opcion, roles: [rol] })
@@ -49,15 +48,28 @@ export function Rutas() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RutaProtegida />}>
-        <Route index element={<InicioPage />} />
-      </Route>
-      {pantallas.map(({ opcion, roles }) => (
-        <Route key={opcion.ruta} element={<RutaProtegida roles={roles} medida={MEDIDAS[opcion.ruta]} />}>
-          <Route path={opcion.ruta} element={PANTALLAS[opcion.ruta]} />
-        </Route>
-      ))}
-      <Route element={<RutaProtegida medida="ancha" />}>
-        <Route path="/salida/:fecha/:id" element={<AvancePage />} />
+        <Route index element={null} />
+        {pantallas.map(({ opcion, roles }) => (
+          <Route
+            key={opcion.ruta}
+            path={opcion.ruta}
+            element={
+              <SoloRoles roles={roles}>
+                <Ventana key={opcion.ruta} titulo={opcion.titulo} medida={MEDIDAS[opcion.ruta]}>
+                  {PANTALLAS[opcion.ruta]}
+                </Ventana>
+              </SoloRoles>
+            }
+          />
+        ))}
+        <Route
+          path="/salida/:fecha/:id"
+          element={
+            <Ventana key="cuadras" titulo="Cuadras de la salida" medida="ancha">
+              <AvancePage />
+            </Ventana>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

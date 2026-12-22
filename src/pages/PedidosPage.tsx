@@ -61,7 +61,6 @@ export function PedidosPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Pedidos de territorio extra</h1>
       {error && !datos && (
         <p role="alert" className="text-xl text-red-700 dark:text-red-400">
           No se pudieron cargar los pedidos. Revisá la conexión y volvé a entrar.

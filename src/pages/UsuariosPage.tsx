@@ -42,7 +42,6 @@ export function UsuariosPage() {
 
   function mostrarAcceso(a: Acceso) {
     setAcceso(a)
-    window.scrollTo({ top: 0 })
   }
 
   if (auth.estado !== 'con-sesion') return null
@@ -64,7 +63,6 @@ export function UsuariosPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">Usuarios</h1>
       {error && (
         <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
           No se pudieron cargar los usuarios. Revisá la conexión y volvé a entrar.

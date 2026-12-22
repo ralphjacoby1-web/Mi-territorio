@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 
-/** Dibujo de cada pantalla, para el menú y el inicio. */
+/** Dibujo de cada pantalla, para el menú. */
 const DIBUJOS: Record<string, ReactNode> = {
-  '/': <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM12 20.5V15" />,
-  '/mapa': <path d="m9 4.5-5.5 2v13l5.5-2 6 2 5.5-2v-13l-5.5 2zM9 4.5v13M15 6.5v13" />,
+  '/': <path d="m9 4.5-5.5 2v13l5.5-2 6 2 5.5-2v-13l-5.5 2zM9 4.5v13M15 6.5v13" />,
   '/salidas': <path d="M5.5 5.5h13A1.5 1.5 0 0 1 20 7v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5zM4 10h16M8 3.5v3.5M16 3.5v3.5M9 15l2 2 4-4" />,
   '/planilla': <path d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4zM4 9.5h16M4 14.5h16M10 9.5V20" />,
   '/pedidos': <path d="M20 12.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5.5M17.5 3v7M14 6.5h7M8 13h5M8 16.5h8" />,

@@ -41,7 +41,7 @@ describe('Mi territorio: login y menú', () => {
     abrir(client)
     await ingresar(' Juan.Perez ', 'clave-juan')
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
       email: 'juan.perez@mi-territorio.local',
       password: 'clave-juan',
@@ -49,7 +49,29 @@ describe('Mi territorio: login y menú', () => {
     const menu = screen.getByRole('navigation', { name: 'Menú principal' })
     expect(menu).toHaveTextContent('Mis salidas')
     expect(menu).not.toHaveTextContent('Usuarios')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Expandir el menú' }))
     expect(screen.getByText(/Conductor · Congregación Centro/)).toBeInTheDocument()
+  })
+
+  it('cada pantalla se abre como ventana encima del mapa y al cerrarla queda el mapa', async () => {
+    const user = userEvent.setup()
+    abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client)
+    await user.click(await screen.findByRole('link', { name: 'Usuarios' }))
+    expect(screen.getByRole('dialog', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Cerrar la ventana' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mapa de territorios' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('el modo claro u oscuro se cambia desde el menú, plegado o expandido', async () => {
+    const user = userEvent.setup()
+    abrir(supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email }).client)
+    await user.click(await screen.findByRole('button', { name: 'Pasar a modo claro' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir el menú' }))
+    await user.click(screen.getByRole('button', { name: 'Pasar a modo oscuro' }))
+    expect(localStorage.getItem('mi-territorio:tema')).toBe('dark')
   })
 
   it('el encargado ve el menú del encargado', async () => {
@@ -98,7 +120,7 @@ describe('Mi territorio: login y menú', () => {
     const { client, auth } = supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email })
     abrir(client)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Tu cuenta' }))
+    await user.click(await screen.findByRole('button', { name: 'Expandir el menú' }))
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(await screen.findByPlaceholderText('Tu usuario')).toBeInTheDocument()
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
@@ -106,18 +128,18 @@ describe('Mi territorio: login y menú', () => {
 
   it('el conductor no puede abrir pantallas del encargado', async () => {
     abrir(supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email }).client, '/usuarios')
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
   })
 
   it('sin internet sigue adentro con el último perfil guardado', async () => {
     // Primero entra con internet, así queda guardado el perfil.
     const conInternet = supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email })
     const { unmount } = abrir(conInternet.client)
-    await screen.findByRole('heading', { name: 'Hola, Juan' })
+    await screen.findByRole('heading', { name: 'Mapa de territorios' })
     unmount()
 
     abrir(supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email, sinInternet: true }).client)
-    expect(await screen.findByRole('heading', { name: 'Hola, Juan' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
   })
 
   it('sin internet y sin perfil guardado no deja entrar', async () => {

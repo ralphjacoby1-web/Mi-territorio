@@ -63,7 +63,7 @@ function abrir(opciones: Parameters<typeof supabaseFalso>[0]) {
   const falso = supabaseFalso(opciones)
   render(
     <AuthProvider client={falso.client}>
-      <MemoryRouter initialEntries={['/mapa']}>
+      <MemoryRouter initialEntries={['/']}>
         <Rutas />
       </MemoryRouter>
     </AuthProvider>,
