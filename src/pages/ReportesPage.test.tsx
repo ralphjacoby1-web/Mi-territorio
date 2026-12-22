@@ -85,7 +85,7 @@ describe('Reportes', () => {
     const user = userEvent.setup()
     abrir('/reportes?ver=planillas')
     expect(await screen.findByRole('region', { name: 'Noviembre de 2026' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Diciembre de 2026' })).getByText('1 salida · 1 sin cerrar')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Diciembre de 2026' })).getByText('1 salida, 1 sin cerrar')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^30 de noviembre al 6 de diciembre/ }))
     const ventana = await screen.findByRole('dialog', { name: 'Semana del 30 de noviembre al 6 de diciembre' })
     expect(await within(ventana).findByRole('row', { name: /Lunes 18:00 Salón Juan Pérez 1 4/ })).toBeInTheDocument()

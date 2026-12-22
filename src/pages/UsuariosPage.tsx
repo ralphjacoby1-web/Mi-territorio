@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
-import { botonPrincipal, tarjeta } from '../salidas/estilos'
+import { Icono } from '../Iconos'
+import { Lista, Mensaje } from '../Piezas'
+import { botonGrande, tarjeta } from '../salidas/estilos'
 import { DatosDeAcceso, type Acceso } from '../usuarios/DatosDeAcceso'
 import { FormularioUsuario } from '../usuarios/FormularioUsuario'
 import { TarjetaUsuario } from '../usuarios/TarjetaUsuario'
@@ -52,32 +54,32 @@ export function UsuariosPage() {
 
   const seccion = (titulo: string, lista: Usuario[]) =>
     lista.length > 0 && (
-      <section aria-label={titulo} className="mb-7">
-        <h2 className="mb-2 text-xl font-semibold">
-          {titulo} <span className="font-normal text-suave">({lista.length})</span>
+      <section aria-label={titulo}>
+        <h2 className="mb-2 px-1 titulo-parte">
+          {titulo} <span className="font-medium text-suave">{lista.length}</span>
         </h2>
-        <ul className="flex flex-col gap-3">
+        <Lista>
           {lista.map((u) => (
             <TarjetaUsuario key={u.id} usuario={u} entraCon={entranCon[u.id]} soyYo={u.id === yo} administrador={administrador} onCambio={actualizar} onContrasena={mostrarAcceso} />
           ))}
-        </ul>
+        </Lista>
       </section>
     )
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       {error && (
-        <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
+        <Mensaje ok={false} className="">
           No se pudieron cargar los usuarios. Revisá la conexión y volvé a entrar.
-        </p>
+        </Mensaje>
       )}
       {!usuarios && !error && (
-        <p role="status" className="text-xl">
+        <p role="status" className="px-1 text-lg">
           Cargando usuarios…
         </p>
       )}
       {sinActivar && (
-        <p role="note" className={`${tarjeta} mb-6 text-lg`}>
+        <p role="note" className={`${tarjeta} text-lg`}>
           Para agregar usuarios y cambiar contraseñas falta activar la función <strong>usuarios</strong> en Supabase. Los pasos están en el README del proyecto.
           Mientras tanto se puede editar y desactivar.
         </p>
@@ -85,10 +87,17 @@ export function UsuariosPage() {
       {acceso && <DatosDeAcceso key={acceso.usuario + acceso.contrasena} acceso={acceso} onCerrar={() => setAcceso(null)} />}
       {usuarios && (
         <>
-          <button type="button" onClick={() => setAgregando(true)} className={`${botonPrincipal} mb-6`}>
-            {agregar}
-          </button>
-          {!administrador && <p className="-mt-3 mb-6 text-lg text-suave">A los encargados los agrega y los cambia solo el administrador.</p>}
+          {seccion(
+            'Activos',
+            usuarios.filter((u) => u.activo),
+          )}
+          <div>
+            <button type="button" onClick={() => setAgregando(true)} className={botonGrande}>
+              <Icono de="mas" className="size-5" grosor={2.8} />
+              {agregar}
+            </button>
+            {!administrador && <p className="mt-2 px-1 text-base text-suave">A los encargados los agrega y los cambia solo el administrador.</p>}
+          </div>
           {agregando && (
             <Dialogo titulo={agregar} onCerrar={() => setAgregando(false)}>
               <FormularioUsuario
@@ -104,15 +113,11 @@ export function UsuariosPage() {
             </Dialogo>
           )}
           {seccion(
-            'Activos',
-            usuarios.filter((u) => u.activo),
-          )}
-          {seccion(
             'Desactivados',
             usuarios.filter((u) => !u.activo),
           )}
         </>
       )}
-    </>
+    </div>
   )
 }

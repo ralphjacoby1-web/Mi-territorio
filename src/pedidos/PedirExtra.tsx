@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Dialogo } from '../Dialogo'
+import { Lista, Mensaje, Renglon, RenglonAccion } from '../Piezas'
 import { useAuth } from '../auth/auth-context'
 import { DIAS_MISMA_FRANJA, textoReciente, usoReciente, usosDe, type Uso } from '../historial/historial'
 import type { Territorio } from '../mapa/territorios'
 import { sumarDias } from '../planilla/planilla'
-import { boton, botonPrincipal, campo } from '../salidas/estilos'
+import { aviso, boton, botonPrincipal, campo, etiqueta } from '../salidas/estilos'
 import { cargarSalidas, textoDeError, type Salida } from '../salidas/salidas'
 import { cancelarPedido, cargarEntregados, cargarPedidos, pedirTerritorio, sugerencias, textoCercania, type Pedido } from './pedidos'
 
 /** Cada cuánto se fija si respondieron, mientras hay un pedido esperando. */
 const ESPERA_MS = 30_000
 
-/** En una salida del conductor: pedir otro territorio y ver qué le respondieron. */
+/** En una salida del conductor: pedir otro territorio y ver qué le respondieron. Son renglones: van adentro de una Lista. */
 export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida; territorios: Territorio[]; onAprobado: () => Promise<void> | void }) {
   const { client } = useAuth()
   const [pedidos, setPedidos] = useState<Pedido[]>([])
@@ -97,69 +98,67 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
   const escrito = Number(numero)
   const reciente = opciones && escrito ? usoReciente(escrito, salida.fecha, salida.hora, opciones.usos) : null
 
-  const aviso = error && (
-    <p role="alert" className="text-base text-red-700 dark:text-red-400">
+  const mensaje = error && (
+    <Mensaje ok={false} className="">
       {error}
-    </p>
+    </Mensaje>
   )
 
   return (
-    <div className="mt-3 flex flex-col gap-3">
-      {pedidos.length > 0 && (
-        <ul aria-label="Territorios pedidos" className="flex flex-col gap-2 text-lg">
-          {pedidos.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0">
-                <strong>Territorio {p.numero}:</strong> {p.estado === 'pendiente' && 'esperando respuesta'}
-                {p.estado === 'aprobado' && <span className="text-green-800 dark:text-green-400">aprobado ✓</span>}
-                {p.estado === 'rechazado' && `no se aprobó${p.motivo_rechazo ? ` (${p.motivo_rechazo})` : ''}`}
-              </span>
-              {p.estado === 'pendiente' && (
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  aria-label={`Cancelar el pedido del ${p.numero}`}
-                  onClick={() =>
-                    void hacer(async () => {
-                      await cancelarPedido(client, p.id)
-                      await actualizar()
-                    })
-                  }
-                  className={boton}
-                >
-                  Cancelar
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+    <>
+      {pedidos.map((p) => (
+        <Renglon
+          key={p.id}
+          icono={p.estado === 'aprobado' ? 'listo' : p.estado === 'rechazado' ? 'cruz' : 'reloj'}
+          color={p.estado === 'aprobado' ? 'verde' : p.estado === 'rechazado' ? 'gris' : 'naranja'}
+          titulo={`Pediste el ${p.numero}`}
+          detalle={p.estado === 'pendiente' ? 'Esperando respuesta' : p.estado === 'aprobado' ? 'Aprobado' : `No se aprobó${p.motivo_rechazo ? `: ${p.motivo_rechazo}` : ''}`}
+          fin={
+            p.estado === 'pendiente' && (
+              <button
+                type="button"
+                disabled={ocupado}
+                aria-label={`Cancelar el pedido del ${p.numero}`}
+                onClick={() =>
+                  void hacer(async () => {
+                    await cancelarPedido(client, p.id)
+                    await actualizar()
+                  })
+                }
+                className="min-h-11 rounded-[14px] px-3 text-base font-semibold text-enlace hover:bg-relieve disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+            )
+          }
+        />
+      ))}
       {sePuedePedir && (
-        <button type="button" disabled={ocupado} onClick={() => void abrir()} className={`${boton} self-start`}>
-          Pedir territorio extra
-        </button>
+        <RenglonAccion icono="mas" disabled={ocupado} onClick={() => void abrir()}>
+          Pedir otro territorio
+        </RenglonAccion>
       )}
+      {!opciones && mensaje && <li className="px-3 py-3">{mensaje}</li>}
       {sePuedePedir && opciones && (
-        <Dialogo titulo="Pedir territorio extra" onCerrar={() => setOpciones(null)}>
+        <Dialogo titulo="Pedir otro territorio" onCerrar={() => setOpciones(null)}>
           <div className="flex flex-col gap-4">
             {sugeridos.length > 0 && (
               <>
-                <p className="text-lg font-medium">Los más cercanos. Tocá el que querés pedir:</p>
-                <div className="flex flex-wrap gap-2">
+                <p className="text-lg text-suave">Los más cercanos. Tocá el que querés pedir.</p>
+                <Lista>
                   {sugeridos.map(({ territorio: t, metros }) => (
-                    <button
+                    <Renglon
                       key={t.numero}
-                      type="button"
-                      disabled={ocupado}
+                      icono="mapa"
                       aria-label={`Pedir el ${t.numero}`}
-                      onClick={() => void pedir(t.numero)}
-                      className={boton}
-                    >
-                      <strong>{t.numero}</strong>
-                      {[textoCercania(metros), t.tipo ?? ''].filter(Boolean).map((x) => ` · ${x}`)}
-                    </button>
+                      onClick={() => {
+                        if (!ocupado) void pedir(t.numero)
+                      }}
+                      titulo={`Territorio ${t.numero}`}
+                      detalle={<span className="inline-block first-letter:uppercase">{[textoCercania(metros), t.tipo ?? ''].filter(Boolean).join(', ')}</span>}
+                    />
                   ))}
-                </div>
+                </Lista>
               </>
             )}
             <form
@@ -169,7 +168,7 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
                 if (escrito) void pedir(escrito)
               }}
             >
-              <label className="flex flex-col gap-1 text-lg font-medium">
+              <label className={etiqueta}>
                 Otro número
                 <input inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))} className={`${campo} max-w-32`} />
               </label>
@@ -181,15 +180,14 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
               </button>
             </form>
             {reciente && (
-              <p role="status" className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              <p role="status" className={aviso}>
                 {textoReciente({ numero: escrito, uso: reciente }, salida.fecha)} Lo podés pedir igual.
               </p>
             )}
-            {aviso}
+            {mensaje}
           </div>
         </Dialogo>
       )}
-      {!opciones && aviso}
-    </div>
+    </>
   )
 }

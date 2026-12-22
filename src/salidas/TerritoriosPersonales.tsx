@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
+import { useCompu } from '../compu'
+import { useResaltar } from '../mapa/contexto'
 import type { Territorio } from '../mapa/territorios'
+import { Circulo, Lista, Mensaje } from '../Piezas'
 import { MapaSalida } from './MapaSalida'
 import {
   diasEntre,
@@ -17,13 +20,16 @@ type Props = {
   personales: TerritorioPersonal[]
   /** Nombres para completar más rápido: los conductores. Se puede escribir cualquier otro. */
   sugeridos: string[]
+  /** El territorio que ya viene elegido, desde su ficha. */
+  inicial?: number | null
   onCambio: () => Promise<void>
 }
 
 /** Territorios personales, con el nombre de quien los tiene: entregar, ver quién los tiene y marcar la devolución. */
-export function TerritoriosPersonales({ territorios, personales, sugeridos, onCambio }: Props) {
+export function TerritoriosPersonales({ territorios, personales, sugeridos, inicial, onCambio }: Props) {
   const auth = useAuth()
-  const [numero, setNumero] = useState('')
+  const [numero, setNumero] = useState(inicial ? String(inicial) : '')
+  const compu = useCompu()
   const [nombre, setNombre] = useState('')
   const [fecha, setFecha] = useState(hoyLocal())
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
@@ -33,6 +39,9 @@ export function TerritoriosPersonales({ territorios, personales, sugeridos, onCa
   const abiertos = personales.filter((p) => !p.fecha_devolucion)
   const hoy = hoyLocal()
   const nombres = [...new Set([...sugeridos, ...abiertos.map((p) => p.publicador)])].sort((a, b) => a.localeCompare(b))
+
+  // En la compu se elige en el mapa de atrás.
+  useResaltar(compu ? { elegidos: Number(numero) ? [Number(numero)] : [], onTocar: (n) => setNumero(String(n)) } : null)
 
   async function entregar(e: FormEvent) {
     e.preventDefault()
@@ -67,99 +76,109 @@ export function TerritoriosPersonales({ territorios, personales, sugeridos, onCa
     }
   }
 
+  const elegido = Number(numero) || null
+  const mapa = compu ? null : (
+    <MapaSalida
+      territorios={territorios}
+      seleccionados={elegido ? [elegido] : []}
+      personales={abiertos}
+      onTocarTerritorio={(n) => setNumero(String(n))}
+      className="h-[46dvh] min-h-[280px] w-full overflow-hidden rounded-3xl"
+    />
+  )
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
-      <div className="flex flex-col gap-5">
-        <form onSubmit={entregar} aria-label="Entregar un territorio personal" className={`${tarjeta} flex flex-col gap-3`}>
-          <h2 className="text-xl font-semibold">Entregar un territorio</h2>
+    <>
+      <form onSubmit={entregar} aria-label="Entregar un territorio personal" className={`${tarjeta} flex flex-col gap-3.5`}>
+        <div>
+          <h2 className="titulo-parte">Entregar un territorio</h2>
+          <p className="mt-0.5 text-base text-suave">Tocalo en el mapa o escribí el número. Los rojos ya son de alguien.</p>
+        </div>
+        {mapa}
+        <div className="grid grid-cols-[7.5rem_1fr] gap-3">
           <label className={etiqueta}>
             Territorio
-            <input
-              inputMode="numeric"
-              placeholder="Tocalo en el mapa o escribí el número"
-              value={numero}
-              onChange={(e) => setNumero(e.target.value)}
-              className={campo}
-            />
+            <input inputMode="numeric" placeholder="Número" value={numero} onChange={(e) => setNumero(e.target.value)} className={campo} />
           </label>
-          <label className={etiqueta}>
-            A nombre de
-            <input
-              list="nombres-personales"
-              autoComplete="off"
-              maxLength={120}
-              placeholder="Nombre y apellido"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              className={campo}
-            />
-          </label>
-          <datalist id="nombres-personales">
-            {nombres.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
           <label className={etiqueta}>
             Fecha de entrega
             <input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} className={campo} />
           </label>
-          <button type="submit" disabled={ocupado} className={botonPrincipal}>
-            Entregar
-          </button>
-          {mensaje && (
-            <p role={mensaje.ok ? 'status' : 'alert'} className={`text-lg ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
-              {mensaje.texto}
-            </p>
-          )}
-        </form>
+        </div>
+        <label className={etiqueta}>
+          A nombre de
+          <input
+            list="nombres-personales"
+            autoComplete="off"
+            maxLength={120}
+            placeholder="Nombre y apellido"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            className={campo}
+          />
+        </label>
+        <datalist id="nombres-personales">
+          {nombres.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+        <button type="submit" disabled={ocupado} className={botonPrincipal}>
+          Entregar
+        </button>
+        {mensaje && (
+          <Mensaje ok={mensaje.ok} className="">
+            {mensaje.texto}
+          </Mensaje>
+        )}
+      </form>
 
-        <section aria-label="Territorios entregados">
-          <h2 className="mb-2 text-xl font-semibold">Entregados ahora</h2>
-          {abiertos.length === 0 ? (
-            <p className="text-lg">No hay territorios entregados en forma personal.</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {abiertos.map((p) => {
-                const dias = diasEntre(p.fecha_entrega, hoy)
-                return (
-                  <li key={p.territorio_id} className={tarjeta}>
-                    <p className="text-xl font-semibold">
-                      Territorio {p.numero} · {p.publicador}
-                    </p>
-                    <p className="text-lg text-suave">
-                      Desde el {fechaCorta(p.fecha_entrega)} ({dias <= 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`})
-                    </p>
-                    {devolviendo === p.numero ? (
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <button type="button" disabled={ocupado} onClick={() => void devolver(p.numero)} className={botonPrincipal}>
-                          Sí, lo devolvió hoy
-                        </button>
-                        <button type="button" onClick={() => setDevolviendo(null)} className={boton}>
-                          No
-                        </button>
-                      </div>
-                    ) : (
-                      <button type="button" onClick={() => setDevolviendo(p.numero)} className={`${boton} mt-2`}>
-                        Marcar devuelto
+      <section aria-label="Territorios entregados">
+        <h2 className="mb-2 px-1 titulo-parte">Entregados ahora</h2>
+        {abiertos.length === 0 ? (
+          <p className="px-1 text-lg text-suave">No hay territorios entregados en forma personal.</p>
+        ) : (
+          <Lista>
+            {abiertos.map((p) => {
+              const dias = diasEntre(p.fecha_entrega, hoy)
+              return (
+                <li key={p.territorio_id} className="[--sangria:67px]">
+                  <div className="renglon">
+                    <Circulo color="rojo">{p.numero}</Circulo>
+                    <span className="min-w-0 flex-1">
+                      <span className="sr-only">Territorio {p.numero}, </span>
+                      <span className="block text-[1.0625rem] leading-snug font-semibold break-words compu:text-base">{p.publicador}</span>
+                      <span className="block text-base leading-snug text-suave">
+                        Desde el {fechaCorta(p.fecha_entrega)}, {dias <= 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`}
+                      </span>
+                    </span>
+                    {devolviendo !== p.numero && (
+                      <button
+                        type="button"
+                        aria-label={`Marcar devuelto el ${p.numero}`}
+                        onClick={() => setDevolviendo(p.numero)}
+                        className="min-h-11 rounded-[14px] px-3 text-base font-semibold text-enlace hover:bg-relieve"
+                      >
+                        Lo devolvió
                       </button>
                     )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
-      <div className="lg:sticky lg:top-4 lg:self-start">
-        <p className="mb-2 text-lg font-medium">Tocá un territorio para elegirlo. Los rojos ya son de alguien.</p>
-        <MapaSalida
-          territorios={territorios}
-          seleccionados={Number(numero) ? [Number(numero)] : []}
-          personales={abiertos}
-          onTocarTerritorio={(n) => setNumero(String(n))}
-        />
-      </div>
-    </div>
+                  </div>
+                  {devolviendo === p.numero && (
+                    <div className="flex gap-2 px-4 pb-3.5">
+                      <button type="button" disabled={ocupado} onClick={() => void devolver(p.numero)} className={`${botonPrincipal} flex-1`}>
+                        Sí, lo devolvió hoy
+                      </button>
+                      <button type="button" onClick={() => setDevolviendo(null)} className={boton}>
+                        No
+                      </button>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </Lista>
+        )}
+      </section>
+    </>
   )
 }
 

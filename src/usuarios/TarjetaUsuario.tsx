@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Dialogo } from '../Dialogo'
+import { Icono } from '../Iconos'
+import { Accion, Acciones, Circulo, Mensaje } from '../Piezas'
 import { useAuth } from '../auth/auth-context'
 import { NOMBRE_ROL } from '../menu'
-import { boton, botonPeligro, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
+import { boton, botonPeligro, botonPrincipal, campo, etiqueta } from '../salidas/estilos'
 import { cargarSalidas, textoDeError } from '../salidas/salidas'
 import { CampoContrasena } from './CampoContrasena'
 import type { Acceso } from './DatosDeAcceso'
@@ -23,6 +25,8 @@ type Props = {
 
 export function TarjetaUsuario({ usuario, entraCon, soyYo, administrador, onCambio, onContrasena }: Props) {
   const { client } = useAuth()
+  /** Si se ven los botones. */
+  const [desplegado, setDesplegado] = useState(false)
   const [abierto, setAbierto] = useState<'editar' | 'contrasena' | 'desactivar' | null>(null)
   const [nombre, setNombre] = useState(usuario.nombre)
   const [rol, setRol] = useState(usuario.rol)
@@ -86,44 +90,62 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, administrador, onCamb
   )
 
   const aviso = error && (
-    <p role="alert" className="mt-3 text-lg text-red-700 dark:text-red-400">
+    <Mensaje ok={false} className="">
       {error}
-    </p>
+    </Mensaje>
+  )
+
+  const quien = (
+    <>
+      <Circulo color={!usuario.activo ? 'gris' : usuario.rol === 'encargado' ? 'azul' : 'verde'}>{iniciales(usuario.nombre)}</Circulo>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[1.0625rem] leading-snug font-semibold break-words compu:text-base">
+          <span>{usuario.nombre}</span>
+          {soyYo && <span className="font-medium text-suave"> (vos)</span>}
+        </span>
+        <span className="block text-base leading-snug break-words text-suave">
+          {NOMBRE_ROL[usuario.rol]}
+          {usuario.administrador && ', administrador'}
+          {entraCon && `, entra como ${entraCon}`}
+        </span>
+      </span>
+    </>
   )
 
   return (
-    <li aria-label={usuario.nombre} className={tarjeta}>
-      <p className="text-xl font-semibold break-words">
-        {usuario.nombre} {soyYo && <span className="font-normal text-suave">(vos)</span>}
-      </p>
-      <p className="text-lg break-words text-suave">
-        {NOMBRE_ROL[usuario.rol]}
-        {usuario.administrador && ' · administrador'}
-        {entraCon && ` · entra como ${entraCon}`}
-      </p>
-      {puedo && (
-        <div className="mt-3 flex flex-wrap gap-2">
+    <li aria-label={usuario.nombre} className="[--sangria:67px]">
+      {puedo ? (
+        <button type="button" aria-label={`Ver a ${usuario.nombre}`} aria-expanded={desplegado} onClick={() => setDesplegado((d) => !d)} className="renglon">
+          {quien}
+          <Icono de="sigue" className={`size-[18px] text-suave opacity-60 transition-transform ${desplegado ? 'rotate-90' : ''}`} grosor={2.6} />
+        </button>
+      ) : (
+        <div className="renglon">{quien}</div>
+      )}
+      {desplegado && (
+        <Acciones className="px-3.5 pb-3.5">
           {usuario.activo ? (
             <>
-              <button type="button" onClick={() => abrir('editar')} className={boton}>
+              <Accion icono="lapiz" onClick={() => abrir('editar')}>
                 Editar
-              </button>
-              <button type="button" onClick={() => abrir('contrasena')} className={boton}>
-                Cambiar contraseña
-              </button>
+              </Accion>
+              <Accion icono="llave" onClick={() => abrir('contrasena')} aria-label="Cambiar contraseña">
+                Contraseña
+              </Accion>
               {!soyYo && (
-                <button type="button" onClick={() => abrir('desactivar')} className={boton}>
+                <Accion icono="cruz" peligro onClick={() => abrir('desactivar')}>
                   Desactivar
-                </button>
+                </Accion>
               )}
             </>
           ) : (
-            <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: true })} className={boton}>
+            <Accion icono="deshacer" disabled={ocupado} onClick={() => void cambiar({ activo: true })}>
               Volver a activar
-            </button>
+            </Accion>
           )}
-        </div>
+        </Acciones>
       )}
+      {!abierto && aviso && <div className="px-3.5 pb-3">{aviso}</div>}
       {abierto === 'editar' && (
         <Dialogo titulo={`Editar a ${usuario.nombre}`} onCerrar={() => setAbierto(null)}>
           <form onSubmit={guardar} className="flex flex-col gap-4">
@@ -173,7 +195,12 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, administrador, onCamb
           </div>
         </Dialogo>
       )}
-      {!abierto && aviso}
     </li>
   )
+}
+
+/** "Juan Pérez" es JP. */
+function iniciales(nombre: string): string {
+  const palabras = nombre.trim().split(/\s+/)
+  return [palabras[0], palabras.length > 1 ? palabras[palabras.length - 1] : ''].map((p) => p.charAt(0).toUpperCase()).join('')
 }

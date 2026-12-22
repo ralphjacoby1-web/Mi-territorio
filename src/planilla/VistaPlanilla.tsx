@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { boton, botonPrincipal, campo } from '../salidas/estilos'
+import { Accion, Acciones } from '../Piezas'
+import { aviso, campo, etiqueta } from '../salidas/estilos'
 import { textoDeError, type Grupo, type Salida } from '../salidas/salidas'
 import { aExcel, aJpg, aPdf, bajar, dibujarPlanilla } from './exportar'
 import { faltaEnSalida, filasPlanilla, ordenarGrupos, tituloPlanilla } from './planilla'
@@ -40,8 +41,8 @@ export function VistaPlanilla({ lunes, salidas, grupos }: { lunes: string; salid
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-lg font-medium">
+      <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <label className={`${etiqueta} min-w-44`}>
           Grupo
           <select value={grupoId ?? ''} onChange={(e) => setGrupoId(e.target.value ? Number(e.target.value) : null)} className={campo}>
             <option value="">Todos</option>
@@ -52,38 +53,41 @@ export function VistaPlanilla({ lunes, salidas, grupos }: { lunes: string; salid
             ))}
           </select>
         </label>
-        <button type="button" disabled={ocupado} className={botonPrincipal} onClick={() => exportar('jpg', () => aJpg(dibujarPlanilla(titulo, filas)))}>
-          Bajar JPG
-        </button>
-        <button type="button" disabled={ocupado} className={boton} onClick={() => exportar('pdf', () => aPdf(dibujarPlanilla(titulo, filas)))}>
-          PDF
-        </button>
-        <button type="button" disabled={ocupado} className={boton} onClick={() => exportar('xlsx', () => aExcel(titulo, filas))}>
-          Excel
-        </button>
-        <button
-          type="button"
-          disabled={ocupado}
-          className={boton}
-          onClick={() => void hacer(async () => setImpresion(dibujarPlanilla(titulo, filas).toDataURL('image/png')), 'No se pudo preparar la impresión.')}
-        >
-          Imprimir
-        </button>
+        <Acciones className="min-w-0 flex-1 basis-72 compu:max-w-md">
+          <Accion icono="bajar" principal disabled={ocupado} aria-label="Bajar JPG" onClick={() => exportar('jpg', () => aJpg(dibujarPlanilla(titulo, filas)))}>
+            JPG
+          </Accion>
+          <Accion icono="bajar" disabled={ocupado} onClick={() => exportar('pdf', () => aPdf(dibujarPlanilla(titulo, filas)))}>
+            PDF
+          </Accion>
+          <Accion icono="planilla" disabled={ocupado} onClick={() => exportar('xlsx', () => aExcel(titulo, filas))}>
+            Excel
+          </Accion>
+          <Accion
+            icono="imprimir"
+            disabled={ocupado}
+            onClick={() => void hacer(async () => setImpresion(dibujarPlanilla(titulo, filas).toDataURL('image/png')), 'No se pudo preparar la impresión.')}
+          >
+            Imprimir
+          </Accion>
+        </Acciones>
       </div>
       {error && (
-        <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="mb-3 text-lg text-peligro">
           {error}
         </p>
       )}
       {sueltas.length > 0 && (
-        <p className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className={`mb-3 ${aviso}`}>
           No {sueltas.length === 1 ? 'aparece 1 salida suelta que está incompleta' : `aparecen ${sueltas.length} salidas sueltas que están incompletas`}.{' '}
           <Link to="/salidas" className="underline">
             Ver en Salidas
           </Link>
         </p>
       )}
-      <TablaPlanilla titulo={titulo} filas={filas} />
+      <div className="overflow-hidden rounded-2xl">
+        <TablaPlanilla titulo={titulo} filas={filas} />
+      </div>
       {/* Fuera de la ventana: adentro, la hoja quedaría recortada a su tamaño. */}
       {impresion &&
         createPortal(

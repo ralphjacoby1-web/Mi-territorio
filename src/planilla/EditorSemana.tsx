@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Dialogo } from '../Dialogo'
+import { Icono } from '../Iconos'
 import { useAuth } from '../auth/auth-context'
 import { cargarCalles, esquinasRecomendadas, type Calles, type Esquina } from '../calles/calles'
 import { AvisoRecientes, ConfirmarRecientes } from '../historial/AvisoRecientes'
@@ -11,6 +12,7 @@ import {
   cargarSalidas,
   fechaDeSalida,
   guardarLugar,
+  horaSinCero,
   personalesAbiertos,
   textoBloqueado,
   textoDeError,
@@ -23,6 +25,7 @@ import {
 import {
   DIAS,
   diaDe,
+  decirFalta,
   faltaEnFila,
   filaDeFija,
   grupoCorto,
@@ -191,24 +194,22 @@ export function EditorSemana({
               aria-label={`${d.nombre}, ${estado}`}
               aria-current={d.numero === dia ? 'step' : undefined}
               onClick={() => irAlDia(d.numero)}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-xl border text-base font-semibold ${
-                d.numero === dia
-                  ? 'border-primario bg-primario text-sobre-primario'
-                  : lista
-                    ? 'border-green-600 bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200'
-                    : 'border-control'
+              className={`flex min-h-14 flex-col items-center justify-center rounded-[15px] text-base font-semibold ${
+                d.numero === dia ? 'bg-primario text-sobre-primario' : 'bg-relieve hover:bg-(--relieve-fuerte)'
               } ${d.filas.length === 0 && d.numero !== dia ? 'text-suave' : ''}`}
             >
               <span className="sm:hidden">{d.nombre.slice(0, 3)}</span>
               <span className="hidden sm:inline">{d.nombre}</span>
-              <span className="text-sm font-normal">{d.filas.length === 0 ? '–' : lista ? '✓' : `${d.completas}/${d.filas.length}`}</span>
+              <span className={`flex h-[18px] items-center text-sm font-medium ${lista && d.numero !== dia ? 'text-bien' : ''}`}>
+                {d.filas.length === 0 ? '–' : lista ? <Icono de="listo" className="size-4" grosor={3.4} /> : `${d.completas} de ${d.filas.length}`}
+              </span>
             </button>
           )
         })}
       </nav>
 
       <section aria-label={actual.nombre} className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
+        <h2 className="titulo-parte">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
         {actual.filas.length === 0 && (
           <p className="text-lg">
             {nueva ? 'Este día no tiene salidas. Si hay, agregá el horario; si no, seguí con el próximo día.' : 'Este día no tiene salidas.'}
@@ -228,12 +229,12 @@ export function EditorSemana({
         {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
       </section>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-tarjeta px-4 py-3 compu:sticky compu:bottom-0 compu:z-[600] compu:shadow-lg">
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-tarjeta px-4 py-3 compu:sticky compu:bottom-0 compu:z-[600] compu:bg-(--hoja) compu:shadow-(--sombra) compu:backdrop-blur-xl">
         {preguntando !== '' && preguntando === porConfirmar.join() && (
           <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(true)} onRevisar={() => setPreguntando('')} />
         )}
         {sinCercanas && (
-          <p className="w-full text-base text-amber-800 dark:text-amber-300">
+          <p className="w-full text-base text-suave">
             No se pudieron cargar las otras semanas: el aviso de territorios trabajados hace poco mira solo esta.
           </p>
         )}
@@ -265,7 +266,7 @@ export function EditorSemana({
           </button>
         )}
         {error && (
-          <p role="alert" className="w-full text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="w-full text-lg text-peligro">
             {error}
           </p>
         )}
@@ -317,7 +318,8 @@ function AgregarHorario({
   return (
     <>
       <button type="button" onClick={() => setAbierto(true)} className={`${boton} self-start`}>
-        + Agregar un horario al {DIAS[dia - 1].toLowerCase()}
+        <Icono de="mas" className="size-[18px]" grosor={2.8} />
+        Agregar un horario al {DIAS[dia - 1].toLowerCase()}
       </button>
       {abierto && (
         <Dialogo titulo={`Agregar un horario al ${DIAS[dia - 1].toLowerCase()}`} onCerrar={() => setAbierto(false)}>
@@ -340,7 +342,7 @@ function AgregarHorario({
             <Telefono activo={telefono} onCambiar={setTelefono} />
             <p className="text-base text-suave">Este horario queda para todas las semanas.</p>
             {error && (
-              <p role="alert" className="text-base text-red-700 dark:text-red-400">
+              <p role="alert" className="text-base text-peligro">
                 {error}
               </p>
             )}
@@ -454,16 +456,16 @@ function EditorFila({
   return (
     <article aria-label={`Salida del ${fechaDeSalida(fila.fecha)} a las ${fila.hora || 'sin hora'}`} className={`${tarjeta} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-bold">
-          {fila.hora || 'Sin hora'} · {quienes(fila, grupos)}
-          {fila.telefono && ' · Por teléfono'}
+        <h3 className="titulo-parte">
+          {fila.hora ? horaSinCero(fila.hora) : 'Sin hora'}, {quienes(fila, grupos)}
+          {fila.telefono && ', por teléfono'}
         </h3>
         <button type="button" aria-expanded={abierta} onClick={() => setAbierta(!abierta)} className={boton}>
           {abierta ? 'Listo' : 'Cambiar hora o grupos'}
         </button>
       </div>
       {abierta && (
-        <div className="flex flex-col gap-3 rounded-xl bg-relieve p-3">
+        <div className="flex flex-col gap-3 rounded-2xl bg-relieve p-3">
           <label className={`${etiqueta} max-w-44`}>
             Hora de esta semana
             <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
@@ -551,7 +553,7 @@ function EditorFila({
                 onMarcarPunto={(lat, lng) => setPunto({ lat, lng })}
                 puntoNuevo={punto}
                 acercarALoElegido
-                className="h-[45vh] min-h-[300px] w-full rounded-2xl"
+                className="h-[45vh] min-h-[300px] w-full overflow-hidden rounded-3xl"
               />
               {punto ? (
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -575,14 +577,14 @@ function EditorFila({
         </>
       )}
       {!fila.telefono && bloqueados.length > 0 && (
-        <ul role="alert" className="rounded-xl bg-red-100 px-3 py-2 text-base text-red-900 dark:bg-red-950 dark:text-red-200">
+        <ul role="alert" className="rounded-[17px] bg-(--rojo)/12 px-4 py-2.5 text-base text-peligro dark:bg-(--rojo)/25">
           {bloqueados.map((n) => (
             <li key={n}>{textoBloqueado(abiertos.get(n)!)}</li>
           ))}
         </ul>
       )}
       {!fila.telefono && (inexistentes.length > 0 || avisos.length > 0) && (
-        <ul className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <ul className="rounded-[17px] bg-(--aviso) px-4 py-2.5 text-base text-(--sobre-aviso)">
           {inexistentes.map((n) => (
             <li key={n}>No hay un territorio {n}.</li>
           ))}
@@ -607,20 +609,20 @@ function EditorFila({
         />
       )}
       {error && (
-        <p role="alert" className="text-base text-red-700 dark:text-red-400">
+        <p role="alert" className="text-base text-peligro">
           {error}
         </p>
       )}
-      <p className={`text-base ${falta.length ? 'text-amber-800 dark:text-amber-300' : 'text-green-700 dark:text-green-400'}`}>
-        {falta.length ? `Falta: ${falta.join(', ')}.` : 'Completa.'}
+      <p className={`text-base ${falta.length ? 'text-suave' : 'font-semibold text-bien'}`}>
+        {falta.length ? `Todavía ${decirFalta(falta)}.` : 'Completa.'}
       </p>
     </article>
   )
 }
 
 function quienes(fila: FilaSemana, grupos: Grupo[]): string {
-  if (fila.toda) return 'Toda la congregación'
+  if (fila.toda) return 'toda la congregación'
   const elegidos = ordenarGrupos(grupos.filter((g) => fila.grupos.includes(g.id)))
-  if (elegidos.length === 0) return 'Sin grupos'
-  return `${elegidos.length === 1 ? 'Grupo' : 'Grupos'} ${elegidos.map((g) => grupoCorto(g.nombre)).join('-')}`
+  if (elegidos.length === 0) return 'sin grupos'
+  return `${elegidos.length === 1 ? 'grupo' : 'grupos'} ${elegidos.map((g) => grupoCorto(g.nombre)).join('-')}`
 }

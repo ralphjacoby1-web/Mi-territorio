@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { TerritorioEnSalida } from '../avance/useAvance'
 import { calleCorta } from '../calles/calles'
 import type { RedCalles } from '../calles/manzanas'
-import { boton, botonActivo, botonPrincipal, tarjeta } from '../salidas/estilos'
+import { Desplegable, Lista, Renglon, RenglonAccion } from '../Piezas'
 import type { Lugar } from '../salidas/salidas'
 import { textoDistancia, type Posicion } from '../salidas/ubicacion'
 import { armarRecorrido, minutosDe, type Recorrido } from './recorrido'
@@ -40,48 +40,44 @@ export function PanelRecorrido({
   const varios = conTodo.length > 1
 
   return (
-    <section aria-label="Recorrido" className={tarjeta}>
-      <h2 className="mb-2 text-xl font-semibold">Recorrido a pie</h2>
-      <div className="flex flex-wrap gap-2">
+    <section aria-label="Recorrido">
+      <h2 className="mb-2 px-1 titulo-parte">Recorrido a pie</h2>
+      <Lista>
         {conTodo.map((t) => (
-          <button
+          <Renglon
             key={t.territorio.id}
-            type="button"
-            aria-pressed={t === actual}
+            icono="ruta"
+            color="violeta"
+            titulo={varios ? `Territorio ${t.territorio.numero}` : 'Ver recorrido'}
+            detalle={t === actual && elegido ? `${textoDistancia(elegido.recorrido.metros)}, unos ${minutosDe(elegido.recorrido.metros)} minutos caminando` : 'Por las manzanas que faltan'}
+            aria-label={varios ? `Recorrido del ${t.territorio.numero}` : undefined}
             onClick={() => armar(t, encuentro)}
-            className={t === actual ? botonActivo : elegido ? boton : botonPrincipal}
-          >
-            {varios ? `Recorrido del ${t.territorio.numero}` : 'Ver recorrido'}
-          </button>
+          />
         ))}
         {actual && yo && (
-          <button type="button" onClick={() => armar(actual, yo)} className={boton}>
+          <RenglonAccion icono="flecha" onClick={() => armar(actual, yo)}>
             Desde donde estoy
-          </button>
+          </RenglonAccion>
         )}
-        {elegido && (
-          <button type="button" onClick={() => onElegir(null)} className={boton}>
+        {actual && (
+          <RenglonAccion icono="cruz" onClick={() => onElegir(null)}>
             Sacar del mapa
-          </button>
+          </RenglonAccion>
         )}
-      </div>
+      </Lista>
       {aviso && (
-        <p role="status" className="mt-2 text-lg">
+        <p role="status" className="mt-2 px-1 text-base">
           {aviso}
         </p>
       )}
       {actual && elegido && (
         <>
-          <p className="mt-3 text-lg">
-            <strong>
-              {textoDistancia(elegido.recorrido.metros)}, unos {minutosDe(elegido.recorrido.metros)} minutos caminando
-            </strong>{' '}
-            (sin contar las visitas). Seguí los números del mapa.
+          <p className="my-2.5 px-1 text-base text-suave">
+            Seguí los números del mapa. El tiempo es sin contar las visitas.
             {actual.faltaron && [...actual.faltaron.cuadras].some((c) => !actual.hechas.has(c)) && ' Primero va por las cuadras que faltaron la vez anterior.'}
           </p>
-          <details className="mt-2 rounded-2xl border border-control px-4 py-3">
-            <summary className="cursor-pointer text-lg font-semibold">Paso a paso</summary>
-            <ol aria-label="Paso a paso" className="mt-2 list-decimal pl-7 text-lg">
+          <Desplegable titulo="Paso a paso">
+            <ol aria-label="Paso a paso" className="list-decimal pl-7 text-base">
               {elegido.recorrido.pasos.map((p, i) => (
                 <li key={i} className="py-1">
                   {p.calle ? calleCorta(p.calle) : 'Calle sin nombre'}, {textoDistancia(Math.max(10, p.metros))}
@@ -89,7 +85,7 @@ export function PanelRecorrido({
                 </li>
               ))}
             </ol>
-          </details>
+          </Desplegable>
         </>
       )}
     </section>

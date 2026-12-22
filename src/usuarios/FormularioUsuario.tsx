@@ -65,7 +65,7 @@ export function FormularioUsuario({ usados, administrador, onCreado, onCancelar 
       {administrador && <SelectorRol valor={rol} onCambio={setRol} />}
       <CampoContrasena valor={contrasena} onCambio={setContrasena} />
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-peligro">
           {error}
         </p>
       )}

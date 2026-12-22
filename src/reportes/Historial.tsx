@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ordenarGrupos } from '../planilla/planilla'
-import { boton, botonPrincipal, campo, clasePestana, etiqueta, tarjeta } from '../salidas/estilos'
+import { boton, botonPrincipal, campo, clasePestana, etiqueta, grupoPestanas, tarjeta } from '../salidas/estilos'
 import { horaCorta, type TerritorioPersonal } from '../salidas/salidas'
 import { BajarExcel } from './BajarExcel'
 import { BarrasMeses, BarrasNombres } from './Barras'
@@ -37,15 +37,15 @@ export function Historial({
   const [que, setQue] = useState<'salidas' | 'personales'>('salidas')
   return (
     <>
-      <div role="group" aria-label="Qué historial" className="mb-4 flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div className="flex flex-wrap gap-1">
+      <div role="group" aria-label="Qué historial" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <div className={`${grupoPestanas} grow compu:max-w-sm`}>
           {(['salidas', 'personales'] as const).map((q) => (
             <button key={q} type="button" aria-pressed={que === q} onClick={() => setQue(q)} className={clasePestana(que === q)}>
               {q === 'salidas' ? 'Salidas' : 'Territorios personales'}
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-lg font-medium">
+        <label className="flex items-center gap-2 text-base font-semibold">
           Territorio
           <input
             value={territorio ?? ''}
@@ -82,14 +82,14 @@ function DeSalidas({ anio, base, registros, mes, territorio, onMes, onQuitar }: 
   if (suyos.length === 0) return <p className="text-xl">No hay salidas hechas en {anio}.</p>
   return (
     <>
-      <p className="mb-3 text-base text-suave">Tocá una barra para filtrar la tabla. Cada número es la cantidad de territorios trabajados.</p>
+      <p className="mb-3 px-1 text-base text-suave">Tocá una barra para filtrar la tabla. Cada número es la cantidad de territorios trabajados.</p>
       <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <section className={tarjeta}>
-          <h2 className="mb-2 text-lg font-semibold">Por mes</h2>
+          <h2 className="mb-2 titulo-parte">Por mes</h2>
           <BarrasMeses cantidades={porMes} elegido={mes} onElegir={onMes} />
         </section>
         <section className={tarjeta}>
-          <h2 className="mb-2 text-lg font-semibold">Por conductor</h2>
+          <h2 className="mb-2 titulo-parte">Por conductor</h2>
           <BarrasNombres
             titulo="Por conductor"
             datos={contar(filtrar(suyos, filtros, 'conductor').map((r) => r.conductor))}
@@ -98,7 +98,7 @@ function DeSalidas({ anio, base, registros, mes, territorio, onMes, onQuitar }: 
           />
         </section>
         <section className={tarjeta}>
-          <h2 className="mb-2 text-lg font-semibold">Por grupo</h2>
+          <h2 className="mb-2 titulo-parte">Por grupo</h2>
           <BarrasNombres
             titulo="Por grupo"
             datos={contar(filtrar(suyos, filtros, 'grupo').flatMap((r) => r.grupos))}

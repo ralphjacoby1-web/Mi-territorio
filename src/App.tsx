@@ -31,7 +31,7 @@ const PANTALLAS: Record<string, ReactNode> = {
 }
 
 /** Las que necesitan una ventana más ancha. */
-const MEDIDAS: Record<string, Medida> = { '/salidas': 'ancha', '/planilla': 'ancha', '/reportes': 'ancha', '/mis-salidas': 'ancha' }
+const MEDIDAS: Record<string, Medida> = { '/planilla': 'ancha', '/reportes': 'ancha' }
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {
@@ -66,14 +66,7 @@ export function Rutas() {
             }
           />
         ))}
-        <Route
-          path="/salida/:fecha/:id"
-          element={
-            <Ventana key="cuadras" titulo="Cuadras de la salida" medida="ancha">
-              <AvancePage />
-            </Ventana>
-          }
-        />
+        <Route path="/salida/:fecha/:id" element={<AvancePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

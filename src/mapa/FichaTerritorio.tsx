@@ -1,84 +1,232 @@
+import { useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { PlazoTerritorio } from '../avisos/PlazoTerritorio'
+import { Dialogo } from '../Dialogo'
 import { HistorialTerritorio } from '../historial/HistorialTerritorio'
-import type { TerritorioPersonal } from '../salidas/salidas'
-import { COLOR_SIN_TIPO, diasDesde, type Territorio } from './territorios'
+import type { Trabajo } from '../historial/historial'
+import { useHistorial } from '../historial/useHistorial'
+import { Icono } from '../Iconos'
+import { Accion, Acciones, Dato, Datos, Lista, Mensaje, Renglon, RenglonAccion } from '../Piezas'
+import { boton, botonPrincipal } from '../salidas/estilos'
+import { devolverPersonal, diaEnFrase, horaSinCero, hoyLocal, llevaTerritorios, textoDeError, type TerritorioPersonal } from '../salidas/salidas'
+import { distanciaEnMetros, enlaceComoLlegar, textoDistancia, type Posicion } from '../salidas/ubicacion'
+import { diasDesde, type Territorio } from './territorios'
+import { useDatosFicha } from './useDatosFicha'
 
-/** Ficha que aparece al tocar un territorio: número, tipo y la última vez que se trabajó. */
+/** Ficha que aparece al tocar un territorio: qué se puede hacer con él, cuándo se trabajó, dónde juntarse y el historial. */
 export function FichaTerritorio({
   territorio,
   personal,
+  yo,
   onCerrar,
   onPlazo,
+  onEditar,
+  onDevuelto,
 }: {
   territorio: Territorio
   /** Quién lo tiene, si es un territorio personal. */
   personal?: TerritorioPersonal
+  /** Dónde está la persona, si quiso mostrarse en el mapa. */
+  yo: Posicion | null
   onCerrar: () => void
   /** El encargado cambió después de cuántos días avisa. */
   onPlazo: (dias: number) => void
+  onEditar: () => void
+  /** El encargado anotó que lo devolvieron. */
+  onDevuelto: () => Promise<void> | void
 }) {
   const auth = useAuth()
+  const esEncargado = auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado'
   const plazo = territorio.plazo_aviso_dias ?? 120
   const dias = territorio.ultima_vez ? diasDesde(territorio.ultima_vez) : null
-  const haceMucho = dias == null || dias > plazo
+  const { historial, error } = useHistorial(territorio.id)
+  const { salida, manzanas, esquina } = useDatosFicha(territorio, !esEncargado)
+  const [devolviendo, setDevolviendo] = useState(false)
+
+  const encuentro = salida?.lugar?.lat != null ? salida.lugar : null
+  const donde = encuentro ?? esquina
+  const comoLlegar = donde && enlaceComoLlegar(donde)
+  const metros = yo && donde?.lat != null && donde.lng != null ? distanciaEnMetros(yo, { lat: donde.lat, lng: donde.lng }) : null
+  const veces = historial?.trabajos.filter((t) => t.fecha.startsWith(hoyLocal().slice(0, 4))).length
+  const puedeMarcar = salida != null && llevaTerritorios(salida) && salida.fecha <= hoyLocal()
 
   return (
     <section
       aria-label={`Ficha del territorio ${territorio.numero}`}
-      className="ficha absolute inset-x-2 bottom-[calc(var(--menu-abajo)+8px)] z-[500] flex max-h-[44%] flex-col overflow-hidden rounded-[2rem] border border-(--vidrio-borde) bg-(--ventana) shadow-2xl backdrop-blur-2xl compu:inset-x-auto compu:top-3 compu:right-3 compu:bottom-auto compu:max-h-[calc(100%-120px)] compu:w-[380px]"
+      className="ficha vidrio sobre-vidrio manija absolute inset-x-2 bottom-2 z-[700] flex max-h-[56%] flex-col overflow-hidden rounded-[38px] pt-2 compu:inset-x-auto compu:top-4 compu:bottom-4 compu:left-[calc(var(--menu-costado)+16px)] compu:max-h-none compu:w-[388px] compu:rounded-[32px] compu:pt-0"
     >
-      <div className="flex shrink-0 items-start justify-between gap-2 pt-4 pr-3 pb-2 pl-6">
-        <div className="min-w-0">
-          <h2 className="text-2xl leading-tight font-normal tracking-tight">Territorio {territorio.numero}</h2>
-          {territorio.nombre && <p className="truncate text-lg">{territorio.nombre}</p>}
+      <header className="flex shrink-0 items-start gap-3 pt-2 pr-4 pb-3.5 pl-5 compu:pt-5 compu:pr-[18px] compu:pl-[22px]">
+        <div className="min-w-0 flex-1">
+          <h2 className="titulo-pantalla">Territorio {territorio.numero}</h2>
+          <p className="mt-0.5 text-lg text-suave">
+            {territorio.nombre && `${territorio.nombre}, `}
+            {territorio.tipo ?? 'Sin tipo'}
+            {salida && !personal && (
+              <>
+                , {esEncargado ? 'le' : 'te'} toca {diaEnFrase(salida.fecha)} {esEncargado && salida.conductor ? 'a ' : 'a las '}
+                <Link to={esEncargado ? '/salidas' : '/mis-salidas'} className="text-enlace">
+                  {esEncargado && salida.conductor ? salida.conductor : horaSinCero(salida.hora)}
+                </Link>
+              </>
+            )}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={onCerrar}
-          aria-label="Cerrar la ficha"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-tarjeta hover:bg-relieve"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar la ficha" className="redondo-gris">
+          <Icono de="cruz" className="size-[21px]" grosor={2.6} />
         </button>
-      </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-3">
-        {personal && (
-          <div className="mb-2 rounded-3xl bg-red-600 px-4 py-3 text-white">
-            <p className="text-lg leading-snug font-semibold">Territorio personal de {personal.publicador}</p>
-            <p className="text-base leading-snug">Desde el {fechaLarga(personal.fecha_entrega)}. No se usa en las salidas.</p>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-[calc(var(--menu-abajo)+16px)] compu:px-[18px] compu:pb-[18px]">
+        <Acciones>
+          {personal && esEncargado && (
+            <Accion icono="cerrar" principal onClick={() => setDevolviendo(true)} aria-label="Marcar como devuelto">
+              Lo devolvió
+            </Accion>
+          )}
+          {!personal && puedeMarcar && (
+            <Accion icono="lapiz" principal to={`/salida/${salida.fecha}/${salida.id}`}>
+              {esEncargado ? 'Manzanas' : 'Marcar'}
+            </Accion>
+          )}
+          {!personal && esEncargado && !salida && (
+            <Accion icono="salidas" principal to="/planilla">
+              Asignar
+            </Accion>
+          )}
+          {comoLlegar && (
+            <Accion icono="flecha" principal={!esEncargado && !puedeMarcar} href={comoLlegar}>
+              Cómo llegar
+            </Accion>
+          )}
+          {salida && !personal && (
+            <Accion icono="salidas" to={esEncargado ? '/salidas' : '/mis-salidas'}>
+              Ver la salida
+            </Accion>
+          )}
+          {esEncargado && (
+            <Accion icono="lapiz" onClick={onEditar} aria-label={`Editar el territorio ${territorio.numero}`}>
+              Editar
+            </Accion>
+          )}
+        </Acciones>
+
+        {personal ? (
+          <div className="rounded-3xl bg-tarjeta p-4">
+            <p className="text-[1.0625rem] font-semibold text-peligro">Lo tiene {personal.publicador}</p>
+            <p className="mt-1 text-base text-suave">
+              Es su territorio personal desde el {fechaLarga(personal.fecha_entrega)}. Hasta que lo devuelva no se puede usar en las salidas.
+            </p>
+          </div>
+        ) : (
+          <div className="px-1">
+            <Datos>
+              <Dato nombre="Última vez">{haceCuanto(dias)}</Dato>
+              {metros != null ? (
+                <Dato nombre="Distancia">{textoDistancia(metros)}</Dato>
+              ) : (
+                veces != null && <Dato nombre="Este año">{veces === 0 ? 'Ninguna' : veces === 1 ? '1 vez' : `${veces} veces`}</Dato>
+              )}
+              {manzanas != null && <Dato nombre="Manzanas">{manzanas}</Dato>}
+            </Datos>
+            {dias != null && dias > plazo && (
+              <p className="mt-2.5 flex items-center gap-2 text-base">
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-(--naranja)" />
+                Pasó el plazo de {plazoEnTexto(plazo)}.
+              </p>
+            )}
           </div>
         )}
-        <div className="rounded-3xl bg-tarjeta p-4">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
-            <dt className="text-suave">Tipo</dt>
-            <dd className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="inline-block size-3.5 shrink-0 rounded-full"
-                style={{ background: territorio.tipo_color ?? COLOR_SIN_TIPO }}
+
+        {!personal && historial && <CuandoSeTrabajo trabajos={historial.trabajos} />}
+
+        {donde && comoLlegar && (
+          <div>
+            <h3 className="mb-2 px-1 titulo-parte">Punto de encuentro</h3>
+            <Lista>
+              <Renglon
+                icono="lugar"
+                color="naranja"
+                titulo={donde.nombre}
+                detalle={encuentro ? `Se juntan ${diaEnFrase(salida!.fecha)} a las ${horaSinCero(salida!.hora)}` : 'El recomendado para este territorio'}
+                href={comoLlegar}
               />
-              {territorio.tipo ?? 'Sin tipo'}
-            </dd>
-            <dt className="text-suave">Última vez</dt>
-            <dd>{territorio.ultima_vez ? `${fechaLarga(territorio.ultima_vez)} (${haceCuanto(dias!)})` : 'Todavía no hay salidas registradas'}</dd>
-          </dl>
-          {territorio.ultima_vez && haceMucho && (
-            <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-              Hace más de {plazoEnTexto(plazo)} que no se trabaja.
-            </p>
-          )}
-          {auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado' && territorio.id > 0 && (
-            <div className="mt-3">
+            </Lista>
+          </div>
+        )}
+
+        <HistorialTerritorio historial={historial} error={error} />
+
+        {esEncargado && !personal && territorio.id > 0 && (
+          <Lista>
+            <RenglonAccion icono="cuenta" to={`/salidas?ver=personales&territorio=${territorio.numero}`}>
+              Darlo como territorio personal
+            </RenglonAccion>
+            <li className="px-4 py-2.5" style={{ '--sangria': '16px' } as CSSProperties}>
               <PlazoTerritorio territorioId={territorio.id} dias={plazo} onCambio={onPlazo} />
-            </div>
-          )}
-          <HistorialTerritorio key={`${territorio.id}-${personal?.fecha_entrega ?? ''}`} territorioId={territorio.id} />
-        </div>
+            </li>
+          </Lista>
+        )}
       </div>
+      {devolviendo && personal && <Devolver personal={personal} onCerrar={() => setDevolviendo(false)} onDevuelto={onDevuelto} />}
     </section>
+  )
+}
+
+/** Los doce meses de este año, con los que se trabajó pintados. */
+function CuandoSeTrabajo({ trabajos }: { trabajos: Trabajo[] }) {
+  const hoy = hoyLocal()
+  const meses = new Set(trabajos.filter((t) => t.fecha.startsWith(hoy.slice(0, 4))).map((t) => Number(t.fecha.slice(5, 7)) - 1))
+  return (
+    <div className="rounded-3xl bg-tarjeta px-4 pt-3.5 pb-3">
+      <h3 className="text-[1.0625rem] font-semibold compu:text-base">Cuándo se trabajó este año</h3>
+      <ol aria-label="Meses en que se trabajó este año" className="mt-3 grid grid-cols-12 gap-[5px]">
+        {Array.from('EFMAMJJASOND').map((letra, i) => {
+          const futuro = i > Number(hoy.slice(5, 7)) - 1
+          return (
+            <li key={i} className="text-center text-xs font-medium text-suave">
+              <span aria-hidden="true" className={`mb-1 block h-[34px] rounded-[9px] ${meses.has(i) ? 'bg-(--azul)' : futuro ? 'border border-borde' : 'bg-relieve'}`} />
+              <span aria-hidden="true">{letra}</span>
+              {meses.has(i) && <span className="sr-only">{new Date(2026, i, 1).toLocaleDateString('es-AR', { month: 'long' })}</span>}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+function Devolver({ personal, onCerrar, onDevuelto }: { personal: TerritorioPersonal; onCerrar: () => void; onDevuelto: () => Promise<void> | void }) {
+  const { client } = useAuth()
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+
+  async function devolver() {
+    setOcupado(true)
+    setError('')
+    try {
+      await devolverPersonal(client, personal.numero, hoyLocal())
+      await onDevuelto()
+      onCerrar()
+    } catch (err) {
+      setError(textoDeError(err))
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <Dialogo titulo={`¿${personal.publicador} devolvió el ${personal.numero}?`} confirmar ancho="chico" onCerrar={onCerrar}>
+      <p className="mb-5 text-lg">Queda libre desde hoy y se puede volver a usar en las salidas. En el historial queda quién lo tuvo.</p>
+      {error && <Mensaje ok={false}>{error}</Mensaje>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={ocupado} onClick={() => void devolver()} className={`${botonPrincipal} flex-1`}>
+          Sí, lo devolvió hoy
+        </button>
+        <button type="button" disabled={ocupado} onClick={onCerrar} className={boton}>
+          No
+        </button>
+      </div>
+    </Dialogo>
   )
 }
 
@@ -87,11 +235,12 @@ function fechaLarga(fecha: string) {
   return new Date(a, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-function haceCuanto(dias: number) {
-  if (dias <= 0) return 'hoy'
-  if (dias === 1) return 'ayer'
-  if (dias < 60) return `hace ${dias} días`
-  return `hace ${Math.floor(dias / 30)} meses`
+function haceCuanto(dias: number | null) {
+  if (dias == null) return 'Sin registro'
+  if (dias <= 0) return 'Hoy'
+  if (dias === 1) return 'Ayer'
+  if (dias < 60) return `Hace ${dias} días`
+  return `Hace ${Math.floor(dias / 30)} meses`
 }
 
 function plazoEnTexto(dias: number) {

@@ -1,10 +1,8 @@
 import { Dialogo } from '../Dialogo'
 import type { Territorio } from '../mapa/territorios'
-import { boton, botonPrincipal } from '../salidas/estilos'
+import { aviso, boton, botonPrincipal } from '../salidas/estilos'
 import { diasEntre, hoyLocal } from '../salidas/salidas'
 import { alternativas, textoReciente, type Reciente, type Uso } from './historial'
-
-const caja = 'rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200'
 
 /** Avisa qué territorios se trabajaron hace poco y ofrece cambiarlos por otros. No bloquea. */
 export function AvisoRecientes({
@@ -27,7 +25,7 @@ export function AvisoRecientes({
 }) {
   if (recientes.length === 0) return null
   return (
-    <ul aria-label="Territorios trabajados hace poco" className={`${caja} flex flex-col gap-3`}>
+    <ul aria-label="Territorios trabajados hace poco" className={`${aviso} flex flex-col gap-3`}>
       {recientes.map((r) => {
         const otros = alternativas(r.numero, fecha, hora, territorios, usos, excluidos)
         const tipo = territorios.find((t) => t.numero === r.numero)?.tipo
@@ -46,9 +44,9 @@ export function AvisoRecientes({
                       type="button"
                       onClick={() => onReemplazar(r.numero, t.numero)}
                       aria-label={`Usar el ${t.numero} en lugar del ${r.numero}`}
-                      className={`${boton} border-amber-700 hover:bg-amber-200 dark:border-amber-600 dark:hover:bg-amber-900`}
+                      className="min-h-11 rounded-[14px] bg-black/8 px-4 text-base font-medium hover:bg-black/14 dark:bg-white/14 dark:hover:bg-white/22"
                     >
-                      <strong>{t.numero}</strong> · {haceCuanto(t.ultima_vez)}
+                      <strong>{t.numero}</strong>, {haceCuanto(t.ultima_vez)}
                     </button>
                   ))}
                 </div>

@@ -23,7 +23,7 @@ export function BarrasMeses({ cantidades, elegido, onElegir }: { cantidades: num
           >
             {n > 0 && <span className="tabular-nums">{n}</span>}
             <span
-              className={`w-full max-w-7 rounded-t bg-(--calor-2) ${elegido != null && !activo ? 'opacity-35' : ''}`}
+              className={`w-full max-w-7 rounded-t-md bg-(--azul) ${elegido != null && !activo ? 'opacity-35' : ''}`}
               style={{ height: n === 0 ? 1 : `${Math.max(3, (n / maximo) * 72)}%` }}
             />
             <span className={`pt-1 ${activo ? 'font-bold' : 'text-suave'}`}>{MESES[i].slice(0, 1)}</span>
@@ -70,7 +70,7 @@ export function BarrasNombres({
                 <span className="tabular-nums">{cantidad}</span>
               </span>
               <span
-                className={`block h-2 min-w-1 rounded-r-sm bg-(--calor-2) ${elegido && !activo ? 'opacity-35' : ''}`}
+                className={`block h-2 min-w-1 rounded-full bg-(--azul) ${elegido && !activo ? 'opacity-35' : ''}`}
                 style={{ width: `${(cantidad / maximo) * 100}%` }}
               />
             </button>
@@ -78,7 +78,7 @@ export function BarrasNombres({
         })}
       </div>
       {datos.length > PRIMEROS && (
-        <button type="button" onClick={() => setTodos(!todos)} className="min-h-11 text-base underline">
+        <button type="button" onClick={() => setTodos(!todos)} className="min-h-11 text-base font-semibold text-enlace">
           {todos ? 'Ver menos' : `Ver los ${datos.length}`}
         </button>
       )}

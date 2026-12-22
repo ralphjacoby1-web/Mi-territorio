@@ -255,7 +255,7 @@ export function FormularioSalida({
           </button>
           {modo === 'lugar' && !punto && <p className="text-base text-suave">Tocá el mapa donde se juntan, o tocá un punto que ya esté.</p>}
           {punto && (
-            <div className="flex flex-col gap-2 rounded-xl border border-control p-3">
+            <div className="flex flex-col gap-2 rounded-2xl border border-control p-3">
               <label className={etiqueta}>
                 Nombre del lugar
                 <input value={nombreLugar} onChange={(e) => setNombreLugar(e.target.value)} placeholder="Ej.: Casa de los Gómez" className={campo} />
@@ -278,7 +278,7 @@ export function FormularioSalida({
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-lg font-medium">Territorios</legend>
-          <p className="text-base text-suave">Tocalos en el mapa para sumarlos o sacarlos. Los naranjas ya están tomados ese día. Los rojos son personales y no se pueden usar.</p>
+          <p className="text-base text-suave">Tocalos en el mapa para sumarlos o sacarlos. Los que tienen un círculo gris ya están tomados ese día. Los rojos son personales y no se pueden usar.</p>
           {numeros.length > 0 ? (
             <ul className="flex flex-wrap gap-2" aria-label="Territorios de la salida">
               {numeros.map((n) => (
@@ -312,7 +312,7 @@ export function FormularioSalida({
             </button>
           </div>
           {avisos.length > 0 && (
-            <ul className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <ul className="rounded-[17px] bg-(--aviso) px-4 py-2.5 text-base text-(--sobre-aviso)">
               {avisos.map((a) => (
                 <li key={a}>{a}</li>
               ))}
@@ -333,7 +333,7 @@ export function FormularioSalida({
           <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(null, true)} onRevisar={() => setPreguntando('')} />
         )}
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-peligro">
             {error}
           </p>
         )}
@@ -367,7 +367,7 @@ export function FormularioSalida({
           marcandoPunto={modo === 'lugar'}
           onMarcarPunto={(lat, lng) => setPunto({ lat, lng })}
           puntoNuevo={punto}
-          className="h-[60vh] min-h-[380px] w-full rounded-2xl"
+          className="h-[60vh] min-h-[380px] w-full overflow-hidden rounded-3xl"
         />
       </div>
     </form>

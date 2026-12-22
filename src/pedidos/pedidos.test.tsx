@@ -89,21 +89,21 @@ describe('pedir territorio extra (conductor)', () => {
   it('pide uno de los sugeridos, sin los entregados, y lo puede cancelar', async () => {
     const user = userEvent.setup()
     const { rpc, pedidos } = abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, entregados: [30] })
-    await user.click(await screen.findByRole('button', { name: 'Pedir territorio extra' }))
+    await user.click(await screen.findByRole('button', { name: 'Pedir otro territorio' }))
     expect(await screen.findByRole('button', { name: 'Pedir el 4' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pedir el 3' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Pedir el 2' }))
     expect(rpc).toHaveBeenCalledWith('pedir_territorio_extra', { p_salida: 1, p_numero: 2 })
-    expect(await screen.findByText(/esperando respuesta/)).toBeInTheDocument()
+    expect(await screen.findByText('Esperando respuesta')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancelar el pedido del 2' }))
-    await vi.waitFor(() => expect(screen.queryByText(/esperando respuesta/)).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByText('Esperando respuesta')).not.toBeInTheDocument())
     expect(pedidos).toHaveLength(0)
   })
 
   it('muestra el error de la base si el número no existe', async () => {
     const user = userEvent.setup()
     abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email })
-    await user.click(await screen.findByRole('button', { name: 'Pedir territorio extra' }))
+    await user.click(await screen.findByRole('button', { name: 'Pedir otro territorio' }))
     await user.type(await screen.findByLabelText('Otro número'), '99')
     await user.click(screen.getByRole('button', { name: 'Pedir' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No hay un territorio 99.')
@@ -112,11 +112,11 @@ describe('pedir territorio extra (conductor)', () => {
   it('cuando se lo aprueban, aparece solo en la salida', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { client } = abrir('/mis-salidas', { cuentas: [conductor], sesionDe: conductor.email, pedidos: [pedido] })
-    await screen.findByText(/esperando respuesta/)
+    await screen.findByText('Esperando respuesta')
     await client.rpc('responder_pedido_extra', { p_id: 9, p_aprobar: true })
     await act(() => vi.advanceTimersByTimeAsync(31_000))
-    expect(await screen.findByText('aprobado ✓')).toBeInTheDocument()
-    expect(await screen.findByText('1, 2')).toBeInTheDocument()
+    expect(await screen.findByText('Aprobado')).toBeInTheDocument()
+    expect(await screen.findByText('1 y 2')).toBeInTheDocument()
   })
 })
 
@@ -144,7 +144,7 @@ describe('responder pedidos (encargado)', () => {
     await user.type(screen.getByLabelText('Motivo (si querés)'), 'Lo tiene otro grupo')
     await user.click(screen.getByRole('button', { name: 'Rechazar el pedido' }))
     expect(rpc).toHaveBeenCalledWith('responder_pedido_extra', { p_id: 9, p_aprobar: false, p_motivo: 'Lo tiene otro grupo' })
-    expect(await screen.findByText(/rechazado \(Lo tiene otro grupo\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Rechazado para el .*: Lo tiene otro grupo$/)).toBeInTheDocument()
   })
 
   it('el conductor no entra a la pantalla de pedidos', async () => {

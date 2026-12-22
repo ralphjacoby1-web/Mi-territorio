@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/auth-context'
+import { Icono } from '../Iconos'
 import { boton, campo } from '../salidas/estilos'
 import { crearGrupo, textoDeError, type Grupo } from '../salidas/salidas'
 import { grupoCorto, ordenarGrupos } from './planilla'
 
-const chico = 'min-h-11 min-w-11 rounded-full border px-3 text-base font-medium'
-const apagado = `${chico} border-control hover:bg-relieve`
-const prendido = `${chico} border-primario bg-primario text-sobre-primario`
+const chico = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[14px] px-3.5 text-base font-semibold'
+const apagado = `${chico} bg-relieve hover:bg-(--relieve-fuerte)`
+const prendido = `${chico} bg-primario text-sobre-primario`
 
 /** Toda la congregación, o los grupos que se toquen. */
 export function SelectorGrupos({
@@ -66,8 +67,9 @@ export function SelectorGrupos({
         )
       })}
       {nombre === null ? (
-        <button type="button" onClick={() => setNombre('')} className={`${apagado} border-dashed`}>
-          + Grupo nuevo
+        <button type="button" onClick={() => setNombre('')} className={`${apagado} text-enlace`}>
+          <Icono de="mas" className="size-4" grosor={2.8} />
+          Grupo nuevo
         </button>
       ) : (
         <div className="flex w-full flex-wrap gap-2">
@@ -101,7 +103,7 @@ export function SelectorGrupos({
         </div>
       )}
       {error && (
-        <p role="alert" className="w-full text-base text-red-700 dark:text-red-400">
+        <p role="alert" className="w-full text-base text-peligro">
           {error}
         </p>
       )}

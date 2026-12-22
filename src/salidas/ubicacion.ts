@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Lugar } from './salidas'
 
 /** Dónde está el celular, con su margen de error en metros. */
@@ -15,9 +15,11 @@ export type Ubicacion = {
 const SIN_PERMISO = 'La app no tiene permiso para ver tu ubicación. Activalo en los permisos del navegador para esta página y probá de nuevo.'
 const SIN_SENAL = 'Todavía no se encuentra tu ubicación. Fijate que el GPS esté prendido; al aire libre anda mejor.'
 
+export const UBICACION_APAGADA: Ubicacion = { estado: 'apagada', posicion: null, error: '', activar: () => {}, apagar: () => {} }
+
 /**
- * Sigue la ubicación del celular mientras la pantalla está abierta. No se guarda ni se manda a ningún lado.
- * El permiso se pide al tocar el botón; si ya estaba dado, arranca sola.
+ * Sigue la ubicación del celular mientras la app está abierta. No se guarda ni se manda a ningún lado.
+ * El permiso se pide recién al activarla.
  */
 export function useUbicacion(): Ubicacion {
   const [estado, setEstado] = useState<Ubicacion['estado']>('apagada')
@@ -64,25 +66,27 @@ export function useUbicacion(): Ubicacion {
     )
   }, [apagar])
 
-  useEffect(() => {
-    let vigente = true
-    navigator.permissions
-      ?.query({ name: 'geolocation' })
-      .then((p) => {
-        if (vigente && p.state === 'granted') activar()
-      })
-      .catch(() => {})
-    return () => {
-      vigente = false
-      frenar()
-    }
-  }, [activar, frenar])
+  useEffect(() => frenar, [frenar])
 
-  return { estado, posicion, error, activar, apagar }
+  return useMemo(() => ({ estado, posicion, error, activar, apagar }), [estado, posicion, error, activar, apagar])
+}
+
+/** Si ya había dado permiso, la activa. Devuelve cómo arrepentirse. */
+export function arrancarSiHayPermiso(activar: () => void): () => void {
+  let vigente = true
+  navigator.permissions
+    ?.query({ name: 'geolocation' })
+    .then((p) => {
+      if (vigente && p.state === 'granted') activar()
+    })
+    .catch(() => {})
+  return () => {
+    vigente = false
+  }
 }
 
 /** Abre Google Maps con el recorrido hasta el lugar, desde donde esté el celular. Null si el lugar no tiene punto. */
-export function enlaceComoLlegar(lugar: Lugar | null): string | null {
+export function enlaceComoLlegar(lugar: Pick<Lugar, 'lat' | 'lng'> | null): string | null {
   if (lugar?.lat == null || lugar.lng == null) return null
   return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: `${lugar.lat},${lugar.lng}` })}`
 }

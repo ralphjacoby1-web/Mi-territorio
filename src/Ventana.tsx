@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useCompu } from './compu'
+import { Icono } from './Iconos'
 
 export type Medida = 'angosta' | 'ancha'
 
 const ANCHOS: Record<Medida, string> = {
-  angosta: 'compu:w-[min(620px,calc(100vw-var(--menu-costado)-24px))]',
-  ancha: 'compu:w-[min(1080px,calc(100vw-var(--menu-costado)-24px))]',
+  angosta: 'compu:w-[min(452px,calc(100vw-var(--menu-costado)-32px))]',
+  ancha: 'compu:w-[min(1080px,calc(100vw-var(--menu-costado)-32px))]',
 }
 /** Lo que siempre queda a la vista de una ventana que se arrastra. */
 const VISIBLE = 80
 
-/** Una pantalla abierta encima del mapa. Se cierra con la cruz y en la compu se arrastra desde el título. */
+/**
+ * Una pantalla abierta encima del mapa, que se sigue viendo atrás. En el celular es una hoja que sube desde abajo,
+ * con el menú flotando encima; en la compu, un panel al lado del menú que se arrastra desde el título.
+ */
 export function Ventana({ titulo, medida = 'angosta', children }: { titulo: string; medida?: Medida; children: ReactNode }) {
   const ventana = useRef<HTMLDivElement>(null)
   const compu = useCompu()
@@ -50,37 +54,29 @@ export function Ventana({ titulo, medida = 'angosta', children }: { titulo: stri
 
   return (
     <>
-      {/* Atenúa el mapa: mientras hay una ventana abierta, no se toca. */}
-      <div aria-hidden="true" className="fixed inset-0 z-[790] bg-black/20 dark:bg-black/45" />
+      {/* En el celular lo que asoma del mapa no se toca: sería fácil perder lo que se está haciendo. */}
+      {!compu && <div aria-hidden="true" className="fixed inset-0 z-[790]" />}
       <div
         ref={ventana}
         role="dialog"
         aria-label={titulo}
         tabIndex={-1}
-        className={`ventana fixed inset-x-2 top-2 z-[800] flex h-[calc(100dvh-var(--menu-abajo)-20px)] flex-col overflow-hidden rounded-[2rem] border border-(--vidrio-borde) bg-(--ventana) shadow-2xl backdrop-blur-2xl outline-none compu:inset-x-auto compu:top-3 compu:right-3 compu:h-auto compu:min-h-[min(560px,calc(100dvh-24px))] compu:max-h-[calc(100dvh-24px)] ${ANCHOS[medida]}`}
-        style={pos ? { left: pos.x, top: pos.y, right: 'auto' } : undefined}
+        className={`ventana vidrio sobre-vidrio manija fixed inset-x-2 top-11 bottom-2 z-[800] flex flex-col overflow-hidden rounded-[38px] pt-2 outline-none compu:inset-x-auto compu:top-4 compu:bottom-4 compu:left-[calc(var(--menu-costado)+16px)] compu:rounded-[32px] compu:pt-0 ${ANCHOS[medida]}`}
+        style={pos ? { left: pos.x, top: pos.y, bottom: 'auto', height: 'calc(100dvh - 32px)' } : undefined}
       >
         <header
-          className="flex shrink-0 items-center gap-3 pt-3 pr-3 pb-1 pl-5 select-none sm:pl-6 compu:cursor-move compu:touch-none"
+          className="flex shrink-0 items-center gap-3 pt-2 pr-4 pb-3 pl-5 select-none compu:cursor-move compu:touch-none compu:pt-5 compu:pl-6"
           onPointerDown={empezar}
           onPointerMove={mover}
           onPointerUp={soltar}
           onPointerCancel={soltar}
         >
-          <h1 className="min-w-0 flex-1 text-2xl leading-tight font-normal tracking-tight sm:text-3xl">{titulo}</h1>
-          <Link
-            to="/"
-            aria-label="Cerrar la ventana"
-            title="Cerrar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-tarjeta outline-none hover:bg-relieve focus-visible:ring-2 focus-visible:ring-primario"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="m6 6 12 12M18 6 6 18" />
-            </svg>
+          <h1 className="min-w-0 flex-1 titulo-pantalla">{titulo}</h1>
+          <Link to="/" aria-label="Cerrar la ventana" title="Cerrar" className="redondo-gris">
+            <Icono de="cruz" className="size-[21px]" grosor={2.6} />
           </Link>
         </header>
-        {/* Adentro no hay menú que esquivar. */}
-        <div className="ventana-contenido min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-4 sm:px-6 sm:pb-6">{children}</div>
+        <div className="ventana-contenido min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-0.5 pb-[calc(var(--menu-abajo)+16px)] compu:px-[18px] compu:pb-[18px]">{children}</div>
       </div>
     </>
   )

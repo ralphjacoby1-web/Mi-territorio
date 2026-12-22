@@ -1,20 +1,24 @@
+import { estaHecha } from './avance'
 import type { TerritorioEnSalida } from './useAvance'
 import { useAvance } from './useAvance'
 
-/** Cuántas cuadras se hicieron y cuántas faltan, por territorio. */
+/** Cuántas manzanas se hicieron en cada territorio. */
 export function Resumen({ territorios }: { territorios: TerritorioEnSalida[] }) {
   return (
-    <ul aria-label="Resumen de cuadras" className="flex flex-col gap-2">
+    <ul aria-label="Resumen por territorio" className="flex flex-col gap-3">
       {territorios.map(({ territorio, total, hechas, manzanas }) => {
-        const faltan = total - hechas.size
-        const listas = manzanas.filter((m) => m.cuadras.every((c) => hechas.has(`${m.clave}/${c.clave}`))).length
+        const enteras = manzanas.filter((m) => estaHecha(m, hechas))
+        const sueltas = hechas.size - enteras.reduce((n, m) => n + m.cuadras.length, 0)
         return (
           <li key={territorio.id} className="text-lg">
-            <span className="font-semibold">Territorio {territorio.numero}:</span>{' '}
-            {faltan === 0 ? 'completo ✓' : `${hechas.size} de ${total} cuadras hechas, ${faltan === 1 ? 'falta 1' : `faltan ${faltan}`}`}
-            {faltan > 0 && <span className="text-suave"> ({listas} de {manzanas.length} manzanas completas)</span>}
-            <span className="mt-1 block h-2 overflow-hidden rounded-full bg-relieve">
-              <span className="block h-full bg-green-600" style={{ width: `${total ? (100 * hechas.size) / total : 0}%` }} />
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="font-semibold">Territorio {territorio.numero}</span>{' '}
+              <span className="text-suave">
+                {total > 0 && hechas.size === total ? 'Completo' : `${enteras.length} de ${manzanas.length} manzanas${sueltas > 0 ? ` y ${sueltas} ${sueltas === 1 ? 'cuadra' : 'cuadras'}` : ''}`}
+              </span>
+            </span>
+            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-(--relieve-fuerte)">
+              <span className="block h-full rounded-full bg-(--hecha)" style={{ width: `${total ? (100 * hechas.size) / total : 0}%` }} />
             </span>
           </li>
         )
@@ -29,7 +33,7 @@ export function ResumenAlCerrar({ salidaId, fecha }: { salidaId: number; fecha: 
   if (!territorios.some((t) => t.hechas.size > 0)) return null
   return (
     <div>
-      <p className="mb-1 text-lg font-medium">Lo que se marcó en el mapa</p>
+      <p className="mb-1 text-base font-semibold">Lo que se marcó en el mapa</p>
       <Resumen territorios={territorios} />
       {sinMandar > 0 && <p className="mt-2 text-base">Todavía hay marcas sin mandar. Esperá a tener internet antes de cerrar.</p>}
     </div>

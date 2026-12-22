@@ -106,10 +106,10 @@ describe('Ubicación en vivo', () => {
 
     gps.mover(-37.109, -56.86)
     expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-yo', '-37.109,-56.86')
-    expect(screen.getByText(/Estás a 1 km de Salón/)).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('Distancia1 km')
     gps.mover(-37.102, -56.86)
     expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-yo', '-37.102,-56.86')
-    expect(screen.getByText(/Estás a 220 m de Salón/)).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('Distancia220 m')
 
     unmount()
     expect(gps.clearWatch).toHaveBeenCalledWith(33)
@@ -138,7 +138,7 @@ describe('Cambiar el lugar de encuentro', () => {
   it('elige otro lugar de la lista', async () => {
     const user = userEvent.setup()
     const { salidas } = abrir('/mis-salidas', { ...comoJuan, salidas: [salida] })
-    await user.click(await screen.findByRole('button', { name: 'Cambiar el lugar' }))
+    await user.click(await screen.findByRole('button', { name: 'Cambiar el lugar de encuentro' }))
     const form = await screen.findByRole('form', { name: 'Cambiar el lugar de encuentro' })
     expect(within(form).getByRole('button', { name: 'Guardar el cambio' })).toBeDisabled()
     await user.selectOptions(within(form).getByLabelText('Lugar de encuentro'), '8')
@@ -151,7 +151,7 @@ describe('Cambiar el lugar de encuentro', () => {
   it('marca un lugar nuevo en el mapa', async () => {
     const user = userEvent.setup()
     const { rpc, salidas } = abrir('/mis-salidas', { ...comoJuan, salidas: [salida] })
-    await user.click(await screen.findByRole('button', { name: 'Cambiar el lugar' }))
+    await user.click(await screen.findByRole('button', { name: 'Cambiar el lugar de encuentro' }))
     await user.click(await screen.findByRole('button', { name: 'Tocar el mapa' }))
     await user.click(screen.getByRole('button', { name: 'Guardar el cambio' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Escribí un nombre')
@@ -165,7 +165,7 @@ describe('Cambiar el lugar de encuentro', () => {
   it('si la salida pasó a otro conductor lo dice, y al reintentar no repite el lugar nuevo', async () => {
     const user = userEvent.setup()
     const { salidas, lugares: guardados } = abrir('/mis-salidas', { ...comoJuan, salidas: [salida] })
-    await user.click(await screen.findByRole('button', { name: 'Cambiar el lugar' }))
+    await user.click(await screen.findByRole('button', { name: 'Cambiar el lugar de encuentro' }))
     await user.click(await screen.findByRole('button', { name: 'Tocar el mapa' }))
     await user.type(screen.getByLabelText('Nombre del lugar nuevo'), 'Kiosco')
     salidas[0] = { ...salidas[0], conductor_id: 'u-luis' }
@@ -177,13 +177,13 @@ describe('Cambiar el lugar de encuentro', () => {
 
   it('no se ofrece en una salida cerrada', async () => {
     abrir('/mis-salidas', { ...comoJuan, salidas: [{ ...salida, fecha: hoyLocal(), cerrada: true }] })
-    expect(await screen.findByText('Cerrada ✓')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cambiar el lugar' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Cerrada')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cambiar el lugar de encuentro' })).not.toBeInTheDocument()
   })
 
   it('no se ofrece en una salida por teléfono', async () => {
     abrir('/mis-salidas', { ...comoJuan, salidas: [{ ...salida, lugar: null, por_telefono: true }] })
     await screen.findByRole('article')
-    expect(screen.queryByRole('button', { name: 'Cambiar el lugar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cambiar el lugar de encuentro' })).not.toBeInTheDocument()
   })
 })

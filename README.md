@@ -121,13 +121,24 @@ El archivo exportado también guarda el tipo de cada territorio.
 
 **Tipos de territorio.** Cada congregación arma los suyos. En el modo edición, la pestaña **Tipos**
 deja crear, renombrar, cambiar de color y borrar tipos; con **Asignar** se toca cada territorio en el
-mapa para ponerle ese tipo. También se puede elegir el tipo al editar un territorio. Fuera del modo
-edición, el mapa se puede filtrar y pintar por tipo.
+mapa para ponerle ese tipo. También se puede elegir el tipo al editar un territorio.
 
-**Ficha.** Al tocar un territorio aparece su ficha: número, tipo y la última vez que se trabajó
-(avisa si pasaron más de 4 meses).
+**Vistas del mapa.** El mapa se puede mirar de cuatro formas. Siempre arranca en **Normal**.
+- **Tipos:** cada territorio con el color de su tipo. Tocando un tipo se ven solo esos.
+- **Semana:** los territorios que salen esta semana o la que viene.
+- **Calor:** cuánto hace que no se trabaja cada uno, con los mismos colores que Reportes. Con la barra de abajo se ve
+  cómo estaba en cualquier semana del último año. Los que no tienen ninguna salida registrada quedan sin pintar.
 
-**Territorios personales.** En **Salidas > Territorios personales**, el encargado entrega un territorio escribiendo el
+**Ficha.** Al tocar un territorio aparece su ficha: número, forma, tipo, cuánto hace que no se trabaja (avisa si se pasó
+el plazo), los meses de este año en que se trabajó y el historial. Desde ahí el encargado puede editarlo o, si es
+personal, marcarlo como devuelto.
+
+**Colores y letra.** Están en `src/index.css` como variables, en claro y en oscuro. El estilo es
+parecido al de Apple Maps: hojas de vidrio sobre el mapa, una fila de acciones iguales con el ícono arriba y listas agrupadas.
+Esas piezas están en `src/Piezas.tsx` y todas las pantallas se arman con ellas. El rojo es solo para los territorios
+personales. La pantalla de entrada tiene su propio diseño y no usa estas variables.
+
+**Territorios personales.** En **Salidas > Personales**, el encargado entrega un territorio escribiendo el
 nombre de quien lo recibe. Se guarda solo ese texto: no hay una lista de publicadores. Mientras no se devuelve, toda la
 congregación lo ve en rojo y con el nombre en el mapa, y no se puede usar en ninguna salida ni pedir como territorio extra.
 Uno que ya está en una salida que viene no se entrega hasta sacarlo de ahí. Las entregas quedan en el historial de la ficha
@@ -140,12 +151,12 @@ ni API paga). **Ver dónde estoy** muestra al conductor en el mapa de la salida,
 territorios. La ubicación se usa solo en el celular: no se guarda ni se manda. El navegador la da únicamente con
 https (o en `localhost`).
 
-Con **Cambiar el lugar** el conductor elige otro lugar de la lista o marca uno nuevo en el mapa. El cambio le aparece al
+Con **Cambiar el lugar de encuentro** el conductor elige otro lugar de la lista o marca uno nuevo en el mapa. El cambio le aparece al
 encargado en la bandeja de **Avisos**.
 
 ### Planilla semanal
 
-En **Salidas**, **Agregar salidas de la semana** va día por día con todas las salidas de cada uno; ahí mismo se
+En **Salidas**, **Armar la semana** va día por día con todas las salidas de cada uno; ahí mismo se
 agregan los horarios que se repiten (también están en **Planilla > Horarios fijos**). Cada semana se
 completa entera (conductor, grupos, territorios y lugar de cada salida) y se guarda toda junta: si a
 una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
@@ -180,9 +191,9 @@ Solo para el encargado, con un selector de año:
 
 ### Territorio extra
 
-En **Mis salidas**, el conductor toca **Pedir territorio extra** en su salida. Se le sugieren los más cercanos
+En **Mis salidas**, el conductor toca **Pedir otro territorio** en su salida. Se le sugieren los más cercanos
 a los que ya tiene, sin los entregados en forma personal ni los trabajados hace poco; también puede escribir otro
-número. El encargado responde en **Pedidos de territorio extra**: al aprobar, el territorio se suma a la salida;
+número. El encargado responde en **Pedidos**: al aprobar, el territorio se suma a la salida;
 al rechazar puede poner el motivo. Al conductor le aparece la respuesta en la misma salida. Si la salida se
 cierra antes, los pedidos sin responder se rechazan solos.
 
@@ -200,13 +211,20 @@ La base revisa los plazos todos los días a las 6 de la mañana (`pg_cron`, tare
 que se abre la bandeja. Si el territorio se trabaja o se devuelve, el aviso se va solo. Uno marcado como resuelto no
 vuelve por 30 días. Para ver si la tarea corrió: `select * from cron.job_run_details order by start_time desc limit 5;`
 
-### Cuadras hechas y "No visitar"
+### Marcar manzanas y "No visitar"
 
-Desde el día de la salida, el conductor toca **Marcar cuadras** en **Mis salidas**: tocar una manzana la marca
-entera y, con el mapa cerca, tocar un lado marca solo esa cuadra. Se deshace tocando de nuevo o con **Deshacer**.
-El encargado ve lo mismo desde **Salidas > Ver las cuadras**, y al cerrar la salida aparece el resumen. Si la vez
-anterior el territorio quedó a medias, las cuadras que faltaron salen en naranja. Sin internet se puede seguir
-marcando: queda en el celular y se manda solo. En la misma pantalla se cargan las direcciones a no visitar.
+Desde el día de la salida, el conductor toca **Marcar** en **Mis salidas** (o en la ficha del territorio) y se abre el mapa entero con las
+manzanas que le tocan. Las que hicieron se pintan pasando el dedo:
+
+- Un dedo que empieza sobre una manzana pinta; si empieza afuera, mueve el mapa. Con dos dedos siempre se mueve y se acerca.
+- Un toque marca o borra una sola. Con el mapa cerca, tocar un lado marca solo esa cuadra. La lista de cada territorio hace lo mismo con casilleros.
+- **Deshacer** saca de a una pasada. Seguir pintando desde una ya hecha no la borra (`src/avance/trazo.ts`).
+- Lo que faltó la vez anterior sale en naranja. Sin internet queda en el celular y se manda solo.
+
+**Listo** abre el cierre: qué se completó, qué quedó a medias y qué no se hizo. Si se usó el mapa, los territorios sin
+nada pintado no cuentan como trabajados, salvo que los toquen. No se cierra mientras haya marcas sin mandar, porque la base
+no las acepta en una salida cerrada. El encargado ve lo mismo desde **Salidas > Manzanas**. En la misma pantalla
+están el recorrido a pie y las direcciones a no visitar.
 
 Las manzanas no se cargan a mano: salen de `public/datos/manzanas-norte-pinamar.json` (calles de OpenStreetMap, vía
 Overture Maps), cruzadas en la app con los límites guardados en Supabase. Si se corrige un límite se recalculan solas.
@@ -214,7 +232,7 @@ Ese archivo se arma con `scripts/generar-manzanas.py`. En la base se guarda cada
 
 ### Recorrido a pie
 
-En la pantalla de cuadras, **Ver recorrido** dibuja un camino numerado que pasa por todas las cuadras que faltan y repite
+En la pantalla de marcar, **Recorrido** dibuja un camino numerado que pasa por todas las cuadras que faltan y repite
 lo menos posible, con distancia y tiempo caminando (a unos 4 km/h, sin contar las visitas). Arranca en el lugar de
 encuentro, o en el territorio si queda a más de 1 km; con la ubicación prendida también puede arrancar **Desde donde estoy**.
 Si el territorio quedó a medias, primero va por lo que faltó. Se calcula en el celular (`src/recorrido/recorrido.ts`) con

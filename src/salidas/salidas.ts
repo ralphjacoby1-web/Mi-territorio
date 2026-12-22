@@ -57,6 +57,18 @@ export function horaCorta(hora: string): string {
   return hora.slice(0, 5)
 }
 
+/** "9:30", como se dice. */
+export const horaSinCero = (hora: string) => horaCorta(hora).replace(/^0/, '')
+
+/** Para donde hay poco lugar: "Hoy", o "jue 24 dic". */
+export function fechaCorta(fecha: string, hoy = new Date()): string {
+  if (fecha === hoyLocal(hoy)) return 'Hoy'
+  const [a, m, d] = fecha.split('-').map(Number)
+  const dia = new Date(a, m - 1, d)
+  const palabra = (o: Intl.DateTimeFormatOptions) => dia.toLocaleDateString('es-AR', o).replace('.', '')
+  return `${palabra({ weekday: 'short' })} ${d} ${palabra({ month: 'short' })}`
+}
+
 /** "jueves 24 de diciembre", con "Hoy" o "Mañana" adelante cuando corresponde. */
 export function fechaDeSalida(fecha: string, hoy = new Date()): string {
   const [a, m, d] = fecha.split('-').map(Number)
@@ -68,6 +80,44 @@ export function fechaDeSalida(fecha: string, hoy = new Date()): string {
   if (diferencia === 0) return `Hoy, ${texto}`
   if (diferencia === 1) return `Mañana, ${texto}`
   return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+/** Para el medio de una frase: "hoy", "mañana" o "el jueves 24". */
+export function diaEnFrase(fecha: string, hoy = new Date()): string {
+  const dia = diaCorto(fecha, hoy).toLowerCase()
+  return /\d/.test(dia) ? `el ${dia}` : dia
+}
+
+/** "Hoy", "Mañana", "Ayer" o "Jueves 24". */
+export function diaCorto(fecha: string, hoy = new Date()): string {
+  const cerca = { '-1': 'Ayer', '0': 'Hoy', '1': 'Mañana' }[String(diasEntre(hoyLocal(hoy), fecha))]
+  if (cerca) return cerca
+  const [a, m, d] = fecha.split('-').map(Number)
+  const dia = new Date(a, m - 1, d).toLocaleDateString('es-AR', { weekday: 'long' })
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${d}`
+}
+
+/** "28 de diciembre". */
+export function diaYMes(fecha: string): string {
+  const [a, m, d] = fecha.split('-').map(Number)
+  return new Date(a, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
+}
+
+/** Dónde se juntan, para un renglón. */
+export const dondeEs = (s: Salida) => (s.por_telefono ? 'Por Zoom' : (s.lugar?.nombre ?? 'Sin lugar todavía'))
+
+/** "con el grupo 3", "con los grupos 1 y 2", "con toda la congregación". Vacío si no lleva grupos. */
+export function conQuien(s: Salida): string {
+  if (s.toda_congregacion) return 'con toda la congregación'
+  if (s.grupos.length === 0) return ''
+  const numeros = s.grupos.map((g) => /^grupo (\d+)$/i.exec(g.nombre)?.[1])
+  if (numeros.every(Boolean)) return numeros.length === 1 ? `con el grupo ${numeros[0]}` : `con los grupos ${listaDe(numeros as string[])}`
+  return `con ${listaDe(s.grupos.map((g) => g.nombre))}`
+}
+
+/** "63", "63 y 70", "63, 70 y 71". */
+export function listaDe(cosas: (string | number)[]): string {
+  return cosas.length < 2 ? cosas.join('') : `${cosas.slice(0, -1).join(', ')} y ${cosas[cosas.length - 1]}`
 }
 
 export async function cargarSalidas(
