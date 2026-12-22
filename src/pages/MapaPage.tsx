@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { useNavigate } from 'react-router'
+import { useCompu } from '../compu'
 import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { MapaTerritorios, type ControlMapa, type Edicion, type Herramienta } from '../mapa/MapaTerritorios'
 import { FichaTerritorio } from '../mapa/FichaTerritorio'
 import { PanelFlotante } from '../mapa/PanelFlotante'
 import { TiposTerritorio, type Asignando } from '../mapa/TiposTerritorio'
+import { LeyendaVista, SelectorVista } from '../mapa/VistaMapa'
+import { useVista } from '../mapa/useVista'
+import { pintar, type Pintura } from '../mapa/vistas'
 import {
-  COLOR_SIN_TIPO,
   armarCopia,
   asignarTipo,
   cargarTerritorios,
   cargarTipos,
+  colorDe,
   guardarLimite,
   leerCopia,
   quitarLimite,
@@ -21,7 +25,7 @@ import {
   type Tipo,
 } from '../mapa/territorios'
 import { cargarPersonales, personalesAbiertos, type TerritorioPersonal } from '../salidas/salidas'
-import { boton as botonDialogo, botonPeligro } from '../salidas/estilos'
+import { boton as botonDialogo, botonPeligro, botonPrincipal } from '../salidas/estilos'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; territorios: Territorio[] }
 
@@ -36,15 +40,17 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
   { id: 'borrar-arista', nombre: 'Borrar lados', ayuda: 'Tocá un lado para borrarlo: sus dos vértices se juntan en uno.' },
 ]
 
-const botonChico = 'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
-const botonChicoActivo = 'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
-const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
-const botonPrincipal = 'min-h-11 rounded-full bg-primario px-5 py-2 text-base font-medium text-sobre-primario disabled:opacity-40'
+const botonChico = 'min-h-11 rounded-2xl border border-control/60 px-3 py-1.5 text-base leading-tight font-medium hover:bg-(--vidrio-elegido) disabled:opacity-40'
+const botonChicoActivo = 'pildora min-h-11 rounded-2xl px-3 py-1.5 text-base leading-tight font-medium disabled:opacity-40'
+const campo = 'min-h-11 w-full min-w-0 rounded-2xl border border-control bg-tarjeta px-3 py-1.5 text-base'
+/** Botones redondos de vidrio, al lado del buscador. */
+const redondo = 'vidrio pointer-events-auto flex h-[3.75rem] min-w-[3.75rem] shrink-0 items-center justify-center gap-2.5 rounded-full text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--yo)'
 
 /** El inicio: el mapa a pantalla completa. Queda de fondo (alFrente = false) mientras hay una ventana abierta. */
 export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const auth = useAuth()
   const navegar = useNavigate()
+  const compu = useCompu()
   const esEncargado = auth.estado === 'con-sesion' && auth.perfil.rol === 'encargado'
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [enfocado, setEnfocado] = useState<number | null>(null)
@@ -65,7 +71,8 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const [pestana, setPestana] = useState<'limites' | 'tipos'>('limites')
   const [asignando, setAsignando] = useState<Asignando>(null)
   const [filtroTipo, setFiltroTipo] = useState<'todos' | 'sin' | number>('todos')
-  const [pintarPorTipo, setPintarPorTipo] = useState(false)
+  /** En el celular las vistas se abren con un botón. */
+  const [verVistas, setVerVistas] = useState(false)
 
   const editandoAhora = useRef(false)
   useEffect(() => {
@@ -103,13 +110,31 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const editandoMapa = edicion.tipo !== 'nada'
   const enRojo = useMemo(() => new Map(editandoMapa ? [] : [...abiertos].map(([n, p]) => [n, p.publicador] as const)), [abiertos, editandoMapa])
 
-  const territorios = estado.tipo === 'listo' ? estado.territorios : []
+  const territorios = useMemo(() => (estado.tipo === 'listo' ? estado.territorios : []), [estado])
+  const datosVista = useVista(auth.client, territorios, abiertos, alFrente)
+  const { vista, enSemana, ultimas, fecha } = datosVista
   const visibles =
-    edicion.tipo !== 'nada' || filtroTipo === 'todos'
+    editandoMapa || vista !== 'tipos' || filtroTipo === 'todos'
       ? territorios
       : territorios.filter((t) => (filtroTipo === 'sin' ? t.tipo_id == null : t.tipo_id === filtroTipo))
   const fichaDe = edicion.tipo === 'nada' && enfocado != null ? territorios.find((t) => t.numero === enfocado) : undefined
-  const pintarTipos = edicion.tipo === 'nada' ? pintarPorTipo : edicion.tipo === 'elegir' && pestana === 'tipos'
+  const editandoTipos = edicion.tipo === 'elegir' && pestana === 'tipos'
+  const pintarTerritorio = useCallback(
+    (t: Territorio): Pintura => {
+      const elegido = t.numero === enfocado
+      // Al editar los límites cada uno va de un color distinto, para no confundir los bordes.
+      if (editandoMapa && !editandoTipos) return { relleno: colorDe(t.numero), opacidad: elegido ? 0.35 : 0.16, borde: colorDe(t.numero), grosor: elegido ? 5 : 2 }
+      return pintar(t, {
+        vista: editandoTipos ? 'tipos' : vista,
+        personal: enRojo.has(t.numero),
+        elegido,
+        enSemana: enSemana.has(t.numero),
+        ultima: ultimas?.get(t.numero),
+        fecha,
+      })
+    },
+    [enfocado, editandoMapa, editandoTipos, vista, enRojo, enSemana, ultimas, fecha],
+  )
 
   /** Cambia el tipo de un territorio en la lista que se muestra. */
   function ponerTipoLocal(numero: number, tipo: Tipo | null) {
@@ -156,8 +181,10 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
   }
   const editando = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion : null
 
-  function buscar(e: FormEvent) {
+  function buscar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    // En el celular el teclado taparía la ficha.
+    ;(document.activeElement as HTMLElement | null)?.blur()
     const numero = Number(buscado)
     if (territorios.some((t) => t.numero === numero)) {
       setEnfocado(numero)
@@ -331,7 +358,8 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const botonEditar = esEncargado && estado.tipo === 'listo' && edicion.tipo === 'nada' && (
     <button
       type="button"
-      className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium hover:bg-relieve"
+      aria-label="Editar mapa"
+      className={`${redondo} compu:pr-6 compu:pl-5`}
       onClick={() => {
         if (!alFrente) void navegar('/')
         setEdicion({ tipo: 'elegir' })
@@ -339,7 +367,10 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
         setAviso('')
       }}
     >
-      Editar mapa
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4.5 19.5h4L19.2 8.8a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4.5 15.5zM13.5 6.5l4 4" />
+      </svg>
+      <span className="hidden compu:inline">Editar mapa</span>
     </button>
   )
 
@@ -347,7 +378,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
     <>
       {!conMapa && (
         <div className="px-4 pt-6 compu:pl-[calc(var(--menu-costado)+20px)]">
-          <h1 className="mb-3 text-3xl font-semibold tracking-tight">Mapa de territorios</h1>
+          <h1 className="mb-3 text-3xl font-medium tracking-tight">Mapa de territorios</h1>
           {estado.tipo === 'cargando' && (
             <p role="status" className="text-xl">
               Cargando territorios…
@@ -373,7 +404,8 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
           <div className={`fixed inset-0 bg-fondo ${edicion.tipo === 'nada' ? `mapa-entero ${alFrente && fichaDe ? 'con-ficha' : ''}` : 'z-[1000]'}`}>
             <MapaTerritorios
               territorios={visibles}
-              pintarPorTipo={pintarTipos}
+              pintar={pintarTerritorio}
+              pintado={editandoMapa ? editandoTipos : vista !== 'normal'}
               personales={enRojo}
               enfocado={enfocado}
               onElegir={elegir}
@@ -385,96 +417,75 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
             />
             {/* Con una ventana abierta el mapa queda limpio, así no asoman cuadros por detrás. */}
             {alFrente && edicion.tipo === 'nada' && (
-              <div className="pointer-events-none absolute top-3 right-3 left-[calc(var(--menu-costado)+12px)] z-[600]">
-                <div className="vidrio pointer-events-auto w-full max-w-md rounded-3xl p-3">
-                  <div className="mb-2 flex items-center justify-between gap-3 pl-1">
-                    <div className="min-w-0">
-                      <h1 className="text-lg leading-snug font-semibold">Mapa de territorios</h1>
-                      <p className="text-base leading-snug text-suave">
-                        {territorios.length} {territorios.length === 1 ? 'territorio' : 'territorios'}
-                        {enfocado != null ? ` · viendo el ${enfocado}` : ''}
-                      </p>
-                      {abiertos.size > 0 && (
-                        <p className="flex items-center gap-1.5 text-base leading-snug text-suave">
-                          <span aria-hidden="true" className="inline-block size-3.5 rounded-full bg-red-600" />
-                          {abiertos.size} {abiertos.size === 1 ? 'personal' : 'personales'}
-                        </p>
-                      )}
-                    </div>
-                    {botonEditar}
-                  </div>
-                  <form onSubmit={buscar} className="flex gap-2">
-                    <label htmlFor="buscar-territorio" className="sr-only">
-                      Número de territorio
-                    </label>
-                    <input
-                      id="buscar-territorio"
-                      inputMode="numeric"
-                      placeholder="Número de territorio"
-                      value={buscado}
-                      onChange={(e) => setBuscado(e.target.value)}
-                      className="min-h-11 w-full min-w-0 flex-1 rounded-full border border-control bg-relieve px-4 text-lg"
-                    />
-                    <button type="submit" className={botonPrincipal}>
-                      Ver
-                    </button>
-                    {enfocado != null && (
-                      <button
-                        type="button"
-                        onClick={() => setEnfocado(null)}
-                        className="min-h-11 shrink-0 rounded-full border border-control px-4 text-base font-medium"
-                      >
-                        Ver todos
+              <>
+                <div className="pointer-events-none absolute top-3 right-3 left-[calc(var(--menu-costado)+12px)] z-[600] flex flex-col gap-2.5 compu:top-4 compu:right-auto compu:w-[26rem] compu:left-[calc(var(--menu-costado)+20px)]">
+                  <h1 className="sr-only">Mapa de territorios</h1>
+                  <p className="sr-only">
+                    {territorios.length} {territorios.length === 1 ? 'territorio' : 'territorios'}
+                  </p>
+                  <div className="flex gap-2 compu:w-max">
+                    <form onSubmit={buscar} className="vidrio pointer-events-auto flex h-[3.75rem] min-w-0 flex-1 compu:w-[19rem] items-center gap-1 rounded-full pr-1.5 focus-within:ring-2 focus-within:ring-(--yo)">
+                      <label htmlFor="buscar-territorio" className="sr-only">
+                        Número de territorio
+                      </label>
+                      <input
+                        id="buscar-territorio"
+                        inputMode="numeric"
+                        placeholder="Número de territorio"
+                        value={buscado}
+                        onChange={(e) => {
+                          setBuscado(e.target.value)
+                          setAviso('')
+                        }}
+                        className="h-full min-w-0 flex-1 rounded-full bg-transparent pl-5 text-base outline-none placeholder:text-suave compu:pl-6 compu:text-lg"
+                      />
+                      <button type="submit" aria-label="Ver" title="Ver el territorio" className="pildora flex size-11 shrink-0 items-center justify-center rounded-full compu:size-12">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                          <circle cx="11" cy="11" r="6.5" />
+                          <path d="m16 16 4.5 4.5" />
+                        </svg>
+                      </button>
+                    </form>
+                    {!compu && (
+                      <button type="button" aria-label="Cambiar la vista del mapa" aria-expanded={verVistas} onClick={() => setVerVistas((v) => !v)} className={redondo}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                          <path d="m12 4 8.5 4.5L12 13 3.5 8.5zM4 12.7l8 4.3 8-4.3M4 16.5l8 4.3 8-4.3" />
+                        </svg>
                       </button>
                     )}
-                  </form>
-                  {aviso && <p className="mt-2 px-1 text-base text-red-700 dark:text-red-400">{aviso}</p>}
-                  {tipos.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
-                      <label className="flex min-w-0 items-center gap-2 text-base">
-                        Tipo
-                        <select
-                          value={filtroTipo}
-                          onChange={(e) => {
-                            const v = e.target.value
-                            setFiltroTipo(v === 'todos' || v === 'sin' ? v : Number(v))
-                          }}
-                          className="min-h-11 max-w-36 min-w-0 rounded-full border border-control bg-relieve px-3 text-base"
-                        >
-                          <option value="todos">Todos</option>
-                          {tipos.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.nombre}
-                            </option>
-                          ))}
-                          <option value="sin">Sin tipo</option>
-                        </select>
-                      </label>
-                      <label className="flex min-h-11 items-center gap-2 text-base">
-                        <input type="checkbox" className="size-5" checked={pintarPorTipo} onChange={(e) => setPintarPorTipo(e.target.checked)} />
-                        Pintar por tipo
-                      </label>
-                      {pintarPorTipo && (
-                        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-base" aria-label="Colores de cada tipo">
-                          {[...tipos, { id: 0, nombre: 'Sin tipo', color: COLOR_SIN_TIPO }].map((t) => (
-                            <li key={t.id} className="flex items-center gap-1.5">
-                              <span aria-hidden="true" className="inline-block size-3.5 rounded-full" style={{ background: t.color }} />
-                              {t.nombre}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                    {botonEditar}
+                  </div>
+                  {aviso && (
+                    <p role="alert" className="vidrio pointer-events-auto self-start rounded-full px-5 py-2.5 text-base font-medium">
+                      {aviso}
+                    </p>
                   )}
-                  {filtroTipo !== 'todos' && visibles.length === 0 && <p className="mt-2 px-1 text-base">No hay territorios de ese tipo.</p>}
+                  {!compu && verVistas && (
+                    <SelectorVista
+                      vista={vista}
+                      onElegir={(v) => {
+                        datosVista.elegir(v)
+                        setVerVistas(false)
+                      }}
+                      className="pointer-events-auto"
+                    />
+                  )}
+                  {/* En el celular no entra junto con la ficha. */}
+                  {(compu || (!fichaDe && !verVistas)) && <LeyendaVista datos={datosVista} tipos={tipos} filtro={filtroTipo} onFiltro={setFiltroTipo} />}
                 </div>
-              </div>
+                {compu && (
+                  <SelectorVista vista={vista} onElegir={datosVista.elegir} className="absolute bottom-4 left-[calc(var(--menu-costado)+20px)] z-[600] w-[26rem]" />
+                )}
+              </>
             )}
             {alFrente && fichaDe && (
               <FichaTerritorio
+                key={`${fichaDe.id}-${abiertos.get(fichaDe.numero)?.fecha_entrega ?? ''}`}
                 territorio={fichaDe}
                 personal={abiertos.get(fichaDe.numero)}
                 onCerrar={() => setEnfocado(null)}
+                onEditar={() => empezarAEditar(fichaDe.numero)}
+                onDevuelto={async () => setPersonales(await cargarPersonales(auth.client))}
                 onPlazo={(dias) =>
                   setEstado((e) =>
                     e.tipo === 'listo' ? { ...e, territorios: e.territorios.map((t) => (t.id === fichaDe.id ? { ...t, plazo_aviso_dias: dias } : t)) } : e,

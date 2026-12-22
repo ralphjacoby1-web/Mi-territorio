@@ -20,7 +20,7 @@ export function TarjetaSalida({
       aria-label={`Salida de las ${horaCorta(salida.hora)}`}
       className={`${tarjeta} ${elegida ? 'contraste' : ''}`}
     >
-      <p className="text-xl font-semibold">
+      <p className="font-titulo text-2xl leading-tight font-medium tracking-tight">
         {horaCorta(salida.hora)}
         {mostrarConductor && <span className="font-semibold"> · {salida.conductor}</span>}
       </p>

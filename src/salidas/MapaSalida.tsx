@@ -6,14 +6,13 @@ import { personalesAbiertos, type Lugar, type TerritorioPersonal } from './salid
 import type { Posicion } from './ubicacion'
 import { COLOR_PERSONAL, acomodarNumeros, crearMapa, estaEnElMapa, ponerCartel } from '../mapa/crear'
 
-export const COLOR_ELEGIDO = '#7c3aed'
-const COLOR_LIBRE = '#64748b'
 const COLOR_OCUPADO = '#d97706'
-const COLOR_YO = '#2563eb'
+const COLOR_YO = 'var(--yo)'
+const LIBRE = { color: 'var(--territorio-borde)', fillColor: 'var(--territorio)', weight: 1.2, fillOpacity: 1, dashArray: undefined }
 
 type Props = {
   territorios: Territorio[]
-  /** Números de los territorios elegidos (se pintan en violeta). */
+  /** Números de los territorios elegidos (se pintan en negro). */
   seleccionados: number[]
   /** Números de territorios que ya están tomados en otra salida: se pintan en naranja. */
   ocupados?: number[]
@@ -52,7 +51,7 @@ export function MapaSalida({
   acercarALoElegido = false,
   yo = null,
   centrarEnYo = 0,
-  className = 'h-[55vh] min-h-[360px] w-full rounded-2xl',
+  className = 'h-[55vh] min-h-[360px] w-full rounded-[1.875rem]',
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
@@ -90,7 +89,7 @@ export function MapaSalida({
     const grupo = L.featureGroup()
     capas.current.clear()
     for (const t of territorios) {
-      const capa = L.polygon(anillo(t.limite), { color: COLOR_LIBRE, weight: 1.5, fillOpacity: 0.08 })
+      const capa = L.polygon(anillo(t.limite), { ...LIBRE, className: 'territorio' })
       ponerCartel(capa, t.numero)
       capa.on('click', () => {
         if (!llamadas.current.marcandoPunto) llamadas.current.onTocarTerritorio?.(t.numero)
@@ -124,15 +123,18 @@ export function MapaSalida({
     const deQuien = new Map(nombres)
     for (const [numero, capa] of capas.current) {
       ponerCartel(capa, numero, deQuien.get(numero))
+      const trazo = capa.getElement()
+      trazo?.classList.toggle('elegido', elegidos.has(numero))
+      trazo?.classList.toggle('personal', deQuien.has(numero))
       if (elegidos.has(numero)) {
-        capa.setStyle({ color: COLOR_ELEGIDO, fillColor: COLOR_ELEGIDO, weight: 4, fillOpacity: 0.35, dashArray: undefined })
+        capa.setStyle({ color: 'var(--primario)', fillColor: 'var(--primario)', weight: 4, fillOpacity: 0.88, dashArray: undefined })
         capa.bringToFront()
       } else if (deQuien.has(numero)) {
-        capa.setStyle({ color: COLOR_PERSONAL, fillColor: COLOR_PERSONAL, weight: 2, fillOpacity: 0.42, dashArray: undefined })
+        capa.setStyle({ color: COLOR_PERSONAL, fillColor: COLOR_PERSONAL, weight: 2, fillOpacity: 0.75, dashArray: undefined })
       } else if (tomados.has(numero)) {
         capa.setStyle({ color: COLOR_OCUPADO, fillColor: COLOR_OCUPADO, weight: 2, fillOpacity: 0.15, dashArray: '6 4' })
       } else {
-        capa.setStyle({ color: COLOR_LIBRE, fillColor: COLOR_LIBRE, weight: 1.5, fillOpacity: 0.08, dashArray: undefined })
+        capa.setStyle(LIBRE)
       }
     }
     const m = mapa.current
@@ -158,8 +160,8 @@ export function MapaSalida({
       const marca = L.circleMarker([l.lat, l.lng], {
         radius: elegido ? 11 : 7,
         color: '#ffffff',
-        weight: 2,
-        fillColor: elegido ? '#dc2626' : '#1f2937',
+        weight: elegido ? 4 : 2,
+        fillColor: elegido ? '#0c0c0f' : '#54565e',
         fillOpacity: 1,
         bubblingMouseEvents: false,
       })
@@ -171,8 +173,8 @@ export function MapaSalida({
       L.circleMarker([puntoNuevo.lat, puntoNuevo.lng], {
         radius: 11,
         color: '#ffffff',
-        weight: 2,
-        fillColor: '#dc2626',
+        weight: 4,
+        fillColor: '#0c0c0f',
         fillOpacity: 1,
         bubblingMouseEvents: false,
       })

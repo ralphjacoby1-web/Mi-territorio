@@ -208,7 +208,7 @@ export function EditorSemana({
       </nav>
 
       <section aria-label={actual.nombre} className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
+        <h2 className="font-titulo text-2xl leading-tight font-medium tracking-tight">{fechaDeSalida(sumarDias(lunes, dia - 1))}</h2>
         {actual.filas.length === 0 && (
           <p className="text-lg">
             {nueva ? 'Este día no tiene salidas. Si hay, agregá el horario; si no, seguí con el próximo día.' : 'Este día no tiene salidas.'}
@@ -454,7 +454,7 @@ function EditorFila({
   return (
     <article aria-label={`Salida del ${fechaDeSalida(fila.fecha)} a las ${fila.hora || 'sin hora'}`} className={`${tarjeta} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-bold">
+        <h3 className="font-titulo text-2xl leading-tight font-medium tracking-tight">
           {fila.hora || 'Sin hora'} · {quienes(fila, grupos)}
           {fila.telefono && ' · Por teléfono'}
         </h3>
@@ -463,7 +463,7 @@ function EditorFila({
         </button>
       </div>
       {abierta && (
-        <div className="flex flex-col gap-3 rounded-xl bg-relieve p-3">
+        <div className="flex flex-col gap-3 rounded-2xl bg-relieve p-3">
           <label className={`${etiqueta} max-w-44`}>
             Hora de esta semana
             <input type="time" value={fila.hora} onChange={(e) => onCambiar({ hora: e.target.value })} className={campo} />
@@ -551,7 +551,7 @@ function EditorFila({
                 onMarcarPunto={(lat, lng) => setPunto({ lat, lng })}
                 puntoNuevo={punto}
                 acercarALoElegido
-                className="h-[45vh] min-h-[300px] w-full rounded-2xl"
+                className="h-[45vh] min-h-[300px] w-full rounded-[1.875rem]"
               />
               {punto ? (
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -575,14 +575,14 @@ function EditorFila({
         </>
       )}
       {!fila.telefono && bloqueados.length > 0 && (
-        <ul role="alert" className="rounded-xl bg-red-100 px-3 py-2 text-base text-red-900 dark:bg-red-950 dark:text-red-200">
+        <ul role="alert" className="rounded-2xl bg-red-100 px-4 py-2.5 text-base text-red-900 dark:bg-red-950 dark:text-red-200">
           {bloqueados.map((n) => (
             <li key={n}>{textoBloqueado(abiertos.get(n)!)}</li>
           ))}
         </ul>
       )}
       {!fila.telefono && (inexistentes.length > 0 || avisos.length > 0) && (
-        <ul className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <ul className="rounded-2xl bg-amber-100 px-4 py-2.5 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {inexistentes.map((n) => (
             <li key={n}>No hay un territorio {n}.</li>
           ))}

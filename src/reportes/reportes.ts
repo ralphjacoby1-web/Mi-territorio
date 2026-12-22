@@ -130,7 +130,8 @@ function finDeMes(anio: number, mes: number): string {
   return new Date(Date.UTC(anio, mes, 0)).toISOString().slice(0, 10)
 }
 
-function ultimasVeces(registros: Registro[], hasta: string): Map<number, string> {
+/** Por número, la última vez que se trabajó cada territorio hasta esa fecha. */
+export function ultimasVeces(registros: Registro[], hasta: string): Map<number, string> {
   const ultimas = new Map<number, string>()
   for (const r of registros) if (r.fecha <= hasta && r.fecha > (ultimas.get(r.numero) ?? '')) ultimas.set(r.numero, r.fecha)
   return ultimas

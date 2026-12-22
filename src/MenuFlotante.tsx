@@ -15,7 +15,7 @@ const MAXIMO_CON_NOMBRE = 3
 
 const foco = 'outline-none focus-visible:ring-2 focus-visible:ring-primario'
 const redondo = `group relative flex h-12 w-full flex-col items-center justify-center rounded-full hover:bg-(--vidrio-elegido) compu:size-12 ${foco}`
-const fila = `flex min-h-12 w-full items-center gap-3 rounded-full px-3 text-left text-base font-medium hover:bg-(--vidrio-elegido) ${foco}`
+const fila = `flex min-h-11 w-full compu:min-h-12 items-center gap-3 rounded-full px-3 text-left text-base font-medium hover:bg-(--vidrio-elegido) ${foco}`
 
 function leerExpandido() {
   try {

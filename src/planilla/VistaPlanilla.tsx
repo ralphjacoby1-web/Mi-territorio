@@ -76,7 +76,7 @@ export function VistaPlanilla({ lunes, salidas, grupos }: { lunes: string; salid
         </p>
       )}
       {sueltas.length > 0 && (
-        <p className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="mb-3 rounded-2xl bg-amber-100 px-4 py-2.5 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           No {sueltas.length === 1 ? 'aparece 1 salida suelta que está incompleta' : `aparecen ${sueltas.length} salidas sueltas que están incompletas`}.{' '}
           <Link to="/salidas" className="underline">
             Ver en Salidas
