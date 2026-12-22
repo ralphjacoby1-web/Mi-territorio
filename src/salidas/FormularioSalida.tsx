@@ -19,10 +19,8 @@ import {
 import { boton, botonActivo, botonPrincipal, campo, etiqueta } from './estilos'
 
 type Props = {
-  /** La salida a cambiar, o null para una nueva. */
-  salida: Salida | null
-  /** Fecha con la que arranca una salida nueva. */
-  fechaInicial: string
+  /** La salida a cambiar. Las nuevas se crean por semana, en la planilla. */
+  salida: Salida
   territorios: Territorio[]
   lugares: Lugar[]
   grupos: Grupo[]
@@ -40,7 +38,6 @@ type ModoMapa = 'territorios' | 'lugar'
 
 export function FormularioSalida({
   salida,
-  fechaInicial,
   territorios,
   lugares,
   grupos,
@@ -53,12 +50,12 @@ export function FormularioSalida({
   onCancelar,
 }: Props) {
   const auth = useAuth()
-  const [fecha, setFecha] = useState(salida?.fecha ?? fechaInicial)
-  const [hora, setHora] = useState(salida ? horaCorta(salida.hora) : '09:30')
-  const [conductorId, setConductorId] = useState(salida?.conductor_id ?? '')
-  const [lugarId, setLugarId] = useState<number | null>(salida?.lugar?.id ?? null)
-  const [elegidosGrupos, setElegidosGrupos] = useState<number[]>(salida?.grupos.map((g) => g.id) ?? [])
-  const [numeros, setNumeros] = useState<number[]>(salida?.territorios.map((t) => t.numero) ?? [])
+  const [fecha, setFecha] = useState(salida.fecha)
+  const [hora, setHora] = useState(horaCorta(salida.hora))
+  const [conductorId, setConductorId] = useState(salida.conductor_id ?? '')
+  const [lugarId, setLugarId] = useState<number | null>(salida.lugar?.id ?? null)
+  const [elegidosGrupos, setElegidosGrupos] = useState<number[]>(salida.grupos.map((g) => g.id))
+  const [numeros, setNumeros] = useState<number[]>(salida.territorios.map((t) => t.numero))
   const [modo, setModo] = useState<ModoMapa>('territorios')
   const [punto, setPunto] = useState<{ lat: number; lng: number } | null>(null)
   const [nombreLugar, setNombreLugar] = useState('')
@@ -70,7 +67,7 @@ export function FormularioSalida({
   const [preguntando, setPreguntando] = useState('')
   const [error, setError] = useState('')
 
-  const delDia = otras.filter((o) => o.fecha === fecha && o.id !== salida?.id)
+  const delDia = otras.filter((o) => o.fecha === fecha && o.id !== salida.id)
   const enOtraSalida = new Map<number, Salida>()
   for (const o of delDia) for (const t of o.territorios) enOtraSalida.set(t.numero, o)
   const personalPorNumero = new Map(personales.filter((p) => !p.fecha_devolucion).map((p) => [p.numero, p]))
@@ -83,10 +80,10 @@ export function FormularioSalida({
     return lista
   })
 
-  const usos = usosDe(otras.filter((o) => o.id !== salida?.id))
+  const usos = usosDe(otras.filter((o) => o.id !== salida.id))
   const recientes = recientesDe(numeros, fecha, hora, usos)
   // Lo que ya estaba así en la salida guardada no se vuelve a preguntar.
-  const mismoMomento = salida != null && salida.fecha === fecha && franjaDe(salida.hora) === franjaDe(hora || salida.hora)
+  const mismoMomento = salida.fecha === fecha && franjaDe(salida.hora) === franjaDe(hora || salida.hora)
   const porConfirmar = recientes.filter((r) => !(mismoMomento && salida.territorios.some((t) => t.numero === r.numero))).map((r) => textoReciente(r, fecha))
 
   function tocarTerritorio(numero: number) {
@@ -149,7 +146,7 @@ export function FormularioSalida({
     try {
       const ids = numeros.map((n) => territorios.find((t) => t.numero === n)?.id).filter((x): x is number => x != null)
       const id = await guardarSalida(auth.client, {
-        id: salida?.id ?? null,
+        id: salida.id,
         fecha,
         hora,
         conductorId,
@@ -169,7 +166,7 @@ export function FormularioSalida({
   return (
     <form
       onSubmit={(e: FormEvent) => void guardar(e)}
-      aria-label={salida ? 'Cambiar la salida' : 'Nueva salida'}
+      aria-label="Cambiar la salida"
       className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]"
     >
       <div className="flex flex-col gap-4">
@@ -336,7 +333,7 @@ export function FormularioSalida({
         )}
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={guardando} className={botonPrincipal}>
-            {guardando ? 'Guardando…' : salida ? 'Guardar cambios' : 'Crear salida'}
+            {guardando ? 'Guardando…' : 'Guardar cambios'}
           </button>
           <button type="button" onClick={onCancelar} className={boton}>
             Cancelar

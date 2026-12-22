@@ -27,7 +27,7 @@ export type Salida = {
 }
 
 export type DatosSalida = {
-  id: number | null
+  id: number
   fecha: string
   hora: string
   conductorId: string

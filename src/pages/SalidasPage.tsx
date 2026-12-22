@@ -41,7 +41,7 @@ type Datos = {
   publicadores: Publicador[]
 }
 
-type Vista = { tipo: 'lista' } | { tipo: 'formulario'; salida: Salida | null }
+type Vista = { tipo: 'lista' } | { tipo: 'formulario'; salida: Salida }
 
 /** Pantalla del encargado: armar las salidas y entregar territorios personales. */
 export function SalidasPage() {
@@ -151,10 +151,9 @@ export function SalidasPage() {
       )}
 
       {vista.tipo === 'formulario' && (
-        <Dialogo titulo={vista.salida ? 'Cambiar la salida' : 'Nueva salida'} ancho="grande" onCerrar={() => setVista({ tipo: 'lista' })}>
+        <Dialogo titulo="Cambiar la salida" ancho="grande" onCerrar={() => setVista({ tipo: 'lista' })}>
           <FormularioSalida
             salida={vista.salida}
-            fechaInicial={hoyLocal()}
             territorios={datos.territorios}
             lugares={datos.lugares}
             grupos={datos.grupos}
@@ -165,10 +164,9 @@ export function SalidasPage() {
             onGrupoNuevo={(g) => setDatos((d) => (d ? { ...d, grupos: [...d.grupos, g].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
             onCancelar={() => setVista({ tipo: 'lista' })}
             onGuardada={() => {
-              const eraNueva = vista.salida == null
               void recargarSalidas().then(() => {
                 setVista({ tipo: 'lista' })
-                setMensaje({ ok: true, texto: eraNueva ? 'Se creó la salida.' : 'Se guardaron los cambios.' })
+                setMensaje({ ok: true, texto: 'Se guardaron los cambios.' })
               })
             }}
           />
@@ -181,16 +179,6 @@ export function SalidasPage() {
             <Link to={`/planilla?semana=${semanaPorArmar(datos.salidas)}`} className={`${botonPrincipal} inline-flex items-center`}>
               Agregar salidas de la semana
             </Link>
-            <button
-              type="button"
-              className={boton}
-              onClick={() => {
-                setMensaje(null)
-                setVista({ tipo: 'formulario', salida: null })
-              }}
-            >
-              Una salida suelta
-            </button>
             <label className="flex items-center gap-2 text-lg">
               <input
                 type="checkbox"
