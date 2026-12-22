@@ -3,11 +3,12 @@ import { Dialogo } from '../Dialogo'
 import { Lista, Mensaje, Renglon, RenglonAccion } from '../Piezas'
 import { useAuth } from '../auth/auth-context'
 import { DIAS_MISMA_FRANJA, textoReciente, usoReciente, usosDe, type Uso } from '../historial/historial'
+import { textoCercania } from '../mapa/cercania'
 import type { Territorio } from '../mapa/territorios'
 import { sumarDias } from '../planilla/planilla'
 import { aviso, boton, botonPrincipal, campo, etiqueta } from '../salidas/estilos'
 import { cargarSalidas, textoDeError, type Salida } from '../salidas/salidas'
-import { cancelarPedido, cargarEntregados, cargarPedidos, pedirTerritorio, sugerencias, textoCercania, type Pedido } from './pedidos'
+import { cancelarPedido, cargarEntregados, cargarPedidos, pedirTerritorio, sugerencias, type Pedido } from './pedidos'
 
 /** Cada cuánto se fija si respondieron, mientras hay un pedido esperando. */
 const ESPERA_MS = 30_000

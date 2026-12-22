@@ -293,6 +293,40 @@ describe('Mapa de territorios', () => {
     expect(screen.queryByRole('region', { name: /Ficha/ })).not.toBeInTheDocument()
   })
 
+  it('a quien sale hoy lo espera su salida, y al cerrarla queda el mapa', async () => {
+    const hoy = { ...salidaCon(5, hoyLocal(), [1, 2]), conductor_id: 'u-juan', lugar: { id: 1, nombre: 'Plaza', direccion: null, lat: -37.1, lng: -56.87 } }
+    const ajena = salidaCon(6, hoyLocal(), [1])
+    abrir({ cuentas: [conductor], sesionDe: conductor.email, territorios, salidas: [ajena, hoy] })
+    const user = userEvent.setup()
+    const hoja = await screen.findByRole('region', { name: 'Tu salida de hoy' })
+    expect(within(hoja).getByRole('heading', { level: 2 })).toHaveTextContent(/a las 9:30$/)
+    expect(within(hoja).getByText('Plaza, con toda la congregación')).toBeInTheDocument()
+    expect(within(hoja).getByRole('link', { name: 'Empezar a marcar manzanas' })).toHaveAttribute('href', `/salida/${hoyLocal()}/5`)
+    // El 2 está más cerca de la plaza.
+    expect(within(hoja).getAllByRole('listitem').map((l) => l.textContent)).toEqual([expect.stringMatching(/^2Territorio 2/), expect.stringMatching(/^1Territorio 1/)])
+
+    // Tocar uno abre su ficha en lugar de la hoja; al cerrarla, vuelve.
+    await user.click(within(hoja).getByRole('button', { name: /Territorio 2/ }))
+    expect(await screen.findByRole('region', { name: 'Ficha del territorio 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tu salida de hoy' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cerrar la ficha' }))
+    await user.click(within(await screen.findByRole('region', { name: 'Tu salida de hoy' })).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('region', { name: 'Tu salida de hoy' })).not.toBeInTheDocument()
+  })
+
+  it('sin una salida abierta para hoy no aparece ninguna hoja', async () => {
+    const mia = { conductor_id: 'u-juan' }
+    abrir({
+      cuentas: [conductor],
+      sesionDe: conductor.email,
+      territorios,
+      salidas: [{ ...salidaCon(5, hoyLocal(), [1]), ...mia, cerrada: true }, { ...salidaCon(6, sumarDias(hoyLocal(), 1), [2]), ...mia }],
+    })
+    await screen.findByTestId('mapa')
+    await waitFor(() => expect(screen.getByTestId('mapa')).toHaveTextContent('1,2'))
+    expect(screen.queryByRole('region', { name: 'Tu salida de hoy' })).not.toBeInTheDocument()
+  })
+
   it('la vista de la semana pinta los territorios que salen, y la de calor cuánto espera cada uno', async () => {
     const hoy = hoyLocal()
     abrir({

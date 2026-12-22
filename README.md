@@ -144,6 +144,13 @@ congregación lo ve en rojo y con el nombre en el mapa, y no se puede usar en ni
 Uno que ya está en una salida que viene no se entrega hasta sacarlo de ahí. Las entregas quedan en el historial de la ficha
 (las ya devueltas las ve solo el encargado).
 
+### La salida de hoy
+
+A quien conduce una salida hoy, al entrar lo espera una hoja sobre el mapa: la hora, dónde se juntan y en qué orden conviene
+hacer los territorios. Primero va el que quedó a medias la vez anterior; si no hay, el más cercano al punto de encuentro, y
+después siempre el más cercano al anterior (`src/salidas/orden.ts`). Desde ahí se empieza a marcar o se abre **Cómo llegar**.
+Si la cierra, no vuelve a aparecer hasta la próxima vez que abra la app. Sin internet usa la última salida guardada.
+
 ### Cómo llegar y lugar de encuentro
 
 En **Mis salidas**, **Cómo llegar** abre Google Maps con el recorrido hasta el lugar de encuentro (no usa clave
