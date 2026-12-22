@@ -35,8 +35,8 @@ export function colorDe(numero: number): string {
   return COLORES[numero % COLORES.length]
 }
 
-/** Colores que se ofrecen al crear un tipo. El rojo no está: es el de los territorios personales. */
-export const COLORES_TIPO = ['#16a34a', '#2563eb', '#475569', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777']
+/** Colores que se ofrecen al crear un tipo (después se puede elegir cualquiera). */
+export const COLORES_TIPO = ['#16a34a', '#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777']
 
 export async function cargarTipos(client: SupabaseClient): Promise<Tipo[]> {
   const { data, error } = await client.from('tipos_territorio').select('id, nombre, color').order('nombre')

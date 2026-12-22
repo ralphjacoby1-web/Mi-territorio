@@ -104,7 +104,7 @@ export function CongregacionPage() {
       )}
       {personas && (
         <>
-          {auth.perfil.congregacion && <h2 className="font-titulo text-2xl leading-tight font-medium tracking-tight">{auth.perfil.congregacion.nombre}</h2>}
+          {auth.perfil.congregacion && <h2 className="text-xl font-semibold">{auth.perfil.congregacion.nombre}</h2>}
           <p className="mb-4 text-lg text-suave">
             {contar(grupos.length, 'grupo', 'grupos')} · {contar(personas.length, 'persona', 'personas')} con usuario
           </p>
@@ -122,7 +122,7 @@ export function CongregacionPage() {
               return (
                 <section key={g.id} aria-label={g.nombre} className={tarjeta}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="min-w-0 flex-1 basis-40 font-titulo text-2xl leading-tight font-medium tracking-tight break-words">
+                    <h3 className="min-w-0 flex-1 basis-40 text-xl font-semibold break-words">
                       {g.nombre} <span className="font-normal text-suave">({gente.length})</span>
                     </h3>
                     <button type="button" aria-label={`Cambiar el nombre de ${g.nombre}`} onClick={() => setAbierto({ que: 'nombre', grupo: g })} className={boton}>
@@ -138,7 +138,7 @@ export function CongregacionPage() {
             })}
             {sinGrupo.length > 0 && (
               <section aria-label="Sin grupo" className={tarjeta}>
-                <h3 className="font-titulo text-2xl leading-tight font-medium tracking-tight">
+                <h3 className="text-xl font-semibold">
                   Sin grupo <span className="font-normal text-suave">({sinGrupo.length})</span>
                 </h3>
                 {grupos.length === 0 && <p className="mt-1 text-lg text-suave">Agregá los grupos y después elegí el de cada uno.</p>}

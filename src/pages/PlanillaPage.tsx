@@ -171,7 +171,7 @@ export function PlanillaPage() {
             <button type="button" disabled={lunes <= primero} onClick={() => irA(sumarDias(lunes, -7))} className={boton} aria-label="Semana anterior">
               ←
             </button>
-            <h2 className="order-first w-full font-titulo text-2xl leading-tight font-medium tracking-tight sm:order-none sm:w-auto">Semana del {rangoSemana(lunes)}</h2>
+            <h2 className="order-first w-full text-xl font-bold sm:order-none sm:w-auto">Semana del {rangoSemana(lunes)}</h2>
             <button type="button" onClick={() => irA(sumarDias(lunes, 7))} className={boton} aria-label="Semana siguiente">
               →
             </button>
@@ -271,7 +271,7 @@ function PlanillaArmada({
   if (incompletas.length > 0)
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert" className="font-titulo text-2xl leading-tight font-medium tracking-tight">
+        <p role="alert" className="text-xl font-semibold">
           La planilla no se puede sacar todavía: hay salidas incompletas.
         </p>
         <ul className="list-disc pl-6 text-lg">

@@ -121,20 +121,11 @@ El archivo exportado también guarda el tipo de cada territorio.
 
 **Tipos de territorio.** Cada congregación arma los suyos. En el modo edición, la pestaña **Tipos**
 deja crear, renombrar, cambiar de color y borrar tipos; con **Asignar** se toca cada territorio en el
-mapa para ponerle ese tipo. También se puede elegir el tipo al editar un territorio.
+mapa para ponerle ese tipo. También se puede elegir el tipo al editar un territorio. Fuera del modo
+edición, el mapa se puede filtrar y pintar por tipo.
 
-**Vistas del mapa.** El mapa se puede mirar de cuatro formas. Siempre arranca en **Normal**.
-- **Tipos:** cada territorio con el color de su tipo. Tocando un tipo se ven solo esos.
-- **Semana:** los territorios que salen esta semana o la que viene.
-- **Calor:** cuánto hace que no se trabaja cada uno, con los mismos colores que Reportes. Con la barra de abajo se ve
-  cómo estaba en cualquier semana del último año. Los que no tienen ninguna salida registrada quedan sin pintar.
-
-**Ficha.** Al tocar un territorio aparece su ficha: número, forma, tipo, cuánto hace que no se trabaja (avisa si se pasó
-el plazo), los meses de este año en que se trabajó y el historial. Desde ahí el encargado puede editarlo o, si es
-personal, marcarlo como devuelto.
-
-**Colores y letra.** Están en `src/index.css` como variables, en claro y en oscuro. El rojo es solo para los territorios
-personales. La pantalla de entrada tiene su propio diseño y no usa estas variables.
+**Ficha.** Al tocar un territorio aparece su ficha: número, tipo y la última vez que se trabajó
+(avisa si pasaron más de 4 meses).
 
 **Territorios personales.** En **Salidas > Territorios personales**, el encargado entrega un territorio escribiendo el
 nombre de quien lo recibe. Se guarda solo ese texto: no hay una lista de publicadores. Mientras no se devuelve, toda la

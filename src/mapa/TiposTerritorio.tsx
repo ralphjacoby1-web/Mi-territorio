@@ -7,8 +7,8 @@ import { COLORES_TIPO, COLOR_SIN_TIPO, borrarTipo, crearTipo, editarTipo, type T
 /** A qué tipo se le asignan los territorios que se tocan en el mapa (null = sacarles el tipo). */
 export type Asignando = { tipo: Tipo | null } | null
 
-const boton = 'min-h-11 rounded-2xl border border-control/60 px-3 py-1.5 text-base leading-tight font-medium hover:bg-(--vidrio-elegido) disabled:opacity-40'
-const botonActivo = 'pildora min-h-11 rounded-2xl px-3 py-1.5 text-base leading-tight font-medium disabled:opacity-40'
+const boton = 'min-h-10 rounded-xl border border-control px-2 py-1.5 text-sm font-medium disabled:opacity-40'
+const botonActivo = 'min-h-10 rounded-xl bg-primario px-2 py-1.5 text-sm font-medium text-sobre-primario disabled:opacity-40'
 const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
 
 type Props = {

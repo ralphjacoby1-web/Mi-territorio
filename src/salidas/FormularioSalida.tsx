@@ -255,7 +255,7 @@ export function FormularioSalida({
           </button>
           {modo === 'lugar' && !punto && <p className="text-base text-suave">Tocá el mapa donde se juntan, o tocá un punto que ya esté.</p>}
           {punto && (
-            <div className="flex flex-col gap-2 rounded-2xl border border-control p-3">
+            <div className="flex flex-col gap-2 rounded-xl border border-control p-3">
               <label className={etiqueta}>
                 Nombre del lugar
                 <input value={nombreLugar} onChange={(e) => setNombreLugar(e.target.value)} placeholder="Ej.: Casa de los Gómez" className={campo} />
@@ -312,7 +312,7 @@ export function FormularioSalida({
             </button>
           </div>
           {avisos.length > 0 && (
-            <ul className="rounded-2xl bg-amber-100 px-4 py-2.5 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <ul className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               {avisos.map((a) => (
                 <li key={a}>{a}</li>
               ))}
@@ -367,7 +367,7 @@ export function FormularioSalida({
           marcandoPunto={modo === 'lugar'}
           onMarcarPunto={(lat, lng) => setPunto({ lat, lng })}
           puntoNuevo={punto}
-          className="h-[60vh] min-h-[380px] w-full rounded-[1.875rem]"
+          className="h-[60vh] min-h-[380px] w-full rounded-2xl"
         />
       </div>
     </form>

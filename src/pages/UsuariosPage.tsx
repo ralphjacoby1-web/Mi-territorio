@@ -53,7 +53,7 @@ export function UsuariosPage() {
   const seccion = (titulo: string, lista: Usuario[]) =>
     lista.length > 0 && (
       <section aria-label={titulo} className="mb-7">
-        <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">
+        <h2 className="mb-2 text-xl font-semibold">
           {titulo} <span className="font-normal text-suave">({lista.length})</span>
         </h2>
         <ul className="flex flex-col gap-3">

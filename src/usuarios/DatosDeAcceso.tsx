@@ -22,7 +22,7 @@ export function DatosDeAcceso({ acceso, onCerrar }: { acceso: Acceso; onCerrar: 
   return (
     <Dialogo titulo={acceso.nuevo ? `Se creó el usuario de ${acceso.nombre}` : `${acceso.nombre} ya tiene contraseña nueva`} onCerrar={onCerrar}>
       <p className="text-lg">Pasale estos datos ahora: la contraseña no se puede volver a ver.</p>
-      <p className="my-3 rounded-2xl bg-relieve p-3 text-lg break-words whitespace-pre-line">{mensaje}</p>
+      <p className="my-3 rounded-xl bg-relieve p-3 text-lg break-words whitespace-pre-line">{mensaje}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void copiar()} className={botonPrincipal}>
           Copiar mensaje
