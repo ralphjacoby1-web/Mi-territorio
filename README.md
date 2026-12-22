@@ -233,8 +233,9 @@ Ese archivo se arma con `scripts/generar-manzanas.py`. En la base se guarda cada
 ### Recorrido a pie
 
 En la pantalla de marcar, **Recorrido** dibuja una vuelta que pasa por todas las cuadras que faltan, termina donde
-empieza y repite lo menos posible. Se sigue con las flechas del mapa; lo punteado es solo de paso. Muestra la distancia y
-el tiempo caminando (a unos 4 km/h, sin contar las visitas). Sale del lugar de encuentro y vuelve ahí, o arranca en el
+empieza y repite lo menos posible. Se sigue con las flechas del mapa, que cambian de color desde donde arranca hasta donde
+termina (hay una referencia arriba del mapa); lo punteado es solo de paso. Muestra la distancia y el tiempo caminando (a
+unos 4 km/h, sin contar las visitas). Sale del lugar de encuentro y vuelve ahí, o arranca en el
 territorio si queda a más de 1 km; con la ubicación prendida también puede arrancar **Desde donde estoy**. Se calcula en
 el celular (`src/recorrido/recorrido.ts`) con las mismas calles de las manzanas: no usa OpenRouteService ni ninguna
 clave, y anda sin internet.

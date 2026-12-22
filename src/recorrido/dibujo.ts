@@ -4,9 +4,10 @@ import type { Trecho } from './recorrido'
 export type Pixel = { x: number; y: number }
 
 export type Dibujo = {
-  lineas: { puntos: Pixel[]; dePaso: boolean }[]
-  /** Hacia dónde se camina: cada una es el contorno de la flecha. */
-  flechas: Pixel[][]
+  /** Una por cuadra. `avance` es cuánto se lleva caminado: 0 al arrancar, 1 al terminar. */
+  lineas: { puntos: Pixel[]; dePaso: boolean; avance: number }[]
+  /** Hacia dónde se camina, con el contorno de cada flecha. */
+  flechas: { contorno: Pixel[]; avance: number }[]
 }
 
 /** Lo que se abre de la calle cada pasada, si se pasa dos veces. */
@@ -28,14 +29,16 @@ export function dibujar(trechos: Trecho[], aPixel: (p: Trecho['linea'][number]) 
   })
 
   const lineas: Dibujo['lineas'] = []
-  const flechas: Pixel[][] = []
+  const flechas: Dibujo['flechas'] = []
+  const total = rectos.reduce((s, r) => s + r.largo, 0) || 1
+  let caminado = 0
   let desdeUltima = Infinity
   rectos.forEach((r, i) => {
     const sigue = rectos[(i + 1) % rectos.length]
     const puntos = [...r.puntos, ...doblar(r.puntos, sigue.puntos, Math.max(r.saca, sigue.saca))]
-    const ultima = lineas[lineas.length - 1]
-    if (ultima?.dePaso === r.dePaso) ultima.puntos.push(...puntos)
-    else lineas.push({ puntos: ultima ? [ultima.puntos[ultima.puntos.length - 1], ...puntos] : puntos, dePaso: r.dePaso })
+    const antes = caminado
+    caminado += r.largo
+    lineas.push({ puntos, dePaso: r.dePaso, avance: (antes + r.largo / 2) / total })
 
     desdeUltima += r.largo
     if (desdeUltima < FLECHAS_JUNTAS * tamano) return
@@ -44,7 +47,10 @@ export function dibujar(trechos: Trecho[], aPixel: (p: Trecho['linea'][number]) 
     const largo = largoDe(r.puntos)
     // Donde se pasa dos veces, las flechas de una y otra pasada no quedan a la par.
     const corrida = r.lado === 0 ? 0.5 : r.lado === 1 ? 0.3 : 0.7
-    for (let k = 0; k < cuantas; k++) flechas.push(flecha(r.puntos, ((k + corrida) / cuantas) * largo, tamano))
+    for (let k = 0; k < cuantas; k++) {
+      const parte = (k + corrida) / cuantas
+      flechas.push({ contorno: flecha(r.puntos, parte * largo, tamano), avance: (antes + parte * r.largo) / total })
+    }
   })
   return { lineas, flechas }
 }

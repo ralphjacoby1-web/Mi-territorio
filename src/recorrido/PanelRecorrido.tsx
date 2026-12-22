@@ -73,7 +73,7 @@ export function PanelRecorrido({
       {actual && elegido && (
         <>
           <p className="my-2.5 px-1 text-base text-suave">
-            Seguí las flechas: la vuelta termina donde empieza. Por donde la línea es punteada solo se pasa. El tiempo es sin contar las visitas.
+            Seguí las flechas: arrancan en turquesa, pasan por el violeta y terminan en rosa, en el mismo lugar. Por donde la línea es punteada solo se pasa. El tiempo es sin contar las visitas.
           </p>
           <Desplegable titulo="Paso a paso">
             <ol aria-label="Paso a paso" className="px-1 text-base">

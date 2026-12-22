@@ -71,7 +71,10 @@
   --hecha: #30b955;
   /* Acá estás vos. */
   --yo: #0a7aff;
-  --recorrido: #a24fd1;
+  /* El recorrido a pie cambia de color desde donde arranca hasta donde termina. */
+  --recorrido-inicio: #00a3b4;
+  --recorrido-medio: #7a45e0;
+  --recorrido-fin: #d4148a;
   /* Por dónde va el dedo. */
   --estela: rgb(10 90 220 / 0.4);
   /* Cuánto hace que no se trabaja un territorio, del más reciente al que más espera, y la letra que va encima. */
@@ -125,7 +128,9 @@
   --manzana: rgb(255 255 255 / 0.12);
   --manzana-borde: rgb(207 228 255 / 0.7);
   --hecha: #30d158;
-  --recorrido: #d79bff;
+  --recorrido-inicio: #35dbe6;
+  --recorrido-medio: #ab86ff;
+  --recorrido-fin: #ff6cc4;
   --estela: rgb(255 255 255 / 0.55);
   --yo: #3d9bff;
   --calor-0: #52606f;

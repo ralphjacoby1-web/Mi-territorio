@@ -263,12 +263,14 @@ describe('recorrido a pie', () => {
     abrir({})
     await tocar('Recorrido')
     await userEvent.click(await screen.findByRole('button', { name: /^Ver recorrido/ }))
+    expect(screen.getByText(/^Arranca/)).toHaveTextContent('Termina')
     // Las dos manzanas miden unos 90 x 111 m: el contorno y la calle del medio.
     expect(screen.getByText(/minutos caminando/)).toHaveTextContent(/^\d{3} m, unos \d+ minutos caminando$/)
     const pasos = within(screen.getByRole('list', { name: 'Paso a paso', hidden: true })).getAllByRole('listitem', { hidden: true })
     expect(pasos.some((p) => p.textContent?.startsWith('Medio'))).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Sacar del mapa' }))
     expect(screen.queryByText(/minutos caminando/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Arranca/)).not.toBeInTheDocument()
   })
 
   it('con todo hecho no hay recorrido', async () => {

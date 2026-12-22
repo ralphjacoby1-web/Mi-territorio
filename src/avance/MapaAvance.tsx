@@ -7,7 +7,7 @@ import type { Trecho } from '../recorrido/recorrido'
 import type { Lugar } from '../salidas/salidas'
 import type { Posicion } from '../salidas/ubicacion'
 import { claveCuadra, type NoVisitar } from './avance'
-import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_RECORRIDO } from './colores'
+import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, colorRecorrido } from './colores'
 import { pintarConElDedo } from './dedo'
 import type { TerritorioEnSalida } from './useAvance'
 import { acomodarNumeros, crearMapa, dibujarYo, iconoLugar, ponerCartel } from '../mapa/crear'
@@ -247,8 +247,8 @@ export function MapaAvance(props: Props) {
       const fija = { interactive: false, smoothFactor: 0 }
       trazo.clearLayers()
       for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: '#ffffff', weight: 7.5 * tamano, opacity: 0.95 }).addTo(trazo)
-      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: COLOR_RECORRIDO, weight: 4 * tamano, dashArray: l.dePaso ? `${2 * tamano} ${7 * tamano}` : undefined }).addTo(trazo)
-      for (const f of flechas) L.polygon(enMapa(f), { ...fija, pane: 'flechas', color: '#ffffff', weight: 1.5, fillColor: COLOR_RECORRIDO, fillOpacity: 1 }).addTo(trazo)
+      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: colorRecorrido(l.avance), weight: 4 * tamano, dashArray: l.dePaso ? `${2 * tamano} ${7 * tamano}` : undefined }).addTo(trazo)
+      for (const f of flechas) L.polygon(enMapa(f.contorno), { ...fija, pane: 'flechas', color: '#ffffff', weight: 1.5, fillColor: colorRecorrido(f.avance), fillOpacity: 1 }).addTo(trazo)
     }
     encuadrar(L.latLngBounds(recorrido.flatMap((t) => t.linea.map(aLatLng))))
     rehacer()
@@ -257,8 +257,8 @@ export function MapaAvance(props: Props) {
     const inicio = recorrido[0].linea[0]
     // En el lugar de encuentro ya hay una marca.
     if (lugar?.lat == null || lugar.lng == null || metrosEntre(inicio, [lugar.lng, lugar.lat]) > 15)
-      L.circleMarker(aLatLng(inicio), { pane: 'puntos', radius: 8, color: COLOR_RECORRIDO, weight: 5, fillColor: '#ffffff', fillOpacity: 1, interactive: false })
-        .bindTooltip('Salida y llegada', { permanent: true, direction: 'top', offset: [0, -8], className: 'numero-territorio nombre-lugar' })
+      L.marker(aLatLng(inicio), { pane: 'puntos', icon: iconoSalida(), interactive: false })
+        .bindTooltip('Salida y llegada', { permanent: true, direction: 'top', offset: [0, -11], className: 'numero-territorio nombre-lugar' })
         .addTo(capa)
     return () => {
       m.off('zoomend', rehacer)
@@ -361,6 +361,15 @@ function icono(texto: string, color: string): L.DivIcon {
     className: '',
     iconSize: [26, 26],
     html: `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:${color};color:#fff;border:2px solid #fff;font:700 14px sans-serif;box-shadow:0 1px 3px #0006">${texto}</span>`,
+  })
+}
+
+/** Donde se arranca y se termina: mitad de cada color. */
+function iconoSalida(): L.DivIcon {
+  return L.divIcon({
+    className: '',
+    iconSize: [22, 22],
+    html: `<span style="display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(to right,${colorRecorrido(0)} 50%,${colorRecorrido(1)} 50%);box-shadow:0 1px 4px #0005"><span style="width:10px;height:10px;border-radius:50%;background:#fff"></span></span>`,
   })
 }
 

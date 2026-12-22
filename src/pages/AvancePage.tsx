@@ -16,6 +16,7 @@ import { useMiUbicacion } from '../mapa/contexto'
 import { Icono } from '../Iconos'
 import { Desplegable, Mensaje } from '../Piezas'
 import { sePuedeCerrar } from '../historial/historial'
+import { ReferenciaRecorrido } from '../recorrido/ReferenciaRecorrido'
 import { PanelRecorrido, type RecorridoElegido } from '../recorrido/PanelRecorrido'
 import { boton, botonGrande, clasePestana, grupoPestanas, tarjeta } from '../salidas/estilos'
 import { diaCorto, horaSinCero, hoyLocal } from '../salidas/salidas'
@@ -75,7 +76,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
     const hoja = abajo.current
     if (!hoja) return { arriba: 60, derecha: 0, abajo: 0, izquierda: 0 }
     // Sin getBoundingClientRect: mientras la hoja entra, todavía no está en su lugar.
-    return compu ? { arriba: 16, derecha: 70, abajo: 16, izquierda: hoja.offsetLeft + hoja.offsetWidth } : { arriba: cerrando ? 14 : 60, derecha: cerrando ? 0 : 58, abajo: hoja.offsetHeight + 8, izquierda: 0 }
+    return compu ? { arriba: recorrido ? 72 : 16, derecha: 70, abajo: 16, izquierda: hoja.offsetLeft + hoja.offsetWidth } : { arriba: cerrando ? 14 : recorrido ? 72 : 60, derecha: cerrando ? 0 : 58, abajo: hoja.offsetHeight + 8, izquierda: 0 }
   }
 
   const volverA = perfil?.rol === 'encargado' ? '/salidas' : '/mis-salidas'
@@ -301,6 +302,11 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
         Marcar manzanas, {deQuien || cuando}
       </h1>
       {!compu && !cerrando && <div className="absolute top-3.5 left-3.5 z-10">{cerrar('vidrio grid size-12 place-items-center rounded-full')}</div>}
+      {recorrido && !cerrando && (
+        <div className="pointer-events-none absolute inset-x-[70px] top-3.5 z-10 flex justify-center compu:top-4 compu:right-[76px] compu:left-auto">
+          <ReferenciaRecorrido />
+        </div>
+      )}
       <div className={`absolute top-3.5 right-3.5 z-10 flex flex-col gap-2.5 compu:top-4 compu:right-4 ${cerrando ? 'max-md:hidden' : ''}`}>
         {puedeMarcar && (
           <button type="button" aria-label="Deshacer" title="Deshacer" disabled={pasos.length === 0} onClick={deshacer} className="vidrio grid size-12 place-items-center rounded-full disabled:text-suave/60">
