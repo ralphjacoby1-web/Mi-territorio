@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Prueba la Edge Function de verdad (supabase/functions/usuarios) con una base y un Supabase Auth en memoria. */
-type Fila = { id: string; congregacion_id: number; nombre: string; usuario: string; rol: string; activo: boolean }
+type Fila = { id: string; congregacion_id: number; nombre: string; usuario: string; rol: string; activo: boolean; administrador?: boolean }
 
 const ANA = '00000000-0000-0000-0000-000000000001'
 const JUAN = '00000000-0000-0000-0000-000000000002'
@@ -128,6 +128,28 @@ describe('función usuarios', () => {
     }
     expect((await llamar(ANA, null)).estado).toBe(400)
     expect(cuentas[NUEVO]).toBeUndefined()
+  })
+
+  it('solo el administrador crea encargados', async () => {
+    const r = await llamar(ANA, { ...alta, rol: 'encargado' })
+    expect(r).toEqual({ estado: 403, cuerpo: { error: 'Solo el administrador puede crear encargados.' } })
+    expect(cuentas[NUEVO]).toBeUndefined()
+    filas[0].administrador = true
+    expect((await llamar(ANA, { ...alta, rol: 'encargado' })).estado).toBe(200)
+    expect(filas.at(-1)).toMatchObject({ id: NUEVO, rol: 'encargado' })
+    expect(filas.at(-1)?.administrador).toBeUndefined()
+  })
+
+  it('un encargado no cambia la contraseña de otro encargado, pero sí la suya', async () => {
+    const LUZ = '00000000-0000-0000-0000-000000000004'
+    filas.push({ id: LUZ, congregacion_id: 1, nombre: 'Luz', usuario: 'luz', rol: 'encargado', activo: true, administrador: true })
+    cuentas[LUZ] = { password: 'vieja-clave' }
+    cuentas[ANA] = { password: 'vieja-clave' }
+    expect((await llamar(ANA, { accion: 'contrasena', id: LUZ, contrasena: 'nueva-clave' })).estado).toBe(403)
+    expect(cuentas[LUZ].password).toBe('vieja-clave')
+    expect((await llamar(ANA, { accion: 'contrasena', id: ANA, contrasena: 'nueva-clave' })).estado).toBe(200)
+    expect((await llamar(LUZ, { accion: 'contrasena', id: ANA, contrasena: 'otra-clave' })).estado).toBe(200)
+    expect(cuentas[ANA].password).toBe('otra-clave')
   })
 
   it('avisa si el usuario ya existe', async () => {

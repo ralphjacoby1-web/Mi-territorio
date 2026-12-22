@@ -15,11 +15,13 @@ type Props = {
   entraCon?: string
   /** Es quien está usando la app: no se puede desactivar ni sacarse el rol. */
   soyYo: boolean
+  /** El administrador también maneja a los encargados; un encargado, solo a los conductores. */
+  administrador: boolean
   onCambio: () => Promise<void>
   onContrasena: (acceso: Acceso) => void
 }
 
-export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasena }: Props) {
+export function TarjetaUsuario({ usuario, entraCon, soyYo, administrador, onCambio, onContrasena }: Props) {
   const { client } = useAuth()
   const [abierto, setAbierto] = useState<'editar' | 'contrasena' | 'desactivar' | null>(null)
   const [nombre, setNombre] = useState(usuario.nombre)
@@ -28,6 +30,7 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
   const [salidas, setSalidas] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const puedo = administrador || soyYo || usuario.rol === 'conductor'
 
   function abrir(cual: typeof abierto) {
     setError('')
@@ -56,7 +59,7 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
     }
   }
 
-  const cambiar = (cambios: Partial<Omit<Usuario, 'id'>>) =>
+  const cambiar = (cambios: Partial<Omit<Usuario, 'id' | 'administrador'>>) =>
     hacer(async () => {
       await editarUsuario(client, usuario.id, cambios)
       await onCambio()
@@ -65,7 +68,7 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
   function guardar(e: FormEvent) {
     e.preventDefault()
     if (!nombre.trim()) return setError('Escribí el nombre.')
-    void cambiar(soyYo ? { nombre: nombre.trim() } : { nombre: nombre.trim(), rol })
+    void cambiar(soyYo || !administrador ? { nombre: nombre.trim() } : { nombre: nombre.trim(), rol })
   }
 
   function guardarContrasena(e: FormEvent) {
@@ -95,29 +98,32 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
       </p>
       <p className="text-lg break-words text-suave">
         {NOMBRE_ROL[usuario.rol]}
+        {usuario.administrador && ' · administrador'}
         {entraCon && ` · entra como ${entraCon}`}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {usuario.activo ? (
-          <>
-            <button type="button" onClick={() => abrir('editar')} className={boton}>
-              Editar
-            </button>
-            <button type="button" onClick={() => abrir('contrasena')} className={boton}>
-              Cambiar contraseña
-            </button>
-            {!soyYo && (
-              <button type="button" onClick={() => abrir('desactivar')} className={boton}>
-                Desactivar
+      {puedo && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {usuario.activo ? (
+            <>
+              <button type="button" onClick={() => abrir('editar')} className={boton}>
+                Editar
               </button>
-            )}
-          </>
-        ) : (
-          <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: true })} className={boton}>
-            Volver a activar
-          </button>
-        )}
-      </div>
+              <button type="button" onClick={() => abrir('contrasena')} className={boton}>
+                Cambiar contraseña
+              </button>
+              {!soyYo && (
+                <button type="button" onClick={() => abrir('desactivar')} className={boton}>
+                  Desactivar
+                </button>
+              )}
+            </>
+          ) : (
+            <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: true })} className={boton}>
+              Volver a activar
+            </button>
+          )}
+        </div>
+      )}
       {abierto === 'editar' && (
         <Dialogo titulo={`Editar a ${usuario.nombre}`} onCerrar={() => setAbierto(null)}>
           <form onSubmit={guardar} className="flex flex-col gap-4">
@@ -125,7 +131,7 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
               Nombre y apellido
               <input required maxLength={120} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
             </label>
-            {!soyYo && <SelectorRol valor={rol} onCambio={setRol} />}
+            {!soyYo && administrador && <SelectorRol valor={rol} onCambio={setRol} />}
             <div className="flex flex-wrap gap-2">
               <button type="submit" disabled={ocupado} className={botonPrincipal}>
                 Guardar

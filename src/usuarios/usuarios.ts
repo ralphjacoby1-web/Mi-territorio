@@ -1,7 +1,15 @@
 import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import type { Rol } from '../auth/perfil'
 
-export type Usuario = { id: string; nombre: string; rol: Rol; activo: boolean }
+export type Usuario = {
+  id: string
+  nombre: string
+  rol: Rol
+  activo: boolean
+  /** El único que maneja a los encargados. No se cambia desde la app. */
+  administrador: boolean
+  grupo_id: number | null
+}
 export type UsuarioNuevo = { nombre: string; usuario: string; rol: Rol; contrasena: string }
 
 /** La función "usuarios" de Supabase no contesta: lo más probable es que todavía no se haya publicado. */
@@ -13,12 +21,12 @@ export class FuncionSinActivar extends Error {
 
 /** Todos los usuarios de la congregación, también los desactivados. */
 export async function cargarUsuarios(client: SupabaseClient): Promise<Usuario[]> {
-  const { data, error } = await client.from('usuarios').select('id, nombre, rol, activo').order('nombre')
+  const { data, error } = await client.from('usuarios').select('id, nombre, rol, activo, administrador, grupo_id').order('nombre')
   if (error) throw error
   return (data ?? []) as Usuario[]
 }
 
-export async function editarUsuario(client: SupabaseClient, id: string, cambios: Partial<Omit<Usuario, 'id'>>): Promise<void> {
+export async function editarUsuario(client: SupabaseClient, id: string, cambios: Partial<Omit<Usuario, 'id' | 'administrador'>>): Promise<void> {
   const { data, error } = await client.from('usuarios').update(cambios).eq('id', id).select('id')
   if (error) throw error
   if (!data?.length) throw new Error('No se pudo cambiar este usuario. Volvé a abrir la pantalla.')

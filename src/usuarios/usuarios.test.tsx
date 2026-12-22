@@ -9,7 +9,7 @@ import { encargado, supabaseFalso } from '../test/supabase-falso'
 import { generarContrasena, mensajeDeAcceso, sugerirUsuario } from './usuarios'
 
 const personas = [
-  { id: 'u-ana', nombre: 'Ana Gómez', rol: 'encargado' },
+  { id: 'u-ana', nombre: 'Ana Gómez', rol: 'encargado', administrador: true },
   { id: 'u-juan', nombre: 'Juan Pérez', rol: 'conductor' },
   { id: 'u-pedro', nombre: 'Pedro Baja', rol: 'conductor', activo: false },
 ]
@@ -128,6 +128,22 @@ describe('pantalla de usuarios', () => {
     expect(usuarios.find((u) => u.id === 'u-juan')?.activo).toBe(false)
     await user.click(within(juan).getByRole('button', { name: 'Volver a activar' }))
     expect(await within(screen.getByRole('region', { name: 'Activos' })).findByText('Juan Pérez')).toBeInTheDocument()
+  })
+
+  it('un encargado que no es administrador agrega y maneja solo a los conductores', async () => {
+    const otra = { id: 'u-luz', nombre: 'Luz Vega', rol: 'encargado' }
+    const { user, invoke } = abrir({ conductores: [{ ...personas[0], administrador: false }, personas[1], otra] })
+    const luz = await tarjetaDe('Luz Vega')
+    expect(within(luz).queryByRole('button')).not.toBeInTheDocument()
+    await user.click(within(await tarjetaDe('Juan Pérez')).getByRole('button', { name: 'Editar' }))
+    expect(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).queryByLabelText('Qué puede hacer')).not.toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByRole('button', { name: 'Cancelar' }))
+    await user.click(screen.getByRole('button', { name: 'Agregar conductor' }))
+    expect(screen.queryByLabelText('Qué puede hacer')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Nombre y apellido'), 'Marta Díaz')
+    await user.click(screen.getByRole('button', { name: 'Crear conductor' }))
+    await screen.findByRole('dialog', { name: 'Se creó el usuario de Marta Díaz' })
+    expect(invoke).toHaveBeenCalledWith('usuarios', { body: expect.objectContaining({ accion: 'crear', rol: 'conductor' }) })
   })
 
   it('sin la función publicada avisa, y la lista se ve igual', async () => {
