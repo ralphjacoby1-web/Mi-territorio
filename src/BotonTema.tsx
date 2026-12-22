@@ -1,20 +1,19 @@
 import { elegirTema, useTema } from './tema'
 
-/** Botón para pasar de modo claro a oscuro y al revés. */
+/** Pasa de modo claro a oscuro y al revés: solo el dibujo, el nombre se lee al pasar el mouse. */
 export function BotonTema({ className = '' }: { className?: string }) {
   const esquema = useTema()
   const siguiente = esquema === 'dark' ? 'light' : 'dark'
-  const texto = siguiente === 'light' ? 'Modo claro' : 'Modo oscuro'
+  const texto = siguiente === 'light' ? 'Pasar a modo claro' : 'Pasar a modo oscuro'
   return (
     <button
       type="button"
       onClick={() => elegirTema(siguiente)}
-      aria-label={`Pasar a ${texto.toLowerCase()}`}
-      title={`Pasar a ${texto.toLowerCase()}`}
-      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-neutral-300 px-4 py-3 text-lg font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900 ${className}`}
+      aria-label={texto}
+      title={texto}
+      className={`grid size-11 place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 ${className}`}
     >
       <span aria-hidden="true">{siguiente === 'light' ? <Sol /> : <Luna />}</span>
-      <span className="hidden sm:inline">{texto}</span>
     </button>
   )
 }
