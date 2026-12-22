@@ -39,6 +39,8 @@ pnpm lint
    - `20270101000000_pedidos_extra.sql`: pedir, aprobar y rechazar territorios extra.
    - `20270102000000_bandeja_avisos.sql`: bandeja de avisos, plazo por territorio y la revisión diaria (activa `pg_cron`).
    - `20270103000000_seguridad.sql`: revisión de permisos. **Correrla después de publicar la app con este cambio**: la versión anterior no puede entrar una vez corrida.
+   - `20270106000000_permisos_y_grupos.sql`: administrador y grupo de cada usuario. **Correrla antes de publicar la app con
+     este cambio** y antes de volver a pegar la función `usuarios`; después, marcar al administrador (ver [Usuarios](#usuarios)).
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -61,9 +63,19 @@ congregación, y siempre queda al menos un encargado activo por congregación.
 
 ### Usuarios
 
-En **Usuarios**, el encargado agrega a los conductores y a otros encargados, les cambia la contraseña, corrige el nombre
-o el rol y los desactiva. No se borran: así queda su historial, y se pueden volver a activar. Al crear uno, la app
+En **Usuarios**, el encargado agrega a los conductores, les cambia la contraseña, corrige el nombre y los desactiva. A los
+encargados los maneja solo el **administrador**: los crea, les cambia el rol o la contraseña y los desactiva. Lo controlan
+la base y la función, no solo la pantalla. No se borran: así queda su historial, y se pueden volver a activar. Al crear uno, la app
 muestra el mensaje para pasarle, porque la contraseña no se puede volver a ver.
+
+El administrador es un encargado con la marca `administrador`, que se pone una sola vez en el **SQL Editor** de Supabase:
+
+```sql
+update public.usuarios set rol = 'encargado', administrador = true where usuario = 'TU-USUARIO';
+```
+
+En **Congregación** están los grupos y a cuál pertenece cada uno. Un grupo que ya tuvo salidas no se borra, para no
+perder ese dato del historial, pero se le puede cambiar el nombre.
 
 Crear usuarios y cambiar contraseñas necesita la clave secreta, que no puede llegar al navegador. Por eso lo hace una
 Edge Function, `supabase/functions/usuarios/index.ts`, que recibe la clave sola de Supabase y le responde nada más que a

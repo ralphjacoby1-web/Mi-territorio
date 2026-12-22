@@ -144,6 +144,18 @@ export async function crearGrupo(client: SupabaseClient, nombre: string): Promis
   return data as Grupo
 }
 
+export async function cambiarNombreGrupo(client: SupabaseClient, id: number, nombre: string): Promise<void> {
+  const { error } = await client.from('grupos').update({ nombre: nombre.trim() }).eq('id', id)
+  if (error?.code === '23505') throw new Error(`Ya hay un grupo que se llama "${nombre.trim()}".`)
+  if (error) throw error
+}
+
+/** Si el grupo ya se usó en alguna salida, la base no lo deja borrar y lo explica. */
+export async function borrarGrupo(client: SupabaseClient, id: number): Promise<void> {
+  const { error } = await client.from('grupos').delete().eq('id', id)
+  if (error) throw error
+}
+
 /** Los que pueden conducir una salida: los usuarios activos de la congregación. */
 export async function cargarConductores(client: SupabaseClient): Promise<Persona[]> {
   const { data, error } = await client.from('usuarios').select('id, nombre, rol').eq('activo', true).order('nombre')

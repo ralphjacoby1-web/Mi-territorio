@@ -79,10 +79,10 @@ describe('Mi territorio: login y menú', () => {
     abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client)
     const menu = await screen.findByRole('navigation', { name: 'Menú principal' })
     expect(menu).toHaveTextContent('Planilla')
-    // En la barra del celular no entran todas: Reportes y Usuarios están al expandir.
+    // En la barra del celular no entran todas: Reportes, Congregación y Usuarios están al expandir.
     expect(menu).not.toHaveTextContent('Reportes')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Expandir el menú' }))
-    expect(screen.getByRole('navigation', { name: 'Menú principal' })).toHaveTextContent('ReportesUsuarios')
+    expect(screen.getByRole('navigation', { name: 'Menú principal' })).toHaveTextContent('ReportesCongregaciónUsuarios')
     expect(menu).not.toHaveTextContent('Mis salidas')
   })
 

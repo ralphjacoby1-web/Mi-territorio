@@ -20,6 +20,7 @@ export const MENU: Record<Rol, OpcionMenu[]> = {
     { ruta: '/pedidos', titulo: 'Pedidos de territorio extra', corto: 'Pedidos' },
     { ruta: '/avisos', titulo: 'Avisos', corto: 'Avisos' },
     { ruta: '/reportes', titulo: 'Reportes', corto: 'Reportes', soloExpandido: true },
+    { ruta: '/congregacion', titulo: 'Congregación', corto: 'Congregación', soloExpandido: true },
     { ruta: '/usuarios', titulo: 'Usuarios', corto: 'Usuarios', soloExpandido: true },
   ],
   conductor: [MAPA, { ruta: '/mis-salidas', titulo: 'Mis salidas', corto: 'Mis salidas' }],
