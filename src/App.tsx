@@ -11,6 +11,7 @@ import { LoginPage } from './pages/LoginPage'
 import { MisSalidasPage } from './pages/MisSalidasPage'
 import { PedidosPage } from './pages/PedidosPage'
 import { PlanillaPage } from './pages/PlanillaPage'
+import { ReportesPage } from './pages/ReportesPage'
 import { RutaProtegida, SoloRoles } from './pages/RutaProtegida'
 import { SalidasPage } from './pages/SalidasPage'
 import { UsuariosPage } from './pages/UsuariosPage'
@@ -24,12 +25,13 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/avisos': <AvisosPage />,
   '/pedidos': <PedidosPage />,
   '/mis-salidas': <MisSalidasPage />,
+  '/reportes': <ReportesPage />,
   '/congregacion': <CongregacionPage />,
   '/usuarios': <UsuariosPage />,
 }
 
 /** Las que necesitan una ventana más ancha. */
-const MEDIDAS: Record<string, Medida> = { '/salidas': 'ancha', '/planilla': 'ancha', '/mis-salidas': 'ancha' }
+const MEDIDAS: Record<string, Medida> = { '/salidas': 'ancha', '/planilla': 'ancha', '/reportes': 'ancha', '/mis-salidas': 'ancha' }
 
 /** Cada pantalla del menú, con los roles que la pueden abrir. */
 const pantallas = (() => {

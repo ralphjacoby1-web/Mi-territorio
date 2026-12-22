@@ -114,7 +114,13 @@ export function supabaseFalso({
     if (tabla === 'tipos_territorio') return tablaTipos()
     if (tabla === 'grupos') return tablaGrupos()
     if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
-    if (tabla === 'salidas') return { ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]), update: cambiarLugar }
+    if (tabla === 'salidas')
+      return {
+        ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]),
+        update: cambiarLugar,
+        // La fecha de la primera salida.
+        select: () => ({ order: () => ({ limit: async () => ({ data: [...listaSalidas].sort((x, y) => x.fecha.localeCompare(y.fecha)).slice(0, 1), error: null }) }) }),
+      }
     if (tabla === 'pedidos_extra') return tablaSimple(listaPedidos)
     if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
     if (tabla === 'semanas') return tablaSemanas()
@@ -212,6 +218,7 @@ export function supabaseFalso({
   function tablaSemanas() {
     return {
       select: () => ({
+        order: async () => ({ data: [...listaSemanas].sort((x, y) => y.lunes.localeCompare(x.lunes)), error: null }),
         eq: (_columna: string, lunes: string) => ({
           maybeSingle: async () => ({ data: listaSemanas.find((s) => s.lunes === lunes) ?? null, error: null }),
         }),

@@ -28,7 +28,7 @@ import {
   type Salida,
   type TerritorioPersonal,
 } from '../salidas/salidas'
-import { lunesDe, sumarDias } from '../planilla/planilla'
+import { lunesDe, primerLunes, sumarDias } from '../planilla/planilla'
 import { boton, botonPeligro, botonPrincipal, clasePestana, pestanas } from '../salidas/estilos'
 
 type Datos = {
@@ -232,7 +232,7 @@ export function SalidasPage() {
                       <div className="mt-3 flex flex-wrap gap-2">
                         {s.semana_id != null ? (
                           <Link to={`/planilla?semana=${s.fecha}`} className={`${boton} inline-flex items-center`}>
-                            Cambiar en la planilla
+                            {s.fecha < primerLunes(hoyLocal()) ? 'Ver la planilla' : 'Cambiar en la planilla'}
                           </Link>
                         ) : s.cerrada ? null : (
                           <>

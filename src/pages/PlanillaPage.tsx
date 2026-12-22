@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
 import { EditorSemana } from '../planilla/EditorSemana'
-import { aExcel, aJpg, aPdf, bajar, dibujarPlanilla } from '../planilla/exportar'
 import { HorariosFijos } from '../planilla/HorariosFijos'
 import {
   borrarBorrador,
@@ -16,16 +14,14 @@ import {
   faltaEnSalida,
   filaDeSalida,
   filasNuevas,
-  filasPlanilla,
   guardarBorrador,
   lunesDe,
-  ordenarGrupos,
+  primerLunes,
   rangoSemana,
   sumarDias,
-  tituloPlanilla,
   type SalidaFija,
 } from '../planilla/planilla'
-import { TablaPlanilla } from '../planilla/TablaPlanilla'
+import { VistaPlanilla } from '../planilla/VistaPlanilla'
 import { boton, botonPeligro, botonPrincipal, campo, clasePestana, pestanas } from '../salidas/estilos'
 import {
   cargarConductores,
@@ -61,6 +57,8 @@ export function PlanillaPage() {
   const [parametros, setParametros] = useSearchParams()
   const pedida = parametros.get('semana')
   const lunes = lunesDe(pedida && /^\d{4}-\d{2}-\d{2}$/.test(pedida) && !Number.isNaN(Date.parse(pedida)) ? pedida : hoyLocal())
+  const primero = primerLunes(hoyLocal())
+  const vieja = lunes < primero
 
   const [datos, setDatos] = useState<Datos | null>(null)
   const [semana, setSemana] = useState<Semana | null>(null)
@@ -96,6 +94,7 @@ export function PlanillaPage() {
   }, [auth.client, lunes])
 
   useEffect(() => {
+    if (vieja) return
     let vigente = true
     traerSemana()
       .then((s) => vigente && setSemana(s))
@@ -103,7 +102,7 @@ export function PlanillaPage() {
     return () => {
       vigente = false
     }
-  }, [traerSemana])
+  }, [traerSemana, vieja])
 
   function irA(fecha: string) {
     setCambiando(false)
@@ -119,6 +118,7 @@ export function PlanillaPage() {
     }
   }
 
+  if (vieja) return <Navigate to={`/reportes?ver=planillas&semana=${lunes}`} replace />
   if (error)
     return (
       <p role="alert" className="text-xl text-red-700 dark:text-red-400">
@@ -168,7 +168,7 @@ export function PlanillaPage() {
       ) : (
         <>
           <div className="mb-5 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => irA(sumarDias(lunes, -7))} className={boton} aria-label="Semana anterior">
+            <button type="button" disabled={lunes <= primero} onClick={() => irA(sumarDias(lunes, -7))} className={boton} aria-label="Semana anterior">
               ←
             </button>
             <h2 className="order-first w-full text-xl font-bold sm:order-none sm:w-auto">Semana del {rangoSemana(lunes)}</h2>
@@ -177,8 +177,11 @@ export function PlanillaPage() {
             </button>
             <label className="flex items-center gap-2 text-lg">
               <span className="sr-only">Ir a la semana de esta fecha</span>
-              <input type="date" value={lunes} onChange={(e) => e.target.value && irA(e.target.value)} className={campo} />
+              <input type="date" value={lunes} min={primero} onChange={(e) => e.target.value >= primero && irA(e.target.value)} className={campo} />
             </label>
+            <Link to="/reportes?ver=planillas" className="inline-flex min-h-11 items-center px-2 text-base underline">
+              Ver las anteriores
+            </Link>
           </div>
           {!actual ? (
             <p role="status" className="text-xl">
@@ -247,23 +250,11 @@ function PlanillaArmada({
   onCambiar: () => void
   onBorrar: () => Promise<void>
 }) {
-  const [grupoId, setGrupoId] = useState<number | null>(null)
   const [borrando, setBorrando] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
-  const [impresion, setImpresion] = useState('')
 
-  const conFalta = salidas.map((s) => ({ s, falta: faltaEnSalida(s) })).filter((x) => x.falta.length > 0)
-  const incompletas = conFalta.filter(({ s }) => s.semana_id != null)
-  // Una salida suelta sin completar no frena la planilla de la semana: queda afuera y se avisa.
-  const sueltas = conFalta.filter(({ s }) => s.semana_id == null)
-  const grupo = grupos.find((g) => g.id === grupoId)
-  const titulo = tituloPlanilla(lunes, grupo?.nombre)
-  const filas = filasPlanilla(
-    salidas.filter((s) => !sueltas.some((x) => x.s.id === s.id)),
-    grupoId,
-  )
-  const archivo = `planilla-${lunes}${grupo ? `-${grupo.nombre.toLowerCase().replace(/\s+/g, '-')}` : ''}`
+  const incompletas = salidas.filter((s) => s.semana_id != null).map((s) => ({ s, falta: faltaEnSalida(s) })).filter((x) => x.falta.length > 0)
 
   async function hacer(accion: () => Promise<void>, siFalla: string) {
     setError('')
@@ -276,8 +267,6 @@ function PlanillaArmada({
       setOcupado(false)
     }
   }
-  const exportar = (extension: string, armar: () => Promise<Blob>) =>
-    void hacer(async () => bajar(await armar(), `${archivo}.${extension}`), 'No se pudo armar el archivo.')
 
   if (incompletas.length > 0)
     return (
@@ -300,64 +289,7 @@ function PlanillaArmada({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-lg font-medium">
-          Grupo
-          <select value={grupoId ?? ''} onChange={(e) => setGrupoId(e.target.value ? Number(e.target.value) : null)} className={campo}>
-            <option value="">Todos</option>
-            {ordenarGrupos(grupos).map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" disabled={ocupado} className={botonPrincipal} onClick={() => exportar('jpg', () => aJpg(dibujarPlanilla(titulo, filas)))}>
-          Bajar JPG
-        </button>
-        <button type="button" disabled={ocupado} className={boton} onClick={() => exportar('pdf', () => aPdf(dibujarPlanilla(titulo, filas)))}>
-          PDF
-        </button>
-        <button type="button" disabled={ocupado} className={boton} onClick={() => exportar('xlsx', () => aExcel(titulo, filas))}>
-          Excel
-        </button>
-        <button
-          type="button"
-          disabled={ocupado}
-          className={boton}
-          onClick={() => void hacer(async () => setImpresion(dibujarPlanilla(titulo, filas).toDataURL('image/png')), 'No se pudo preparar la impresión.')}
-        >
-          Imprimir
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
-      {sueltas.length > 0 && (
-        <p className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          No {sueltas.length === 1 ? 'aparece 1 salida suelta que está incompleta' : `aparecen ${sueltas.length} salidas sueltas que están incompletas`}.{' '}
-          <Link to="/salidas" className="underline">
-            Ver en Salidas
-          </Link>
-        </p>
-      )}
-      <TablaPlanilla titulo={titulo} filas={filas} />
-      {/* Fuera de la ventana: adentro, la hoja quedaría recortada a su tamaño. */}
-      {impresion &&
-        createPortal(
-          <img
-            src={impresion}
-            alt=""
-            className="hoja-impresion"
-            onLoad={() => {
-              window.print()
-              setImpresion('')
-            }}
-          />,
-          document.body,
-        )}
+      <VistaPlanilla lunes={lunes} salidas={salidas} grupos={grupos} />
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onCambiar} className={boton}>
           Cambiar la semana
@@ -378,6 +310,11 @@ function PlanillaArmada({
           </button>
         )}
       </div>
+      {error && (
+        <p role="alert" className="mt-3 text-lg text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
     </>
   )
 }
