@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icono, type NombreIcono } from './Iconos'
+import { iniciales as inicialesDe } from './salidas/salidas'
 
 /** Los círculos de color de las listas. Los colores están en index.css. */
 export type Color = 'azul' | 'naranja' | 'verde' | 'rojo' | 'violeta' | 'gris'
@@ -68,6 +69,7 @@ export function Circulo({ color, children }: { color: Color; children: ReactNode
 /** Un renglón de una lista: un círculo de color, un título y un detalle. Si se toca, lleva la flechita. */
 export function Renglon({
   icono,
+  iniciales,
   color = 'azul',
   titulo,
   detalle,
@@ -78,6 +80,8 @@ export function Renglon({
   ...toque
 }: {
   icono?: NombreIcono
+  /** El nombre de una persona, para mostrar sus iniciales en lugar de un dibujo. */
+  iniciales?: string
   color?: Color
   titulo: ReactNode
   detalle?: ReactNode
@@ -97,6 +101,7 @@ export function Renglon({
           <Icono de={icono} className="size-5" grosor={2.8} />
         </Circulo>
       )}
+      {iniciales && <Circulo color={color}>{inicialesDe(iniciales)}</Circulo>}
       <span className="min-w-0 flex-1">
         <span className="block text-[1.0625rem] leading-snug font-semibold break-words compu:text-base">{titulo}</span>
         {detalle && <span className="block text-base leading-snug text-suave">{detalle}</span>}
@@ -106,7 +111,7 @@ export function Renglon({
     </>
   )
   return (
-    <li style={icono ? undefined : ({ '--sangria': '16px' } as CSSProperties)}>
+    <li style={icono || iniciales ? undefined : ({ '--sangria': '16px' } as CSSProperties)}>
       {seToca ? (
         <Tocable {...(toque as Toque)} aria-label={etiqueta} aria-expanded={abierto} className="renglon">
           {contenido}

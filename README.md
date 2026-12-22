@@ -163,11 +163,20 @@ encargado en la bandeja de **Avisos**.
 
 ### Planilla semanal
 
-En **Salidas**, **Armar la semana** va día por día con todas las salidas de cada uno; ahí mismo se
-agregan los horarios que se repiten (también están en **Planilla > Horarios fijos**). Cada semana se
-completa entera (conductor, grupos, territorios y lugar de cada salida) y se guarda toda junta: si a
-una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
-sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
+En **Salidas**, **Armar la semana** muestra los siete días juntos. Una semana nueva ya viene armada: para
+cada horario fijo la app propone (`src/planilla/proponer.ts`)
+
+- **territorios** pegados entre sí, los que hace más que esperan, tantos como llevó ese horario la última
+  vez. No repite ninguno en la semana, ni usa los personales o los trabajados hace poco;
+- **dónde juntarse**: un lugar guardado a menos de 300 m o, si no hay, la mejor esquina (recién se guarda
+  como lugar al crear la semana);
+- **quién conduce**: quien tuvo ese horario la última vez. Si ya no está, queda para elegir.
+
+**Armar otra** propone otros territorios y deja como está lo que se eligió a mano. Al tocar una salida se
+abre para cambiarla y, en la compu, se ve en el mapa. Los horarios que se repiten se agregan con el + de
+cada día o en **Planilla > Horarios fijos**. La semana se guarda toda junta: si a una salida le falta algo,
+`guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar sin tocar el fijo. La planilla
+se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
 
 La pantalla llega hasta la semana pasada. Las planillas más viejas se miran, se bajan y se imprimen en **Reportes**.
 

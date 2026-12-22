@@ -400,8 +400,10 @@ function margenes(m: L.Map, encima: Encima | undefined, arribaDeMas = 0): { padd
   if (ancho >= 768) {
     // El menú ocupa más cuando está expandido.
     const menu = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-costado')) || 76
-    const panel = menu + { menu: 24, ficha: 434, ventana: 499 }[encima]
-    return { paddingTopLeft: [Math.min(panel, ancho * 0.56), 30 + arribaDeMas], paddingBottomRight: [90, 40] }
+    // Las ventanas tienen distintos anchos: se mide la que está abierta.
+    const ventana = encima === 'ventana' ? document.querySelector<HTMLElement>('.ventana') : null
+    const panel = ventana ? ventana.offsetLeft + ventana.offsetWidth + 16 : menu + { menu: 24, ficha: 434, ventana: 499 }[encima]
+    return { paddingTopLeft: [Math.min(panel, ancho * (ventana ? 0.72 : 0.56)), 30 + arribaDeMas], paddingBottomRight: [90, 40] }
   }
   return { paddingTopLeft: [16, 70 + (encima === 'ficha' ? arribaDeMas : 0)], paddingBottomRight: [encima === 'ficha' ? 24 : 16, encima === 'ficha' ? alto * 0.56 + 20 : 100] }
 }

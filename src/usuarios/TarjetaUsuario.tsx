@@ -5,7 +5,7 @@ import { Accion, Acciones, Circulo, Mensaje } from '../Piezas'
 import { useAuth } from '../auth/auth-context'
 import { NOMBRE_ROL } from '../menu'
 import { boton, botonPeligro, botonPrincipal, campo, etiqueta } from '../salidas/estilos'
-import { cargarSalidas, textoDeError } from '../salidas/salidas'
+import { cargarSalidas, iniciales, textoDeError } from '../salidas/salidas'
 import { CampoContrasena } from './CampoContrasena'
 import type { Acceso } from './DatosDeAcceso'
 import { SelectorRol } from './SelectorRol'
@@ -197,10 +197,4 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, administrador, onCamb
       )}
     </li>
   )
-}
-
-/** "Juan Pérez" es JP. */
-function iniciales(nombre: string): string {
-  const palabras = nombre.trim().split(/\s+/)
-  return [palabras[0], palabras.length > 1 ? palabras[palabras.length - 1] : ''].map((p) => p.charAt(0).toUpperCase()).join('')
 }

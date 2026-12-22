@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Esquina } from '../calles/calles'
 import { horaCorta, listaDe, type Grupo, type Salida } from '../salidas/salidas'
 
 /** Un horario que se repite todas las semanas. */
@@ -25,12 +26,18 @@ export type FilaSemana = {
   hora: string
   conductorId: string
   lugarId: number | null
+  /** Una esquina que propuso la app y todavía no es un lugar guardado: se guarda al crear la semana. */
+  lugarNuevo?: Esquina
   toda: boolean
   telefono: boolean
   grupos: number[]
   /** Números de territorio, no ids. */
   territorios: number[]
+  /** Lo que completó la app y nadie cambió todavía. */
+  propuesto?: Propuesto[]
 }
+
+export type Propuesto = 'conductorId' | 'territorios' | 'lugarId'
 
 /** Una fila de la planilla, ya en texto. */
 export type FilaPlanilla = { dia: number; hora: string; lugar: string; conductor: string; grupo: string; territorio: string }
@@ -160,13 +167,21 @@ export function filaDeSalida(s: Salida): FilaSemana {
   }
 }
 
+/** "grupo 1", "grupos 1-2" o "toda la congregación". */
+export function quienes(fila: FilaSemana, grupos: Grupo[]): string {
+  if (fila.toda) return 'toda la congregación'
+  const elegidos = ordenarGrupos(grupos.filter((g) => fila.grupos.includes(g.id)))
+  if (elegidos.length === 0) return 'sin grupos'
+  return `${elegidos.length === 1 ? 'grupo' : 'grupos'} ${elegidos.map((g) => grupoCorto(g.nombre)).join('-')}`
+}
+
 export function faltaEnFila(f: FilaSemana): string[] {
   const falta: string[] = []
   if (!f.hora) falta.push('hora')
   if (!f.conductorId) falta.push('conductor')
   if (!f.toda && f.grupos.length === 0) falta.push('grupos')
   if (!f.telefono && f.territorios.length === 0) falta.push('territorios')
-  if (!f.telefono && f.lugarId == null) falta.push('lugar de encuentro')
+  if (!f.telefono && f.lugarId == null && !f.lugarNuevo) falta.push('lugar de encuentro')
   return falta
 }
 
@@ -194,8 +209,8 @@ export function filasNuevas(fijas: SalidaFija[], lunes: string, usuarioId: strin
     if (!guardada) return nueva
     if (guardada.base === JSON.stringify(nueva)) return guardada.fila
     // El horario fijo cambió después: manda el nuevo, pero no se pierde lo demás.
-    const { conductorId, lugarId, territorios } = guardada.fila
-    return { ...nueva, conductorId, lugarId, territorios }
+    const { conductorId, lugarId, lugarNuevo, territorios, propuesto } = guardada.fila
+    return { ...nueva, conductorId, lugarId, lugarNuevo, territorios, propuesto }
   })
 }
 
