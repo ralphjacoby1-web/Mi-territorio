@@ -115,17 +115,17 @@ export function MisSalidasPage() {
         </p>
       )}
       {estado.tipo === 'listo' && estado.sinInternet && (
-        <p role="status" className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p role="status" className="mb-3 rounded-2xl bg-amber-100 px-4 py-2.5 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Sin conexión: estás viendo lo último que se cargó.
         </p>
       )}
       {sinCerrar.length > 0 && (
         <section aria-label="Falta cerrar" className="mb-6">
-          <h2 className="mb-2 text-xl font-semibold">Falta cerrar</h2>
+          <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">Falta cerrar</h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {sinCerrar.map((s) => (
               <li key={s.id}>
-                <p className="mb-1 text-xl font-semibold">{fechaDeSalida(s.fecha)}</p>
+                <p className="mb-1 font-titulo text-2xl leading-tight font-medium tracking-tight">{fechaDeSalida(s.fecha)}</p>
                 <TarjetaSalida salida={s} mostrarConductor={false}>
                   <EnlaceAvance salida={s}>Marcar cuadras</EnlaceAvance>
                   <CerrarSalida salida={s} onCambio={recargar} />
@@ -163,7 +163,7 @@ export function MisSalidasPage() {
             <ul className="flex flex-col gap-3" aria-label="Tus próximas salidas">
               {salidas.map((s) => (
                 <li key={s.id}>
-                  <p className="mb-1 text-xl font-semibold">{fechaDeSalida(s.fecha)}</p>
+                  <p className="mb-1 font-titulo text-2xl leading-tight font-medium tracking-tight">{fechaDeSalida(s.fecha)}</p>
                   <TarjetaSalida salida={s} mostrarConductor={false} elegida={s.id === elegida}>
                     <Acciones
                       salida={s}
@@ -229,7 +229,7 @@ export function MisSalidasPage() {
                 acercarALoElegido
                 yo={ubicacion.posicion}
                 centrarEnYo={centrar}
-                className="h-[60vh] min-h-[360px] w-full rounded-2xl"
+                className="h-[60vh] min-h-[360px] w-full rounded-[1.875rem]"
               />
             </div>
           )}

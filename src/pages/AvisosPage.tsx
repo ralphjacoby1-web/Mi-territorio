@@ -94,12 +94,12 @@ export function AvisosPage() {
           if (lista.length === 0) return null
           return (
             <section key={tipo} aria-label={TITULOS[tipo]}>
-              <h2 className="mb-2 text-xl font-semibold">
+              <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">
                 {TITULOS[tipo]} <span className="font-normal text-suave">({lista.length})</span>
               </h2>
               <ul className="flex flex-col gap-3">
                 {lista.map((a) => (
-                  <li key={a.id} className={`${tarjeta} ${a.urgente && !resueltos ? 'border-red-700 dark:border-red-500' : ''}`}>
+                  <li key={a.id} className={`${tarjeta} ${a.urgente && !resueltos ? 'ring-2 ring-(--personal)' : ''}`}>
                     <p className="text-lg">
                       {a.urgente && <strong className="mr-2 rounded-full bg-red-700 px-3 py-0.5 text-base text-white">Urgente</strong>}
                       {a.mensaje}

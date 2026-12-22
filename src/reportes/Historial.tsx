@@ -85,11 +85,11 @@ function DeSalidas({ anio, base, registros, mes, territorio, onMes, onQuitar }: 
       <p className="mb-3 text-base text-suave">Tocá una barra para filtrar la tabla. Cada número es la cantidad de territorios trabajados.</p>
       <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <section className={tarjeta}>
-          <h2 className="mb-2 text-lg font-semibold">Por mes</h2>
+          <h2 className="mb-2 font-titulo text-xl leading-tight font-medium tracking-tight">Por mes</h2>
           <BarrasMeses cantidades={porMes} elegido={mes} onElegir={onMes} />
         </section>
         <section className={tarjeta}>
-          <h2 className="mb-2 text-lg font-semibold">Por conductor</h2>
+          <h2 className="mb-2 font-titulo text-xl leading-tight font-medium tracking-tight">Por conductor</h2>
           <BarrasNombres
             titulo="Por conductor"
             datos={contar(filtrar(suyos, filtros, 'conductor').map((r) => r.conductor))}
@@ -98,7 +98,7 @@ function DeSalidas({ anio, base, registros, mes, territorio, onMes, onQuitar }: 
           />
         </section>
         <section className={tarjeta}>
-          <h2 className="mb-2 text-lg font-semibold">Por grupo</h2>
+          <h2 className="mb-2 font-titulo text-xl leading-tight font-medium tracking-tight">Por grupo</h2>
           <BarrasNombres
             titulo="Por grupo"
             datos={contar(filtrar(suyos, filtros, 'grupo').flatMap((r) => r.grupos))}

@@ -46,13 +46,17 @@ export function crearMapa(contenedor: HTMLElement, zoom: L.ControlPosition): { m
 /** Si un punto está en la parte del mapa que se puede ver. */
 export const estaEnElMapa = (lat: number, lng: number) => HASTA.contains([lat, lng])
 
-/** El rojo de los territorios personales. Ningún otro territorio se pinta así. */
-export const COLOR_PERSONAL = '#dc2626'
+/** El rojo de los territorios personales (está en index.css). Ningún otro territorio se pinta así. */
+export const COLOR_PERSONAL = 'var(--personal)'
 
-/** El cartel de un territorio: su número y, si es personal, el nombre de quien lo tiene. */
+const CANDADO =
+  '<svg viewBox="0 0 12 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6V4.2a3 3 0 0 1 6 0V6M1.4 6h9.2v7H1.4z"/></svg>'
+
+/** El cartel de un territorio: su número y, si es personal, un candado y el nombre de quien lo tiene. */
 export function ponerCartel(capa: L.Polygon, numero: number, personal?: string) {
   const texto = document.createElement('span')
-  texto.textContent = String(numero)
+  if (personal) texto.innerHTML = CANDADO
+  texto.append(String(numero))
   if (personal) {
     const nombre = document.createElement('span')
     nombre.className = 'nombre-personal'
@@ -65,14 +69,15 @@ export function ponerCartel(capa: L.Polygon, numero: number, personal?: string) 
 
 /**
  * Muestra los números que entran sin pisarse: al alejar quedan algunos y al acercar aparecen todos.
- * Los destacados tienen prioridad, y después los personales, que llevan el nombre abajo.
+ * Los destacados tienen prioridad, y después los personales, que llevan el nombre al lado.
  */
 export function acomodarNumeros(mapa: L.Map, capas: Map<number, L.Polygon>, destacados: ReadonlySet<number>, personales: ReadonlyMap<number, string> = new Map()) {
   const zoom = mapa.getZoom()
   const contenedor = mapa.getContainer()
   contenedor.classList.toggle('numeros-chicos', zoom < 14.5)
   contenedor.classList.toggle('numeros-grandes', zoom >= 16.5)
-  const [alto, digito, relleno] = zoom < 14.5 ? [17, 6.5, 9] : zoom < 16.5 ? [23, 8, 15] : [29, 9.5, 19]
+  contenedor.classList.toggle('mapa-cerca', zoom >= 15)
+  const [alto, digito] = zoom < 14.5 ? [14, 6.8] : zoom < 16.5 ? [18, 8] : [24, 11]
   const anchoNombre = zoom < 14.5 ? 76 : zoom < 16.5 ? 130 : Infinity
   const puestos: { x: number; y: number; ancho: number; alto: number }[] = []
   const prioridad = (n: number) => (destacados.has(n) ? 2 : personales.has(n) ? 1 : 0)
@@ -84,8 +89,9 @@ export function acomodarNumeros(mapa: L.Map, capas: Map<number, L.Polygon>, dest
     if (!elemento || !lugar) continue
     const { x, y } = mapa.project(lugar, zoom)
     const nombre = personales.get(numero)
-    const ancho = Math.max(String(numero).length * digito, Math.min((nombre?.length ?? 0) * digito * 0.8, anchoNombre)) + relleno
-    const suAlto = nombre ? alto * 1.8 : alto
+    // El personal suma el candado, el nombre y los bordes de su píldora.
+    const ancho = String(numero).length * digito + 5 + (nombre ? Math.min(nombre.length * digito * 0.85, anchoNombre) + digito + 28 : 0)
+    const suAlto = nombre ? alto + 8 : alto
     const pisa = puestos.some((p) => Math.abs(p.y - y) < (p.alto + suAlto) / 2 && Math.abs(p.x - x) < (p.ancho + ancho) / 2)
     elemento.classList.toggle('numero-destacado', destacados.has(numero))
     elemento.classList.toggle('numero-oculto', pisa)

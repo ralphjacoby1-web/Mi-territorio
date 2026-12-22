@@ -1,49 +1,33 @@
-import { useEffect, useState } from 'react'
-import { useAuth } from '../auth/auth-context'
-import { cargarPersonales, horaCorta, type TerritorioPersonal } from '../salidas/salidas'
-import { cargarHistorial, type Trabajo } from './historial'
+import { useState } from 'react'
+import { horaCorta, type TerritorioPersonal } from '../salidas/salidas'
+import type { Trabajo } from './historial'
+import type { Historial } from './useHistorial'
 
 const PRIMEROS = 5
 
 type Renglon = { fecha: string; trabajo: Trabajo } | { fecha: string; personal: TerritorioPersonal }
 
 /** Cada vez que se trabajó un territorio (fecha, salida y conductor) y quién lo tuvo en forma personal. */
-export function HistorialTerritorio({ territorioId }: { territorioId: number }) {
-  const { client } = useAuth()
-  const [renglones, setRenglones] = useState<Renglon[] | null>(null)
-  const [error, setError] = useState(false)
+export function HistorialTerritorio({ historial, error }: { historial: Historial | null; error: boolean }) {
   const [todos, setTodos] = useState(false)
-
-  useEffect(() => {
-    let vigente = true
-    Promise.all([cargarHistorial(client, territorioId), cargarPersonales(client, true)]).then(
-      ([trabajos, personales]) => {
-        if (!vigente) return
-        const lista: Renglon[] = [
-          ...trabajos.map((trabajo) => ({ fecha: trabajo.fecha, trabajo })),
-          ...personales.filter((p) => p.territorio_id === territorioId).map((personal) => ({ fecha: personal.fecha_entrega, personal })),
-        ]
-        setRenglones(lista.sort((a, b) => b.fecha.localeCompare(a.fecha)))
-      },
-      () => vigente && setError(true),
-    )
-    return () => {
-      vigente = false
-    }
-  }, [client, territorioId])
+  const renglones: Renglon[] = historial
+    ? [...historial.trabajos.map((trabajo) => ({ fecha: trabajo.fecha, trabajo })), ...historial.personales.map((personal) => ({ fecha: personal.fecha_entrega, personal }))].sort(
+        (a, b) => b.fecha.localeCompare(a.fecha),
+      )
+    : []
 
   return (
-    <section aria-label="Historial" className="mt-3 border-t border-borde pt-3">
-      <h3 className="text-lg font-bold">Historial</h3>
+    <section aria-label="Historial">
+      <h3 className="mb-2 text-lg font-medium">Historial</h3>
       {error && <p className="text-base">No se pudo cargar el historial. Revisá la conexión.</p>}
-      {!error && !renglones && <p className="text-base">Cargando…</p>}
-      {renglones?.length === 0 && <p className="text-base">Todavía no se trabajó en ninguna salida.</p>}
-      {renglones && renglones.length > 0 && (
-        <ul className="flex flex-col gap-2">
+      {!error && !historial && <p className="text-base">Cargando…</p>}
+      {historial && renglones.length === 0 && <p className="text-base text-suave">Todavía no se trabajó en ninguna salida.</p>}
+      {renglones.length > 0 && (
+        <ul className="flex flex-col gap-2.5">
           {(todos ? renglones : renglones.slice(0, PRIMEROS)).map((r) =>
             'trabajo' in r ? (
-              <li key={`salida-${r.trabajo.salida_id}`} className="text-base">
-                <span className="font-semibold">
+              <li key={`salida-${r.trabajo.salida_id}`} className="text-base leading-snug">
+                <span className="font-medium">
                   {fechaCorta(r.fecha)}, {horaCorta(r.trabajo.hora)}
                 </span>{' '}
                 · {r.trabajo.conductor}
@@ -54,8 +38,8 @@ export function HistorialTerritorio({ territorioId }: { territorioId: number }) 
                 </span>
               </li>
             ) : (
-              <li key={`personal-${r.fecha}-${r.personal.fecha_devolucion}-${r.personal.publicador}`} className="text-base">
-                <span className="font-semibold">{fechaCorta(r.fecha)}</span> · {r.personal.publicador}
+              <li key={`personal-${r.fecha}-${r.personal.fecha_devolucion}-${r.personal.publicador}`} className="text-base leading-snug">
+                <span className="font-medium">{fechaCorta(r.fecha)}</span> · {r.personal.publicador}
                 <span className="block text-suave">
                   Personal · {r.personal.fecha_devolucion ? `lo devolvió el ${fechaCorta(r.personal.fecha_devolucion)}` : 'lo tiene ahora'}
                 </span>
@@ -64,8 +48,8 @@ export function HistorialTerritorio({ territorioId }: { territorioId: number }) 
           )}
         </ul>
       )}
-      {renglones && renglones.length > PRIMEROS && !todos && (
-        <button type="button" onClick={() => setTodos(true)} className="mt-2 min-h-11 text-base underline">
+      {renglones.length > PRIMEROS && !todos && (
+        <button type="button" onClick={() => setTodos(true)} className="mt-2 min-h-11 text-base underline underline-offset-4">
           Ver los {renglones.length} registros
         </button>
       )}

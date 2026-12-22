@@ -93,7 +93,7 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, administrador, onCamb
 
   return (
     <li aria-label={usuario.nombre} className={tarjeta}>
-      <p className="text-xl font-semibold break-words">
+      <p className="font-titulo text-2xl leading-tight font-medium tracking-tight break-words">
         {usuario.nombre} {soyYo && <span className="font-normal text-suave">(vos)</span>}
       </p>
       <p className="text-lg break-words text-suave">

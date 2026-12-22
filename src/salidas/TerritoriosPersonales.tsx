@@ -71,7 +71,7 @@ export function TerritoriosPersonales({ territorios, personales, sugeridos, onCa
     <div className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
       <div className="flex flex-col gap-5">
         <form onSubmit={entregar} aria-label="Entregar un territorio personal" className={`${tarjeta} flex flex-col gap-3`}>
-          <h2 className="text-xl font-semibold">Entregar un territorio</h2>
+          <h2 className="font-titulo text-2xl leading-tight font-medium tracking-tight">Entregar un territorio</h2>
           <label className={etiqueta}>
             Territorio
             <input
@@ -114,7 +114,7 @@ export function TerritoriosPersonales({ territorios, personales, sugeridos, onCa
         </form>
 
         <section aria-label="Territorios entregados">
-          <h2 className="mb-2 text-xl font-semibold">Entregados ahora</h2>
+          <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">Entregados ahora</h2>
           {abiertos.length === 0 ? (
             <p className="text-lg">No hay territorios entregados en forma personal.</p>
           ) : (
@@ -123,7 +123,7 @@ export function TerritoriosPersonales({ territorios, personales, sugeridos, onCa
                 const dias = diasEntre(p.fecha_entrega, hoy)
                 return (
                   <li key={p.territorio_id} className={tarjeta}>
-                    <p className="text-xl font-semibold">
+                    <p className="font-titulo text-2xl leading-tight font-medium tracking-tight">
                       Territorio {p.numero} · {p.publicador}
                     </p>
                     <p className="text-lg text-suave">

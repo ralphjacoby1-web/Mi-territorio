@@ -110,7 +110,7 @@ export function HorariosFijos({
         if (delDia.length === 0) return null
         return (
           <section key={nombre} aria-label={nombre}>
-            <h2 className="mb-2 text-xl font-semibold">{nombre}</h2>
+            <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">{nombre}</h2>
             <ul className="flex flex-col gap-2">
               {delDia.map((f) => (
                 <li key={f.id}>
