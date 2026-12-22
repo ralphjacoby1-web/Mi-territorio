@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { Punto } from '../calles/calles'
-import { contiene, correr, largoDe, puntoA, recortar, sentidoDe, type Manzana } from '../calles/manzanas'
-import type { Paso } from '../recorrido/recorrido'
+import { contiene, correr, metrosEntre, recortar, sentidoDe, type Manzana } from '../calles/manzanas'
+import { dibujar, type Pixel } from '../recorrido/dibujo'
+import type { Trecho } from '../recorrido/recorrido'
 import type { Lugar } from '../salidas/salidas'
 import type { Posicion } from '../salidas/ubicacion'
 import { claveCuadra, type NoVisitar } from './avance'
@@ -46,8 +47,8 @@ type Props = {
   marcandoPunto?: boolean
   onMarcarPunto?: (lat: number, lng: number) => void
   punto?: { lat: number; lng: number } | null
-  /** El recorrido sugerido: una línea con sus pasos numerados. */
-  recorrido?: Paso[] | null
+  /** El recorrido sugerido: una vuelta, con flechas que dicen para dónde se camina. */
+  recorrido?: Trecho[] | null
   /** Dónde está el conductor. */
   yo?: Posicion | null
   /** Lo que tapan los paneles de cada lado, en píxeles, para acomodar el mapa en lo que queda a la vista. */
@@ -85,6 +86,10 @@ export function MapaAvance(props: Props) {
     const { mapa: m, desarmar } = crearMapa(contenedor.current, 'bottomright')
     // Tocar dos manzanas seguidas no es acercar.
     m.doubleClickZoom.disable()
+    // Las flechas del recorrido van arriba de los nombres de las calles (450), que si no las tapan.
+    const flechas = m.createPane('flechas')
+    flechas.style.zIndex = '460'
+    flechas.style.pointerEvents = 'none'
     m.on('click', (e: L.LeafletMouseEvent) => {
       const { marcandoPunto: marcando, onMarcarPunto } = llamadas.current
       if (marcando) onMarcarPunto?.(redondear(e.latlng.lat), redondear(e.latlng.lng))
@@ -229,18 +234,36 @@ export function MapaAvance(props: Props) {
     const capa = capaRecorrido.current
     if (!capa) return
     capa.clearLayers()
-    if (!recorrido?.length) return
-    // Por el medio de la calle, entre las cuadras de los dos lados.
-    const entera = recorrido.flatMap((p) => p.linea.map(aLatLng))
-    L.polyline(entera, { color: '#ffffff', weight: 8, opacity: 0.9, interactive: false }).addTo(capa)
-    for (const p of recorrido)
-      L.polyline(p.linea.map(aLatLng), { color: COLOR_RECORRIDO, weight: 5, dashArray: p.dePaso ? '4 6' : undefined, interactive: false }).addTo(capa)
-    recorrido.forEach((p, i) =>
-      // Lo que se repite va corrido, para no tapar el número de la primera vez.
-      L.marker(aLatLng(puntoA(p.linea, largoDe(p.linea) * (p.dePaso ? 0.3 : 0.5))), { icon: numero(i + 1, p.dePaso), interactive: false, zIndexOffset: 500 - i }).addTo(capa),
-    )
-    encuadrar(L.latLngBounds(entera))
-  }, [recorrido])
+    const m = mapa.current
+    if (!m || !recorrido?.length) return
+    // Las esquinas, las flechas y las dos manos de una calle se miden en píxeles: se rehacen con cada escala.
+    const trazo = L.layerGroup().addTo(capa)
+    const rehacer = () => {
+      const zoom = m.getZoom()
+      // De lejos las cuadras quedan chicas: el trazo también, para que no se empaste.
+      const tamano = Math.min(1, Math.max(0.6, 1 - (ZOOM_CUADRAS - zoom) * 0.25))
+      const { lineas, flechas } = dibujar(recorrido, (p) => m.project(aLatLng(p), zoom), tamano)
+      const enMapa = (ps: Pixel[]) => ps.map(({ x, y }) => m.unproject([x, y], zoom))
+      const fija = { interactive: false, smoothFactor: 0 }
+      trazo.clearLayers()
+      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: '#ffffff', weight: 7.5 * tamano, opacity: 0.95 }).addTo(trazo)
+      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: COLOR_RECORRIDO, weight: 4 * tamano, dashArray: l.dePaso ? `${2 * tamano} ${7 * tamano}` : undefined }).addTo(trazo)
+      for (const f of flechas) L.polygon(enMapa(f), { ...fija, pane: 'flechas', color: '#ffffff', weight: 1.5, fillColor: COLOR_RECORRIDO, fillOpacity: 1 }).addTo(trazo)
+    }
+    encuadrar(L.latLngBounds(recorrido.flatMap((t) => t.linea.map(aLatLng))))
+    rehacer()
+    m.on('zoomend', rehacer)
+
+    const inicio = recorrido[0].linea[0]
+    // En el lugar de encuentro ya hay una marca.
+    if (lugar?.lat == null || lugar.lng == null || metrosEntre(inicio, [lugar.lng, lugar.lat]) > 15)
+      L.circleMarker(aLatLng(inicio), { pane: 'puntos', radius: 8, color: COLOR_RECORRIDO, weight: 5, fillColor: '#ffffff', fillOpacity: 1, interactive: false })
+        .bindTooltip('Salida y llegada', { permanent: true, direction: 'top', offset: [0, -8], className: 'numero-territorio nombre-lugar' })
+        .addTo(capa)
+    return () => {
+      m.off('zoomend', rehacer)
+    }
+  }, [recorrido, lugar])
 
   useEffect(() => {
     const capa = capaYo.current
@@ -338,15 +361,6 @@ function icono(texto: string, color: string): L.DivIcon {
     className: '',
     iconSize: [26, 26],
     html: `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:${color};color:#fff;border:2px solid #fff;font:700 14px sans-serif;box-shadow:0 1px 3px #0006">${texto}</span>`,
-  })
-}
-
-function numero(n: number, dePaso: boolean): L.DivIcon {
-  const [fondo, letra] = dePaso ? ['#fff', '#8a3bbb'] : ['#8a3bbb', '#fff']
-  return L.divIcon({
-    className: '',
-    iconSize: [20, 20],
-    html: `<span style="display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:${fondo};color:${letra};border:1px solid ${letra};font:700 11px sans-serif">${n}</span>`,
   })
 }
 

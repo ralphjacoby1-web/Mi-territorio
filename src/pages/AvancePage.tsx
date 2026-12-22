@@ -293,7 +293,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
         onMarcarPunto={marcarPunto}
         punto={edicion?.punto ?? null}
         yo={ubicacion.posicion}
-        recorrido={recorrido?.recorrido.pasos ?? null}
+        recorrido={recorrido?.recorrido.trechos ?? null}
         tapado={tapado}
       />
 
