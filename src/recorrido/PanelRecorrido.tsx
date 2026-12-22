@@ -30,7 +30,7 @@ export function PanelRecorrido({
   if (!red || conTodo.length === 0) return null
 
   function armar(t: TerritorioEnSalida, desde: { lat: number; lng: number } | null) {
-    const recorrido = armarRecorrido(t.manzanas, red!, { hechas: t.hechas, primero: t.faltaron?.cuadras, desde })
+    const recorrido = armarRecorrido(t.manzanas, red!, { hechas: t.hechas, desde })
     setAviso(recorrido ? '' : `No queda nada para recorrer en el ${t.territorio.numero}.`)
     onElegir(recorrido && { territorioId: t.territorio.id, recorrido })
   }
@@ -73,11 +73,10 @@ export function PanelRecorrido({
       {actual && elegido && (
         <>
           <p className="my-2.5 px-1 text-base text-suave">
-            Seguí los números del mapa. El tiempo es sin contar las visitas.
-            {actual.faltaron && [...actual.faltaron.cuadras].some((c) => !actual.hechas.has(c)) && ' Primero va por las cuadras que faltaron la vez anterior.'}
+            Seguí las flechas: el color va en degradado de turquesa, donde arranca, a rosa, donde termina. Por donde la línea es punteada solo se pasa. El tiempo es sin contar las visitas.
           </p>
           <Desplegable titulo="Paso a paso">
-            <ol aria-label="Paso a paso" className="list-decimal pl-7 text-base">
+            <ol aria-label="Paso a paso" className="px-1 text-base">
               {elegido.recorrido.pasos.map((p, i) => (
                 <li key={i} className="py-1">
                   {p.calle ? calleCorta(p.calle) : 'Calle sin nombre'}, {textoDistancia(Math.max(10, p.metros))}
