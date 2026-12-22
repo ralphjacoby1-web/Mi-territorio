@@ -27,7 +27,7 @@ import {
   type TerritorioPersonal,
 } from '../salidas/salidas'
 import { lunesDe, primerLunes, sumarDias } from '../planilla/planilla'
-import { boton, botonPeligro, botonPrincipal, clasePestana, pestanas, tarjeta } from '../salidas/estilos'
+import { boton, botonPeligro, botonPrincipal, clasePestana, pestanas } from '../salidas/estilos'
 
 type Datos = {
   territorios: Territorio[]
@@ -197,8 +197,8 @@ export function SalidasPage() {
           )}
           {visibles.length === 0 && <p className="text-xl">No hay salidas armadas. Tocá "Agregar salidas de la semana" para empezar.</p>}
           {sinCerrar.length > 0 && (
-            <details className={`${tarjeta} mb-6`}>
-              <summary className="cursor-pointer font-titulo text-2xl leading-tight font-medium tracking-tight">
+            <details className="mb-6 rounded-2xl border border-control p-4">
+              <summary className="cursor-pointer text-xl font-semibold">
                 Falta cerrar {sinCerrar.length} {sinCerrar.length === 1 ? 'salida' : 'salidas'} de las últimas dos semanas
               </summary>
               <p className="my-2 text-base text-suave">Mientras no se cierran, cuentan como trabajadas con todos sus territorios.</p>
@@ -218,7 +218,7 @@ export function SalidasPage() {
           <div className="flex flex-col gap-6">
             {[...porFecha].map(([fecha, salidas]) => (
               <section key={fecha} aria-label={fechaDeSalida(fecha)}>
-                <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">{fechaDeSalida(fecha)}</h2>
+                <h2 className="mb-2 text-xl font-semibold">{fechaDeSalida(fecha)}</h2>
                 <div className="grid gap-3 md:grid-cols-2">
                   {salidas.map((s) => (
                     <TarjetaSalida key={s.id} salida={s}>

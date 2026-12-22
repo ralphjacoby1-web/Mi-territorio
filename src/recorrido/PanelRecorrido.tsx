@@ -41,7 +41,7 @@ export function PanelRecorrido({
 
   return (
     <section aria-label="Recorrido" className={tarjeta}>
-      <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">Recorrido a pie</h2>
+      <h2 className="mb-2 text-xl font-semibold">Recorrido a pie</h2>
       <div className="flex flex-wrap gap-2">
         {conTodo.map((t) => (
           <button

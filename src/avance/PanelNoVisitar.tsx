@@ -59,7 +59,7 @@ export function PanelNoVisitar({
 
   return (
     <section aria-label="No visitar" className={tarjeta}>
-      <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">No visitar</h2>
+      <h2 className="mb-2 text-xl font-semibold">No visitar</h2>
       {edicion ? (
         <form onSubmit={guardar} aria-label="Dirección a no visitar" className="flex flex-col gap-3 rounded-2xl border border-control p-4">
           <p className="text-lg">
@@ -108,7 +108,7 @@ export function PanelNoVisitar({
       {lista.length === 0 && !edicion && <p className="mt-2 text-lg">No hay ninguna en los territorios de esta salida.</p>}
       <ul className="mt-3 flex flex-col gap-2">
         {lista.map((n) => (
-          <li key={n.id} className="rounded-2xl border border-red-300 px-3 py-2 text-lg dark:border-red-900">
+          <li key={n.id} className="rounded-xl border border-red-300 px-3 py-2 text-lg dark:border-red-900">
             <p>
               <strong>{n.direccion}</strong> · territorio {numeroDe(n.territorio_id)}
             </p>

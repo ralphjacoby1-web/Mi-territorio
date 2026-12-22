@@ -51,7 +51,7 @@ export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, o
   return (
     <form onSubmit={guardar} aria-label="Cambiar el lugar de encuentro" className={`${tarjeta} flex flex-col gap-4 self-start`}>
       <div>
-        <h2 className="font-titulo text-2xl leading-tight font-medium tracking-tight">Cambiar el lugar de encuentro</h2>
+        <h2 className="text-xl font-semibold">Cambiar el lugar de encuentro</h2>
         <p className="text-lg text-suave">
           {fechaDeSalida(salida.fecha)}, {horaCorta(salida.hora)}
         </p>
