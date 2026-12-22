@@ -6,7 +6,8 @@ import type { Polygon } from 'geojson'
 import type { Territorio } from './territorios'
 import type { Pintura } from './vistas'
 import { borrarArista, moverArista, aristaCercana } from './aristas'
-import { acomodarNumeros, crearMapa, ponerCartel } from './crear'
+import { useCompu } from '../compu'
+import { acomodarNumeros, crearMapa, dejarLugar, dibujarYo, estaEnElMapa, iconoLugar, ponerCartel } from './crear'
 
 /** Qué hace un toque sobre el territorio que se está editando. */
 export type Herramienta = 'vertices' | 'borrar-vertice' | 'mover-arista' | 'borrar-arista'
@@ -43,11 +44,23 @@ type Props = {
   pintado?: boolean
   /** De quién es cada territorio personal, por número: van en rojo y con el nombre. */
   personales?: ReadonlyMap<number, string>
-  /** El menú, el buscador y la ficha flotan encima: al acercar, el territorio queda en la parte libre. */
-  conCosasEncima?: boolean
+  /** Lo que flota encima del mapa: al acercar, el territorio queda en la parte libre. Sin esto no hay nada. */
+  encima?: Encima
+  /** Los territorios que tienen que quedar a la vista, sin elegir ninguno. */
+  aLaVista?: number[]
+  /** El punto de encuentro. */
+  lugar?: { lat: number; lng: number } | null
+  /** Dónde está la persona. */
+  yo?: { lat: number; lng: number; precision: number } | null
+  /** Cada vez que sube, el mapa va a donde está la persona. */
+  centrarEnYo?: number
 }
 
+/** Lo que hay encima del mapa además del menú: nada, la ficha del territorio o una ventana. */
+export type Encima = 'menu' | 'ficha' | 'ventana'
+
 const TOLERANCIA_PX = 16
+const NINGUNO: number[] = []
 const SIN_PERSONALES: ReadonlyMap<number, string> = new Map()
 
 /** Mapa de OpenStreetMap con los límites de los territorios y su número. */
@@ -58,22 +71,28 @@ export function MapaTerritorios({
   edicion = { tipo: 'nada' },
   onCambio,
   control,
-  className = 'h-[70vh] min-h-[420px] w-full rounded-[1.875rem]',
+  className = 'h-[70vh] min-h-[420px] w-full rounded-3xl',
   pintar,
   pintado = false,
   personales = SIN_PERSONALES,
-  conCosasEncima = false,
+  encima,
+  aLaVista = NINGUNO,
+  lugar = null,
+  yo = null,
+  centrarEnYo = 0,
 }: Props) {
+  const compu = useCompu()
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const capas = useRef(new Map<number, L.Polygon>())
   const yaEncuadrado = useRef(false)
   const dibujado = useRef<L.Polygon | null>(null)
   const [dibujos, setDibujos] = useState(0)
-  const llamadas = useRef({ onElegir, onCambio, edicion, conCosasEncima })
+  const verTodo = enfocado == null && aLaVista.length === 0
+  const llamadas = useRef({ onElegir, onCambio, edicion, encima, verTodo })
   useEffect(() => {
-    llamadas.current = { onElegir, onCambio, edicion, conCosasEncima }
-  }, [onElegir, onCambio, edicion, conCosasEncima])
+    llamadas.current = { onElegir, onCambio, edicion, encima, verTodo }
+  }, [onElegir, onCambio, edicion, encima, verTodo])
 
   useEffect(() => {
     if (!contenedor.current) return
@@ -87,6 +106,18 @@ export function MapaTerritorios({
       porNumero.clear()
     }
   }, [])
+
+  // En la compu, abrir o cerrar una ventana corre el mapa: si se estaban viendo todos los territorios, se siguen viendo.
+  const ventanaAlCostado = encima === 'ventana' && compu
+  useEffect(() => {
+    const m = mapa.current
+    if (!m) return
+    dejarLugar(m, ventanaAlCostado)
+    if (!yaEncuadrado.current || !compu || !llamadas.current.verTodo || m.getZoom() > m.getMinZoom() + 0.5) return
+    const todos = L.latLngBounds([])
+    for (const capa of capas.current.values()) todos.extend(capa.getBounds())
+    if (todos.isValid()) m.fitBounds(todos, margenes(m, llamadas.current.encima))
+  }, [ventanaAlCostado, compu])
 
   // Dibuja los territorios.
   useEffect(() => {
@@ -107,7 +138,7 @@ export function MapaTerritorios({
     grupo.addTo(m)
     if (territorios.length && !yaEncuadrado.current) {
       // Sin animación: Leaflet ignora otro movimiento mientras dura una, y se perdería una búsqueda rápida.
-      m.fitBounds(grupo.getBounds(), { ...(llamadas.current.conCosasEncima ? margenes(m, false) : { padding: [10, 10] as L.PointTuple }), animate: false })
+      m.fitBounds(grupo.getBounds(), { ...margenes(m, llamadas.current.encima), animate: false })
       yaEncuadrado.current = true
     }
     return () => {
@@ -142,19 +173,70 @@ export function MapaTerritorios({
     // Al terminar de editar un territorio, vuelve a su color.
   }, [territorios, personales, pintar, pintado, enfocado, numeroEditado])
 
-  // Acerca el territorio elegido.
+  // Los números y los círculos.
   useEffect(() => {
     const m = mapa.current
     if (!m) return
-    const acomodar = () => acomodarNumeros(m, capas.current, new Set(enfocado != null ? [enfocado] : []), personales)
+    const conMarca = (color: Pintura['marca']) => new Set(territorios.filter((t) => pintar(t).marca === color).map((t) => t.numero))
+    const [marcas, otras] = [conMarca('azul'), conMarca('gris')]
+    const acomodar = () => acomodarNumeros(m, capas.current, { globo: numeroEditado == null ? enfocado : null, marcas, otras, personales })
     acomodar()
     m.on('zoomend', acomodar)
-    const capa = enfocado != null ? capas.current.get(enfocado) : undefined
-    if (capa) m.fitBounds(capa.getBounds(), { ...(llamadas.current.conCosasEncima ? margenes(m, true) : { padding: [30, 30] as L.PointTuple }), maxZoom: 18 })
     return () => {
       m.off('zoomend', acomodar)
     }
-  }, [enfocado, territorios, personales])
+  }, [enfocado, territorios, personales, pintar, numeroEditado])
+
+  // Acerca el territorio elegido, o los que tienen que quedar a la vista.
+  const claveVista = aLaVista.join(',')
+  useEffect(() => {
+    const m = mapa.current
+    if (!m) return
+    const limites = L.latLngBounds([])
+    for (const n of enfocado != null ? [enfocado] : claveVista ? claveVista.split(',').map(Number) : []) {
+      const capa = capas.current.get(n)
+      if (capa) limites.extend(capa.getBounds())
+    }
+    if (!limites.isValid()) return
+    // El globo del elegido va arriba del territorio.
+    if (enfocado != null) m.fitBounds(limites, { ...margenes(m, llamadas.current.encima, 70), maxZoom: 17 })
+    else m.fitBounds(limites, { ...margenes(m, llamadas.current.encima, 30), maxZoom: 16 })
+  }, [enfocado, claveVista, territorios, personales])
+
+  const [latLugar, lngLugar] = [lugar?.lat, lugar?.lng]
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || latLugar == null || lngLugar == null) return
+    const marca = L.marker([latLugar, lngLugar], { pane: 'puntos', icon: iconoLugar(), interactive: false, zIndexOffset: 200 }).addTo(m)
+    return () => {
+      marca.remove()
+    }
+  }, [latLugar, lngLugar])
+
+  const hayYo = yo != null
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !yo) return
+    const { punto, margen } = dibujarYo(m, yo)
+    return () => {
+      punto.remove()
+      margen.remove()
+    }
+  }, [yo])
+  // Fuera de Pinamar el punto no entra en el mapa: queda donde estaba.
+  const dondeEstoy = useRef(yo)
+  useEffect(() => {
+    dondeEstoy.current = yo
+  })
+  useEffect(() => {
+    const m = mapa.current
+    const donde = dondeEstoy.current
+    if (!m || !centrarEnYo || !hayYo || !donde || !estaEnElMapa(donde.lat, donde.lng)) return
+    const zoom = Math.max(m.getZoom(), 16)
+    const { paddingTopLeft: [izquierda, arriba], paddingBottomRight: [derecha, abajo] } = margenes(m, llamadas.current.encima)
+    // Al medio de la parte libre.
+    m.setView(m.unproject(m.project([donde.lat, donde.lng], zoom).subtract([(izquierda - derecha) / 2, (arriba - abajo) / 2]), zoom), zoom)
+  }, [centrarEnYo, hayYo])
 
   // El polígono que se está editando: uno existente o el que se dibujó.
   const herramienta = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion.herramienta : null
@@ -205,7 +287,7 @@ export function MapaTerritorios({
     if (!dibujado.current) m.pm.enableDraw('Polygon', OPCIONES_DIBUJO)
     const alCrear = (e: { layer: L.Layer }) => {
       const capa = e.layer as L.Polygon
-      capa.setStyle({ color: 'var(--yo)', weight: 3, fillColor: 'var(--yo)', fillOpacity: 0.2 })
+      capa.setStyle({ color: 'var(--elegido-borde)', weight: 3, fillColor: 'var(--elegido)', fillOpacity: 1 })
       dibujado.current = capa
       setDibujos((n) => n + 1)
       llamadas.current.onCambio?.()
@@ -311,11 +393,17 @@ export function MapaTerritorios({
 
 const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersection: false, continueDrawing: false }
 
-/** Lo que tapan el menú, el buscador y, si está abierta, la ficha del territorio. */
-function margenes(m: L.Map, conFicha: boolean): L.FitBoundsOptions {
+/** Lo que tapan el menú, el buscador, la ficha o la ventana, para acomodar el mapa en lo que queda. */
+function margenes(m: L.Map, encima: Encima | undefined, arribaDeMas = 0): { paddingTopLeft: [number, number]; paddingBottomRight: [number, number] } {
   const { x: ancho, y: alto } = m.getSize()
-  if (ancho >= 768) return { paddingTopLeft: [110, 100], paddingBottomRight: [conFicha ? 420 : 70, 40] }
-  return { paddingTopLeft: [15, 80], paddingBottomRight: [15, conFicha ? alto * 0.52 + 95 : 100] }
+  if (!encima) return { paddingTopLeft: [12, 12 + arribaDeMas], paddingBottomRight: [12, 12] }
+  if (ancho >= 768) {
+    // El menú ocupa más cuando está expandido.
+    const menu = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-costado')) || 76
+    const panel = menu + { menu: 24, ficha: 434, ventana: 499 }[encima]
+    return { paddingTopLeft: [Math.min(panel, ancho * 0.56), 30 + arribaDeMas], paddingBottomRight: [90, 40] }
+  }
+  return { paddingTopLeft: [16, 70 + (encima === 'ficha' ? arribaDeMas : 0)], paddingBottomRight: [encima === 'ficha' ? 24 : 16, encima === 'ficha' ? alto * 0.56 + 20 : 100] }
 }
 
 function anillo(limite: Polygon): L.LatLng[] {

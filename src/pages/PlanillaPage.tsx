@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { Dialogo } from '../Dialogo'
+import { Icono } from '../Iconos'
 import { cargarTerritorios, type Territorio } from '../mapa/territorios'
+import { Lista, Renglon, RenglonAccion } from '../Piezas'
 import { EditorSemana } from '../planilla/EditorSemana'
 import { HorariosFijos } from '../planilla/HorariosFijos'
 import {
@@ -11,6 +14,7 @@ import {
   cargarSemana,
   DIAS,
   diaDe,
+  decirFalta,
   faltaEnSalida,
   filaDeSalida,
   filasNuevas,
@@ -22,14 +26,14 @@ import {
   type SalidaFija,
 } from '../planilla/planilla'
 import { VistaPlanilla } from '../planilla/VistaPlanilla'
-import { boton, botonPeligro, botonPrincipal, campo, clasePestana, pestanas } from '../salidas/estilos'
+import { boton, botonPeligro, botonGrande, clasePestana, pestanas } from '../salidas/estilos'
 import {
   cargarConductores,
   cargarGrupos,
   cargarLugares,
   cargarPersonales,
   cargarSalidas,
-  horaCorta,
+  horaSinCero,
   hoyLocal,
   textoDeError,
   type Grupo,
@@ -121,7 +125,7 @@ export function PlanillaPage() {
   if (vieja) return <Navigate to={`/reportes?ver=planillas&semana=${lunes}`} replace />
   if (error)
     return (
-      <p role="alert" className="text-xl text-red-700 dark:text-red-400">
+      <p role="alert" className="text-xl text-peligro">
         No se pudo cargar la planilla. Revisá la conexión y volvé a entrar.
       </p>
     )
@@ -133,6 +137,8 @@ export function PlanillaPage() {
     )
 
   const actual = semana?.lunes === lunes ? semana : null
+  const estaSemana = lunesDe(hoyLocal())
+  const cual = lunes === estaSemana ? 'Esta semana' : lunes === sumarDias(estaSemana, 7) ? 'La semana que viene' : lunes === sumarDias(estaSemana, -7) ? 'La semana pasada' : ''
   const agregarLugar = (l: Lugar) => setDatos((d) => (d ? { ...d, lugares: [...d.lugares, l].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) } : d))
   const agregarGrupo = (g: Grupo) => setDatos((d) => (d ? { ...d, grupos: [...d.grupos, g] } : d))
   const listas = {
@@ -167,29 +173,37 @@ export function PlanillaPage() {
         />
       ) : (
         <>
-          <div className="mb-5 flex flex-wrap items-center gap-2">
-            <button type="button" disabled={lunes <= primero} onClick={() => irA(sumarDias(lunes, -7))} className={boton} aria-label="Semana anterior">
-              ←
-            </button>
-            <h2 className="order-first w-full font-titulo text-2xl leading-tight font-medium tracking-tight sm:order-none sm:w-auto">Semana del {rangoSemana(lunes)}</h2>
-            <button type="button" onClick={() => irA(sumarDias(lunes, 7))} className={boton} aria-label="Semana siguiente">
-              →
-            </button>
-            <label className="flex items-center gap-2 text-lg">
-              <span className="sr-only">Ir a la semana de esta fecha</span>
-              <input type="date" value={lunes} min={primero} onChange={(e) => e.target.value >= primero && irA(e.target.value)} className={campo} />
-            </label>
-            <Link to="/reportes?ver=planillas" className="inline-flex min-h-11 items-center px-2 text-base underline">
-              Ver las anteriores
-            </Link>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 grow items-center gap-2">
+              <h2 className="min-w-0 flex-1 px-1 titulo-parte">
+                <span className="sr-only">Semana del </span>
+                {rangoSemana(lunes)}
+                {cual && <span className="block text-base font-medium tracking-normal text-suave">{cual}</span>}
+              </h2>
+              <button type="button" disabled={lunes <= primero} onClick={() => irA(sumarDias(lunes, -7))} className="redondo-gris disabled:opacity-40" aria-label="Semana anterior">
+                <Icono de="antes" className="size-5" grosor={2.6} />
+              </button>
+              <button type="button" onClick={() => irA(sumarDias(lunes, 7))} className="redondo-gris" aria-label="Semana siguiente">
+                <Icono de="sigue" className="size-5" grosor={2.6} />
+              </button>
+            </div>
+            <div className="flex grow items-center justify-between gap-2 compu:grow-0">
+              <label>
+                <span className="sr-only">Ir a la semana de esta fecha</span>
+                <input type="date" value={lunes} min={primero} onChange={(e) => e.target.value >= primero && irA(e.target.value)} className="min-h-11 rounded-[14px] bg-relieve px-3 text-base font-semibold" />
+              </label>
+              <Link to="/reportes?ver=planillas" className="inline-flex min-h-11 items-center px-2 text-base font-semibold whitespace-nowrap text-enlace">
+                Ver las anteriores
+              </Link>
+            </div>
           </div>
           {!actual ? (
-            <p role="status" className="text-xl">
+            <p role="status" className="px-1 text-lg">
               Cargando la semana…
             </p>
           ) : actual.id == null ? (
               <>
-                <p className="mb-4 text-lg">
+                <p className="mb-4 px-1 text-lg text-suave">
                   Completá las salidas de cada día. Cuando estén todas, se crea la semana y la planilla se llena sola.
                 </p>
                 <EditorSemana
@@ -271,47 +285,52 @@ function PlanillaArmada({
   if (incompletas.length > 0)
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert" className="font-titulo text-2xl leading-tight font-medium tracking-tight">
+        <p role="alert" className="px-1 text-lg">
           La planilla no se puede sacar todavía: hay salidas incompletas.
         </p>
-        <ul className="list-disc pl-6 text-lg">
-          {incompletas.map(({ s, falta }) => (
-            <li key={s.id}>
-              {DIAS[diaDe(s.fecha) - 1]} {horaCorta(s.hora)}, {s.conductor}: falta {falta.join(', ')}.
-            </li>
-          ))}
-        </ul>
-        <button type="button" onClick={onCambiar} className={`${botonPrincipal} self-start`}>
+        <button type="button" onClick={onCambiar} className={`${botonGrande} compu:max-w-xs`}>
           Cambiar la semana
         </button>
+        <Lista>
+          {incompletas.map(({ s, falta }) => (
+            <Renglon
+              key={s.id}
+              icono="reloj"
+              color="naranja"
+              titulo={`${DIAS[diaDe(s.fecha) - 1]} a las ${horaSinCero(s.hora)}`}
+              detalle={`${s.conductor}: ${decirFalta(falta)}`}
+            />
+          ))}
+        </Lista>
       </div>
     )
 
   return (
     <>
       <VistaPlanilla lunes={lunes} salidas={salidas} grupos={grupos} />
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onCambiar} className={boton}>
+      <Lista className="mt-4 max-w-md">
+        <RenglonAccion icono="lapiz" onClick={onCambiar}>
           Cambiar la semana
-        </button>
-        {borrando ? (
-          <>
-            <span className="text-lg">¿Borrar la semana con sus {salidas.filter((s) => s.semana_id != null).length} salidas?</span>
-            <button type="button" disabled={ocupado} className={botonPeligro} onClick={() => void hacer(onBorrar, 'No se pudo borrar la semana.')}>
+        </RenglonAccion>
+        <RenglonAccion icono="borrar" peligro onClick={() => setBorrando(true)}>
+          Borrar la semana
+        </RenglonAccion>
+      </Lista>
+      {borrando && (
+        <Dialogo titulo="¿Borrar la semana?" confirmar ancho="chico" onCerrar={() => setBorrando(false)}>
+          <p className="mb-5 text-lg">Se borran sus {salidas.filter((s) => s.semana_id != null).length} salidas. No se puede deshacer.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={ocupado} className={`${botonPeligro} flex-1`} onClick={() => void hacer(onBorrar, 'No se pudo borrar la semana.')}>
               Sí, borrar
             </button>
             <button type="button" className={boton} onClick={() => setBorrando(false)}>
               No
             </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setBorrando(true)} className={boton}>
-            Borrar la semana
-          </button>
-        )}
-      </div>
+          </div>
+        </Dialogo>
+      )}
       {error && (
-        <p role="alert" className="mt-3 text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-3 text-lg text-peligro">
           {error}
         </p>
       )}

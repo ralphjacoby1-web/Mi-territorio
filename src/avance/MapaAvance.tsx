@@ -6,10 +6,12 @@ import type { Paso } from '../recorrido/recorrido'
 import type { Lugar } from '../salidas/salidas'
 import type { Posicion } from '../salidas/ubicacion'
 import { claveCuadra, type NoVisitar } from './avance'
-import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_YO } from './colores'
+import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_RECORRIDO } from './colores'
 import { pintarConElDedo } from './dedo'
 import type { TerritorioEnSalida } from './useAvance'
-import { crearMapa } from '../mapa/crear'
+import { acomodarNumeros, crearMapa, dibujarYo, iconoLugar, ponerCartel } from '../mapa/crear'
+import type { Territorio } from '../mapa/territorios'
+import { LIBRE } from '../mapa/vistas'
 
 /** Más lejos que esto las cuadras quedan muy juntas para el dedo: se marca la manzana entera. */
 const ZOOM_CUADRAS = 17
@@ -18,12 +20,23 @@ const CERCA_DEL_LADO = 16
 /** Metros que se deja libre la calle alrededor de cada manzana. */
 const VEREDA = 5
 
+const NADIE: Territorio[] = []
+const NINGUNO: number[] = []
+
 type Props = {
   territorios: TerritorioEnSalida[]
+  /** Los territorios de otras salidas: solo se ven, para ubicarse. */
+  vecinos?: Territorio[]
+  /** Territorios que se ven hechos enteros, aunque no se hayan marcado sus manzanas. */
+  enteros?: number[]
+  /** Al cambiar, el mapa se vuelve a acomodar: lo que tapa la hoja es otra cosa. */
+  hoja?: string
   lugar: Lugar | null
   noVisitar: NoVisitar[]
   /** Pasar el dedo pinta manzanas enteras (o las borra). Sin esto, el mapa es para mirar. */
   onPintar?: (manzanas: { territorioId: number; manzana: Manzana }[], hechas: boolean) => void
+  /** El dedo solo borra. */
+  borrando?: boolean
   /** Tocar una manzana la marca entera; con el mapa cerca, tocar un lado marca solo esa cuadra. */
   onTocar?: (territorioId: number, manzana: Manzana, cuadra?: string) => void
   /** Si el mapa está tan cerca que se pueden tocar las cuadras. */
@@ -52,7 +65,7 @@ type Forma = {
 
 /** Las manzanas de la salida, que se pintan pasando el dedo. */
 export function MapaAvance(props: Props) {
-  const { territorios, lugar, noVisitar, marcandoPunto = false, punto = null, yo = null, recorrido = null } = props
+  const { territorios, vecinos = NADIE, enteros = NINGUNO, hoja = '', lugar, noVisitar, marcandoPunto = false, punto = null, yo = null, recorrido = null } = props
   const contenedor = useRef<HTMLDivElement>(null)
   const estela = useRef<SVGPolylineElement>(null)
   const mapa = useRef<L.Map | null>(null)
@@ -60,6 +73,8 @@ export function MapaAvance(props: Props) {
   const capaRecorrido = useRef<L.LayerGroup | null>(null)
   const capaYo = useRef<L.LayerGroup | null>(null)
   const formas = useRef(new Map<string, Forma>())
+  /** El contorno de cada territorio, por número. */
+  const zonas = useRef(new Map<number, L.Polygon>())
   const llamadas = useRef(props)
   useEffect(() => {
     llamadas.current = props
@@ -67,7 +82,7 @@ export function MapaAvance(props: Props) {
 
   useEffect(() => {
     if (!contenedor.current || !estela.current) return
-    const { mapa: m, desarmar } = crearMapa(contenedor.current, 'topright')
+    const { mapa: m, desarmar } = crearMapa(contenedor.current, 'bottomright')
     // Tocar dos manzanas seguidas no es acercar.
     m.doubleClickZoom.disable()
     m.on('click', (e: L.LeafletMouseEvent) => {
@@ -86,8 +101,9 @@ export function MapaAvance(props: Props) {
       activo: () => !llamadas.current.marcandoPunto && !!llamadas.current.onPintar,
       debajo: (p, pintando) => buscarForma(m, formas.current, p, pintando),
       estaHecha,
+      borrando: () => !!llamadas.current.borrando,
       onTrazo: (trazo) => {
-        pintarFormas(formas.current, llamadas.current.territorios)
+        pintarFormas(formas.current, llamadas.current.territorios, llamadas.current.enteros)
         if (trazo && trazo.hechas !== null) for (const clave of trazo.claves) pintarForma(formas.current.get(clave)!, trazo.hechas)
       },
       onPintar: (claves, hechas) => llamadas.current.onPintar?.(claves.map((c) => formas.current.get(c)!), hechas),
@@ -122,8 +138,13 @@ export function MapaAvance(props: Props) {
     const grupo = L.featureGroup()
     const porClave = formas.current
     porClave.clear()
+    zonas.current.clear()
     for (const { territorio, manzanas } of llamadas.current.territorios) {
       const limite = territorio.limite.coordinates[0] as Punto[]
+      const zona = L.polygon(limite.map(aLatLng), { color: 'var(--elegido-borde)', weight: 2.6, fillColor: 'var(--elegido)', fillOpacity: 1, interactive: false })
+      ponerCartel(zona, territorio.numero, undefined, 'numero-marca')
+      zona.addTo(grupo)
+      zonas.current.set(territorio.numero, zona)
       for (const manzana of manzanas) {
         const resto = manzana.clave === 'resto'
         const enteras = manzanas.filter((x) => x !== manzana)
@@ -143,27 +164,56 @@ export function MapaAvance(props: Props) {
         }
         porClave.set(`${territorio.id}/${manzana.clave}`, { territorioId: territorio.id, manzana, resto, relleno, lados })
       }
-      L.polygon(limite.map(aLatLng), { color: 'var(--texto)', weight: 2.5, fill: false, interactive: false })
-        .bindTooltip(String(territorio.numero), { permanent: true, direction: 'center', className: 'numero-territorio numero-pildora' })
-        .addTo(grupo)
     }
     grupo.addTo(m)
-    const limites = grupo.getBounds()
-    if (limites.isValid()) encuadrar(limites)
     return () => {
       grupo.remove()
     }
   }, [claveFormas])
 
-  useEffect(() => pintarFormas(formas.current, territorios), [territorios, claveFormas])
+  // El encuadre: al empezar, y cuando cambia lo que tapa la hoja.
+  useEffect(() => {
+    const limites = L.latLngBounds([])
+    for (const { territorio } of llamadas.current.territorios) limites.extend((territorio.limite.coordinates[0] as Punto[]).map(aLatLng))
+    if (limites.isValid()) encuadrar(limites)
+  }, [claveFormas, hoja])
+
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || vecinos.length === 0) return
+    const capas = new Map(zonas.current)
+    const marcas = new Set(zonas.current.keys())
+    const grupo = L.featureGroup()
+    for (const t of vecinos) {
+      const zona = L.polygon((t.limite.coordinates[0] as Punto[]).map(aLatLng), {
+        color: LIBRE.borde,
+        weight: LIBRE.grosor,
+        fill: false,
+        interactive: false,
+      })
+      ponerCartel(zona, t.numero)
+      zona.addTo(grupo)
+      capas.set(t.numero, zona)
+    }
+    grupo.addTo(m).bringToBack()
+    const acomodar = () => acomodarNumeros(m, capas, { marcas })
+    acomodar()
+    m.on('zoomend', acomodar)
+    return () => {
+      m.off('zoomend', acomodar)
+      grupo.remove()
+    }
+  }, [vecinos, claveFormas])
+
+  useEffect(() => pintarFormas(formas.current, territorios, enteros), [territorios, enteros, claveFormas])
 
   useEffect(() => {
     const capa = capaPuntos.current
     if (!capa) return
     capa.clearLayers()
     if (lugar?.lat != null && lugar.lng != null) {
-      L.circleMarker([lugar.lat, lugar.lng], { radius: 9, color: 'var(--texto)', weight: 4, fillColor: 'var(--tarjeta)', fillOpacity: 1, interactive: false })
-        .bindTooltip(lugar.nombre, { permanent: true, direction: 'top', offset: [0, -10], className: 'numero-territorio numero-pildora' })
+      L.marker([lugar.lat, lugar.lng], { pane: 'puntos', icon: iconoLugar(), interactive: false })
+        .bindTooltip(lugar.nombre, { permanent: true, direction: 'top', offset: [0, -18], className: 'numero-territorio nombre-lugar' })
         .addTo(capa)
     }
     for (const n of noVisitar) {
@@ -172,7 +222,7 @@ export function MapaAvance(props: Props) {
         .on('click', () => llamadas.current.onTocarNoVisitar?.(n))
         .addTo(capa)
     }
-    if (punto) L.marker([punto.lat, punto.lng], { icon: icono('?', '#0c0c0f'), interactive: false }).addTo(capa)
+    if (punto) L.marker([punto.lat, punto.lng], { pane: 'puntos', icon: iconoLugar(), interactive: false, zIndexOffset: 500 }).addTo(capa)
   }, [lugar, noVisitar, punto])
 
   useEffect(() => {
@@ -184,7 +234,7 @@ export function MapaAvance(props: Props) {
     const entera = recorrido.flatMap((p) => p.linea.map(aLatLng))
     L.polyline(entera, { color: '#ffffff', weight: 8, opacity: 0.9, interactive: false }).addTo(capa)
     for (const p of recorrido)
-      L.polyline(p.linea.map(aLatLng), { color: COLOR_YO, weight: 4, dashArray: p.dePaso ? '4 6' : undefined, interactive: false }).addTo(capa)
+      L.polyline(p.linea.map(aLatLng), { color: COLOR_RECORRIDO, weight: 5, dashArray: p.dePaso ? '4 6' : undefined, interactive: false }).addTo(capa)
     recorrido.forEach((p, i) =>
       // Lo que se repite va corrido, para no tapar el número de la primera vez.
       L.marker(aLatLng(puntoA(p.linea, largoDe(p.linea) * (p.dePaso ? 0.3 : 0.5))), { icon: numero(i + 1, p.dePaso), interactive: false, zIndexOffset: 500 - i }).addTo(capa),
@@ -197,8 +247,7 @@ export function MapaAvance(props: Props) {
     if (!capa) return
     capa.clearLayers()
     if (!yo) return
-    L.circle([yo.lat, yo.lng], { radius: yo.precision, color: COLOR_YO, weight: 1, fillOpacity: 0.12, interactive: false }).addTo(capa)
-    L.circleMarker([yo.lat, yo.lng], { radius: 9, color: '#ffffff', weight: 3, fillColor: COLOR_YO, fillOpacity: 1, interactive: false }).addTo(capa)
+    dibujarYo(capa, yo)
   }, [yo])
 
   useEffect(() => {
@@ -210,16 +259,20 @@ export function MapaAvance(props: Props) {
     <div className="absolute inset-0 z-0 select-none">
       <div ref={contenedor} className="h-full w-full" aria-label="Mapa de las manzanas" />
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-[600] h-full w-full">
-        <polyline ref={estela} fill="none" stroke={COLOR_YO} strokeWidth="18" strokeOpacity="0.5" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline ref={estela} fill="none" stroke="var(--estela)" strokeWidth="26" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>
   )
 }
 
 /** Pinta cada manzana según lo que se hizo. */
-function pintarFormas(formas: Map<string, Forma>, territorios: TerritorioEnSalida[]) {
+function pintarFormas(formas: Map<string, Forma>, territorios: TerritorioEnSalida[], enteros: number[] = NINGUNO) {
   const porId = new Map(territorios.map((t) => [t.territorio.id, t]))
   for (const forma of formas.values()) {
+    if (enteros.includes(forma.territorioId)) {
+      pintarForma(forma, true)
+      continue
+    }
     const { hechas, faltaron } = porId.get(forma.territorioId) ?? {}
     pintarForma(forma, (c) => hechas?.has(c) ?? false, (c) => faltaron?.cuadras.has(c) ?? false)
   }
@@ -232,7 +285,7 @@ function pintarForma({ resto, relleno, lados }: Forma, hechas: boolean | ((cuadr
   const anterior = !entera && claves.some((c) => !hecha(c) && faltaron(c))
   relleno.setStyle({
     fillColor: entera ? COLOR_HECHA : anterior ? COLOR_ANTERIOR : COLOR_FALTA,
-    fillOpacity: entera ? (resto ? 0.75 : 0.94) : anterior ? 0.22 : resto ? 0 : 1,
+    fillOpacity: entera ? (resto ? 0.7 : 0.94) : anterior ? 0.22 : resto ? 0 : 1,
   })
   for (const [clave, linea] of lados) {
     // Con la manzana entera pintada, o sin nada para contar, los lados sobran.
@@ -289,7 +342,7 @@ function icono(texto: string, color: string): L.DivIcon {
 }
 
 function numero(n: number, dePaso: boolean): L.DivIcon {
-  const [fondo, letra] = dePaso ? ['#fff', COLOR_YO] : [COLOR_YO, '#fff']
+  const [fondo, letra] = dePaso ? ['#fff', '#8a3bbb'] : ['#8a3bbb', '#fff']
   return L.divIcon({
     className: '',
     iconSize: [20, 20],

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { horaCorta, type Grupo, type Salida } from '../salidas/salidas'
+import { horaCorta, listaDe, type Grupo, type Salida } from '../salidas/salidas'
 
 /** Un horario que se repite todas las semanas. */
 export type SalidaFija = {
@@ -94,6 +94,12 @@ export function faltaEnSalida(s: Salida): string[] {
   if (!s.por_telefono && !s.lugar) falta.push('lugar de encuentro')
   if (!s.por_telefono && s.territorios.length === 0) falta.push('territorios')
   return falta
+}
+
+/** Lo que falta, dicho de corrido: "faltan los grupos y los territorios". */
+export function decirFalta(falta: string[]): string {
+  const cosas = falta.map((f) => `${f === 'hora' ? 'la' : f === 'grupos' || f === 'territorios' ? 'los' : 'el'} ${f}`)
+  return `${cosas.length > 1 || cosas[0].startsWith('los') ? 'faltan' : 'falta'} ${listaDe(cosas)}`
 }
 
 export function filasPlanilla(salidas: Salida[], grupoId: number | null = null): FilaPlanilla[] {

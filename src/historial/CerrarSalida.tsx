@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Dialogo } from '../Dialogo'
+import { Accion, Lista, Mensaje, RenglonCasilla } from '../Piezas'
 import { useAuth } from '../auth/auth-context'
 import { ResumenAlCerrar } from '../avance/Resumen'
-import { boton, botonActivo, botonPrincipal } from '../salidas/estilos'
+import { boton, botonPrincipal } from '../salidas/estilos'
 import { textoDeError, type Salida } from '../salidas/salidas'
 import { cerrarSalida, reabrirSalida, sePuedeCerrar } from './historial'
 
 /** Al terminar la salida se marca qué territorios se trabajaron y quedan en el historial. */
-export function CerrarSalida({ salida, onCambio }: { salida: Salida; onCambio: () => Promise<void> | void }) {
+export function CerrarSalida({ salida, principal, onCambio }: { salida: Salida; principal?: boolean; onCambio: () => Promise<void> | void }) {
   const auth = useAuth()
   const [abierto, setAbierto] = useState(false)
   const [noTrabajados, setNoTrabajados] = useState<number[]>([])
@@ -30,69 +31,55 @@ export function CerrarSalida({ salida, onCambio }: { salida: Salida; onCambio: (
   }
 
   const mensaje = error && (
-    <p role="alert" className="mt-2 text-base text-red-700 dark:text-red-400">
+    <Mensaje ok={false} className="w-full">
       {error}
-    </p>
+    </Mensaje>
   )
 
   if (salida.cerrada)
     return (
-      <div className="mt-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-lg font-medium text-green-700 dark:text-green-400">Cerrada ✓</span>
-          <button type="button" disabled={guardando} onClick={() => void hacer(() => reabrirSalida(auth.client, salida.id))} className={boton}>
-            Reabrir
-          </button>
-        </div>
+      <>
+        <Accion icono="deshacer" disabled={guardando} onClick={() => void hacer(() => reabrirSalida(auth.client, salida.id))}>
+          Reabrir
+        </Accion>
         {mensaje}
-      </div>
+      </>
     )
   if (!sePuedeCerrar(salida)) return null
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} className={`${botonPrincipal} mt-3`}>
-        Cerrar salida
-      </button>
+      <Accion icono="cerrar" principal={principal} onClick={() => setAbierto(true)} aria-label="Cerrar salida">
+        Cerrar
+      </Accion>
       {abierto && (
         <Dialogo titulo="¿Qué territorios se trabajaron?" onCerrar={() => setAbierto(false)}>
           <div className="flex flex-col gap-4">
             <ResumenAlCerrar salidaId={salida.id} fecha={salida.fecha} />
             <p className="text-base text-suave">Tocá los que no se hicieron para sacarlos. Si se hizo una parte, dejalo marcado.</p>
-            <div className="flex flex-wrap gap-2">
+            <Lista>
               {salida.territorios.map((t) => {
                 const hecho = !noTrabajados.includes(t.id)
                 return (
-                  <button
+                  <RenglonCasilla
                     key={t.id}
-                    type="button"
-                    aria-pressed={hecho}
+                    elegido={hecho}
                     aria-label={`Territorio ${t.numero}`}
+                    titulo={`Territorio ${t.numero}`}
                     onClick={() => setNoTrabajados((ns) => (hecho ? [...ns, t.id] : ns.filter((x) => x !== t.id)))}
-                    className={hecho ? botonActivo : `${boton} line-through`}
-                  >
-                    {t.numero}
-                    {hecho && ' ✓'}
-                  </button>
+                  />
                 )
               })}
-            </div>
-            {noTrabajados.length === salida.territorios.length && (
-              <p className="text-base">No se trabajó ninguno: esta salida no va a quedar en el historial.</p>
-            )}
+            </Lista>
+            {noTrabajados.length === salida.territorios.length && <p className="text-base">No se trabajó ninguno: esta salida no va a quedar en el historial.</p>}
+            {mensaje}
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={guardando}
-                onClick={() => void hacer(() => cerrarSalida(auth.client, salida.id, noTrabajados))}
-                className={botonPrincipal}
-              >
+              <button type="button" disabled={guardando} onClick={() => void hacer(() => cerrarSalida(auth.client, salida.id, noTrabajados))} className={`${botonPrincipal} flex-1`}>
                 {guardando ? 'Guardando…' : 'Guardar y cerrar'}
               </button>
               <button type="button" onClick={() => setAbierto(false)} className={boton}>
                 Cancelar
               </button>
             </div>
-            {mensaje}
           </div>
         </Dialogo>
       )}

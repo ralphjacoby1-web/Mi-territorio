@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { claveCuadra, cuantasManzanas, type Marca } from '../avance/avance'
 import { Cierre } from '../avance/Cierre'
+import { HOJA } from '../avance/hoja'
 import { MapaAvance } from '../avance/MapaAvance'
 import { PanelNoVisitar, type EdicionNoVisitar } from '../avance/PanelNoVisitar'
 import { Resumen } from '../avance/Resumen'
@@ -10,16 +11,17 @@ import { useAvance, type TerritorioEnSalida } from '../avance/useAvance'
 import { calleCorta, prepararZona } from '../calles/calles'
 import type { Manzana } from '../calles/manzanas'
 import { useCompu } from '../compu'
+import { Control } from '../mapa/Control'
+import { useMiUbicacion } from '../mapa/contexto'
+import { Icono } from '../Iconos'
+import { Desplegable, Mensaje } from '../Piezas'
 import { sePuedeCerrar } from '../historial/historial'
 import { PanelRecorrido, type RecorridoElegido } from '../recorrido/PanelRecorrido'
-import { boton, botonPrincipal, tarjeta } from '../salidas/estilos'
-import { fechaCorta, horaSinCero, hoyLocal } from '../salidas/salidas'
-import { useUbicacion } from '../salidas/ubicacion'
+import { boton, botonGrande, clasePestana, grupoPestanas, tarjeta } from '../salidas/estilos'
+import { diaCorto, horaSinCero, hoyLocal } from '../salidas/salidas'
 
 /** Lejos de esto (en metros) de los territorios de la salida, un punto está mal marcado. */
 const LEJOS = 60
-
-const flotante = 'vidrio pointer-events-auto outline-none focus-visible:ring-2 focus-visible:ring-(--yo)'
 
 /** En el celular, además de marcar, se abre de a uno. En la compu están todos a la vista. */
 type Panel = 'lista' | 'recorrido' | 'no-visitar'
@@ -33,19 +35,26 @@ export function AvancePage() {
 function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
   const auth = useAuth()
   const perfil = auth.estado === 'con-sesion' ? auth.perfil : null
-  const { estado, salida, noVisitar, red, territorios, marcar, recargar, sinMandar, sinInternet, error } = useAvance(salidaId, fecha)
+  const { estado, salida, noVisitar, red, territorios, vecinos, marcar, recargar, sinMandar, sinInternet, error } = useAvance(salidaId, fecha)
   const compu = useCompu()
-  const ubicacion = useUbicacion()
+  const ubicacion = useMiUbicacion(true)
   const [buscar] = useSearchParams()
   const [panel, setPanel] = useState<Panel | null>(null)
   /** Cada vez que se pintó o se tocó, para poder deshacer de a una. */
   const [pasos, setPasos] = useState<Marca[][]>([])
+  /** Qué hace el dedo al pasar. */
+  const [modo, setModo] = useState<'hecha' | 'borrar'>('hecha')
   const [cerca, setCerca] = useState(false)
+  /** En el cierre, los que se dan por hechos sin haber marcado sus manzanas. */
+  const [enteros, setEnteros] = useState<number[]>([])
   const [recorrido, setRecorrido] = useState<RecorridoElegido | null>(null)
   const [edicion, setEdicion] = useState<EdicionNoVisitar | null>(null)
   const pantalla = useRef<HTMLDivElement>(null)
-  const barra = useRef<HTMLElement>(null)
-  const abajo = useRef<HTMLDivElement>(null)
+  const abajo = useRef<HTMLElement>(null)
+  const ponerHoja = useCallback((el: HTMLElement | null) => {
+    abajo.current = el
+  }, [])
+  const zonaNoVisitar = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     pantalla.current?.focus({ preventScroll: true })
@@ -63,11 +72,10 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
   }, [listo, compu, enCierre])
 
   function tapado() {
-    const lado = abajo.current?.getBoundingClientRect()
-    const arriba = barra.current?.getBoundingClientRect().bottom ?? 0
-    if (!lado) return { arriba, derecha: 0, abajo: 0, izquierda: 0 }
-    if (!compu) return { arriba, derecha: 0, abajo: window.innerHeight - lado.top, izquierda: 0 }
-    return { arriba, derecha: window.innerWidth - lado.left, abajo: 0, izquierda: barra.current?.getBoundingClientRect().left ?? 0 }
+    const hoja = abajo.current
+    if (!hoja) return { arriba: 60, derecha: 0, abajo: 0, izquierda: 0 }
+    // Sin getBoundingClientRect: mientras la hoja entra, todavía no está en su lugar.
+    return compu ? { arriba: 16, derecha: 70, abajo: 16, izquierda: hoja.offsetLeft + hoja.offsetWidth } : { arriba: cerrando ? 14 : 60, derecha: cerrando ? 0 : 58, abajo: hoja.offsetHeight + 8, izquierda: 0 }
   }
 
   const volverA = perfil?.rol === 'encargado' ? '/salidas' : '/mis-salidas'
@@ -76,27 +84,26 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
       {contenido}
     </div>
   )
-  const volver = (
-    <Link to={volverA} aria-label="Volver a las salidas" title="Volver" className={`${flotante} flex size-14 shrink-0 items-center justify-center rounded-full`}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M15 5l-7 7 7 7" />
-      </svg>
+  const cerrar = (clase: string) => (
+    <Link to={volverA} aria-label="Volver a las salidas" title="Volver" className={clase}>
+      <Icono de="cruz" className="size-[21px]" grosor={2.6} />
     </Link>
   )
-  const claseBarra = 'pointer-events-none absolute top-3 right-3 left-3 flex flex-col items-start gap-2 compu:top-4 compu:right-[440px] compu:left-[calc(var(--menu-costado)+20px)]'
 
   if (!listo)
     return marco(
-      <header className={claseBarra}>
-        {volver}
-        <p role={estado === 'cargando' ? 'status' : 'alert'} className="vidrio pointer-events-auto max-w-xl rounded-[1.875rem] px-6 py-4 text-xl">
-          {estado === 'cargando'
-            ? 'Cargando las manzanas…'
-            : estado === 'no-existe'
-              ? 'Esa salida ya no existe.'
-              : 'No se pudo cargar la salida. Abrila una vez con internet y después la vas a poder usar sin conexión.'}
-        </p>
-      </header>,
+      <div className={HOJA}>
+        <div className="flex items-center gap-3 p-5 compu:p-6">
+          <p role={estado === 'cargando' ? 'status' : 'alert'} className="min-w-0 flex-1 text-lg">
+            {estado === 'cargando'
+              ? 'Cargando las manzanas…'
+              : estado === 'no-existe'
+                ? 'Esa salida ya no existe.'
+                : 'No se pudo cargar la salida. Abrila una vez con internet y después la vas a poder usar sin conexión.'}
+          </p>
+          {cerrar('redondo-gris')}
+        </div>
+      </div>,
     )
 
   const esSuya = perfil?.rol === 'encargado' || salida.conductor_id === perfil?.id
@@ -120,6 +127,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
   /** Si ya estaba todo hecho, se desmarca; si no, se completa lo que falta. */
   function tocar(territorioId: number, manzana: Manzana, cuadra?: string) {
     if (!puedeMarcar) return
+    if (modo === 'borrar') return anotar([marcaDe(territorioId, manzana, false, cuadra)])
     const falta = marcaDe(territorioId, manzana, true, cuadra)
     anotar([falta.cuadras.length > 0 ? falta : marcaDe(territorioId, manzana, false, cuadra)])
   }
@@ -149,52 +157,75 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
     if (salida!.cerrada) return 'La salida está cerrada.'
     if (salida!.fecha > hoyLocal()) return 'Vas a poder marcar desde el día de la salida.'
     if (!puedeMarcar || total === 0) return ''
-    if (faltan === 0) return 'Si alguna no la hicieron, tocala y se borra.'
+    if (modo === 'borrar') return compu ? 'Pasá el mouse apretado por las que quieras borrar.' : 'Pasá el dedo por las que quieras borrar.'
+    if (faltan === 0) return 'Están todas hechas.'
     if (cerca) return 'Tocá un lado para marcar solo esa cuadra.'
     if (anteriores.length > 0 && !empezo) return 'En naranja, lo que faltó la vez anterior.'
-    return compu ? 'Pasá el mouse apretado por las que hicieron.' : 'Pasá el dedo por las que hicieron.'
+    if (empezo) return compu ? 'Pasá el mouse apretado por las que ya hiciste.' : 'Pasá el dedo por las que ya hiciste.'
+    return compu
+      ? 'Pasá el mouse apretado por las que ya hiciste. El mapa se mueve arrastrando desde afuera de las manzanas.'
+      : 'Pasá el dedo por las que ya hiciste. Con dos dedos movés el mapa.'
   }
 
-  function titulo(): string {
-    if (total === 0) return 'Sin territorios en el mapa'
-    if (faltan === 0) return 'Están todas hechas'
-    if (!puedeMarcar) return `Hicieron ${hechas} de ${total} manzanas`
-    return faltan === 1 ? 'Falta 1 manzana' : `Faltan ${faltan} manzanas`
+  const cuando = `${diaCorto(salida.fecha)} a las ${horaSinCero(salida.hora)}`
+  const deQuien = salida.conductor_id !== perfil?.id && salida.conductor ? `${salida.conductor}, ${cuando.toLowerCase()}` : salida.fecha === hoyLocal() ? '' : cuando
+  const seCierra = esSuya && (salida.cerrada || sePuedeCerrar(salida))
+  const textoNoVisitar = noVisitar.length > 0 ? `No visitar: ${noVisitar.length}` : 'No visitar'
+  function verNoVisitar() {
+    if (compu) zonaNoVisitar.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    else setPanel('no-visitar')
   }
 
   const marcando = (
-    <>
-      <section aria-label="Cómo va" className="flex items-center gap-4 rounded-[2rem] bg-tarjeta px-4 py-3.5">
-        <Anillo parte={total ? hechas / total : 0} />
-        <div className="min-w-0">
-          <h2 className="text-2xl leading-[1.08] font-medium tracking-[-0.03em] compu:text-[1.75rem]">{titulo()}</h2>
-          <p role="status" className="mt-1.5 text-[1.0625rem] leading-snug text-suave">
+    <section aria-label="Cómo va">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 px-1">
+          <h2 className="titulo-pantalla">{total === 0 ? 'Sin manzanas en el mapa' : `${hechas} de ${total} ${total === 1 ? 'manzana' : 'manzanas'}`}</h2>
+          {deQuien && <p className="mt-0.5 text-base font-semibold">{deQuien}</p>}
+          <p role="status" className="mt-0.5 text-base leading-snug text-suave empty:hidden">
             {ayuda()}
           </p>
         </div>
-      </section>
+        {compu && cerrar('redondo-gris')}
+      </div>
+      <div aria-hidden="true" className="mx-1 mt-3 h-1.5 overflow-hidden rounded-full bg-(--relieve-fuerte)">
+        <div className="h-full rounded-full bg-(--hecha) transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${total ? (100 * hechas) / total : 0}%` }} />
+      </div>
       {error && (
-        <p role="alert" className="mt-2 px-3 text-lg text-red-700 dark:text-red-400">
+        <Mensaje ok={false} className="mt-2">
           {error}
-        </p>
+        </Mensaje>
       )}
-      {(puedeMarcar || salida.cerrada) && (
-        <div className="mt-2.5 flex gap-2">
-          {puedeMarcar && (
-            <button type="button" aria-label="Deshacer" title="Deshacer" disabled={pasos.length === 0} onClick={deshacer} className="flex size-16 shrink-0 items-center justify-center rounded-full bg-tarjeta hover:bg-relieve disabled:text-suave/50">
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3" />
-              </svg>
-            </button>
-          )}
-          {esSuya && (salida.cerrada || sePuedeCerrar(salida)) && (
-            <Link to="?cierre" className="pildora flex h-16 flex-1 items-center justify-center rounded-full text-[1.1875rem] font-medium hover:opacity-90">
-              {salida.cerrada ? 'Ver el cierre' : 'Terminar'}
-            </Link>
-          )}
+      {ubicacion.error && (
+        <Mensaje ok={false} className="mt-2">
+          {ubicacion.error}
+        </Mensaje>
+      )}
+      {puedeMarcar ? (
+        <div role="group" aria-label="Qué hace el dedo" className={`mt-3 ${grupoPestanas}`}>
+          <button type="button" aria-label="Marcar como hechas" aria-pressed={modo === 'hecha'} onClick={() => setModo('hecha')} className={clasePestana(modo === 'hecha')}>
+            Hecha
+          </button>
+          <button type="button" onClick={verNoVisitar} className={clasePestana(false)}>
+            {textoNoVisitar}
+          </button>
+          <button type="button" aria-label="Borrar lo marcado" aria-pressed={modo === 'borrar'} onClick={() => setModo('borrar')} className={clasePestana(modo === 'borrar')}>
+            Borrar
+          </button>
         </div>
+      ) : (
+        !compu && (
+          <button type="button" onClick={verNoVisitar} className={`${boton} mt-3 w-full`}>
+            {textoNoVisitar}
+          </button>
+        )
       )}
-    </>
+      {seCierra && (
+        <Link to="?cierre" className={`${botonGrande} mt-2.5`}>
+          {salida.cerrada ? 'Ver el cierre' : 'Listo'}
+        </Link>
+      )}
+    </section>
   )
 
   const paneles: Record<Panel, ReactNode> = {
@@ -220,18 +251,22 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
       />
     ),
     lista: (
-      <section aria-label="Lista" className={tarjeta}>
-        <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">Territorio por territorio</h2>
+      <section aria-label="Lista">
+        <h2 className="mb-2 px-1 titulo-parte">Territorio por territorio</h2>
         {anteriores.map(({ territorio, faltaron }) => (
-          <p key={territorio.id} className="mb-3 text-lg">
+          <p key={territorio.id} className="mb-3 px-1 text-base">
             El {territorio.numero} quedó a medias el {faltaron!.fecha.split('-').reverse().slice(0, 2).join('/')}. Conviene empezar por{' '}
             {faltaron!.cuadras.size === 1 ? 'la cuadra que faltó' : `las ${faltaron!.cuadras.size} cuadras que faltaron`}, en naranja.
           </p>
         ))}
-        <Resumen territorios={territorios} />
-        {territorios.map((t) => (
-          <ListaCuadras key={t.territorio.id} datos={t} puedeMarcar={puedeMarcar} onTocar={(m, c) => tocar(t.territorio.id, m, c)} />
-        ))}
+        <div className={tarjeta}>
+          <Resumen territorios={territorios} />
+        </div>
+        <div className="mt-2.5 flex flex-col gap-2.5">
+          {territorios.map((t) => (
+            <ListaCuadras key={t.territorio.id} datos={t} puedeMarcar={puedeMarcar} onTocar={(m, c) => tocar(t.territorio.id, m, c)} />
+          ))}
+        </div>
       </section>
     ),
   }
@@ -240,6 +275,9 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
     <>
       <MapaAvance
         territorios={territorios}
+        vecinos={vecinos}
+        enteros={enteros}
+        hoja={cerrando ? 'cierre' : 'marcar'}
         lugar={salida.lugar}
         noVisitar={noVisitar}
         onPintar={
@@ -247,9 +285,10 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
             ? (manzanas, si) => anotar(manzanas.map(({ territorioId, manzana }) => marcaDe(territorioId, manzana, si)))
             : undefined
         }
+        borrando={modo === 'borrar'}
         onTocar={tocar}
         onCerca={setCerca}
-        onTocarNoVisitar={() => setPanel('no-visitar')}
+        onTocarNoVisitar={verNoVisitar}
         marcandoPunto={edicion != null}
         onMarcarPunto={marcarPunto}
         punto={edicion?.punto ?? null}
@@ -258,115 +297,67 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
         tapado={tapado}
       />
 
-      <header ref={barra} className={claseBarra}>
-        <div className="flex max-w-full gap-2">
-          {volver}
-          <h1 className="vidrio flex h-14 min-w-0 items-center rounded-full px-5 text-lg font-medium">
-            <span className="truncate">
-              {fechaCorta(salida.fecha)}, {horaSinCero(salida.hora)}
-              {salida.conductor_id !== perfil?.id && ` · ${salida.conductor}`}
-            </span>
-          </h1>
+      <h1 className="sr-only">
+        Marcar manzanas, {deQuien || cuando}
+      </h1>
+      {!compu && !cerrando && <div className="absolute top-3.5 left-3.5 z-10">{cerrar('vidrio grid size-12 place-items-center rounded-full')}</div>}
+      <div className={`absolute top-3.5 right-3.5 z-10 flex flex-col gap-2.5 compu:top-4 compu:right-4 ${cerrando ? 'max-md:hidden' : ''}`}>
+        {puedeMarcar && (
+          <button type="button" aria-label="Deshacer" title="Deshacer" disabled={pasos.length === 0} onClick={deshacer} className="vidrio grid size-12 place-items-center rounded-full disabled:text-suave/60">
+            <Icono de="deshacer" className="size-[22px]" grosor={2.4} />
+          </button>
+        )}
+        <div className="vidrio flex w-12 flex-col rounded-3xl py-[3px]">
+          <Control
+            icono="flecha"
+            nombre={ubicacion.estado === 'apagada' ? 'Ver dónde estoy' : 'Dejar de mostrarme'}
+            activo={ubicacion.estado !== 'apagada'}
+            latiendo={ubicacion.estado === 'buscando'}
+            onClick={ubicacion.estado === 'apagada' ? ubicacion.activar : ubicacion.apagar}
+          />
+          {!compu && !salida.cerrada && <Control icono="ruta" nombre="Recorrido" activo={panel === 'recorrido'} onClick={() => setPanel('recorrido')} />}
+          {!compu && <Control icono="menu" nombre="Lista" activo={panel === 'lista'} onClick={() => setPanel('lista')} />}
         </div>
-        {puedeMarcar && !empezo && !cerca && total > 0 && (
-          <p className="vidrio mr-14 rounded-3xl px-4 py-2 text-base">
-            {compu ? 'Para mover el mapa, arrastralo desde afuera de las manzanas.' : 'Con un dedo pintás, con dos movés el mapa.'}
-          </p>
-        )}
-        {ubicacion.error && (
-          <p role="alert" className="vidrio mr-14 rounded-3xl px-4 py-2 text-base">
-            {ubicacion.error}
-          </p>
-        )}
-      </header>
-
-      <button
-        type="button"
-        aria-label={ubicacion.estado === 'apagada' ? 'Ver dónde estoy' : 'Dejar de mostrarme'}
-        title={ubicacion.estado === 'apagada' ? 'Ver dónde estoy' : 'Dejar de mostrarme'}
-        aria-pressed={ubicacion.estado !== 'apagada'}
-        onClick={ubicacion.estado === 'apagada' ? ubicacion.activar : ubicacion.apagar}
-        className={`${flotante} absolute top-[186px] right-2.5 flex size-[46px] items-center justify-center rounded-full compu:top-[118px] compu:right-[434px] ${ubicacion.estado === 'apagada' ? '' : 'text-(--yo)'} ${ubicacion.estado === 'buscando' ? 'animate-pulse' : ''}`}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="12" cy="12" r="6.5" />
-          <circle cx="12" cy="12" r="2" fill="currentColor" />
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-        </svg>
-      </button>
+      </div>
 
       {cerrando ? (
-        <Cierre salida={salida} territorios={territorios} noVisitar={noVisitar} sinMandar={sinMandar} sinInternet={sinInternet} volverA={volverA} onCambio={recargar} />
+        <Cierre salida={salida} territorios={territorios} noVisitar={noVisitar} sinMandar={sinMandar} sinInternet={sinInternet} volverA={volverA} hoja={ponerHoja} onEnteros={setEnteros} onCambio={recargar} />
       ) : compu ? (
-        <div ref={abajo} className="vidrio sobre-vidrio absolute top-4 right-4 flex max-h-[calc(100dvh-32px)] w-[400px] flex-col overflow-hidden rounded-[2.75rem] p-3">
-          {marcando}
-          <div className="-mx-3 mt-3 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-3">
+        <div ref={ponerHoja} className={HOJA}>
+          <div className="shrink-0 px-[18px] pt-5 pb-4">{marcando}</div>
+          <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-[18px] pb-[18px]">
             {paneles.recorrido}
-            {paneles['no-visitar']}
+            <div ref={zonaNoVisitar}>{paneles['no-visitar']}</div>
             {paneles.lista}
           </div>
         </div>
       ) : (
-        <div ref={abajo} className="absolute inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] flex flex-col gap-2">
-          {panel === null && (
-            <div className="flex gap-2">
-              <Abrir onClick={() => setPanel('lista')}>Lista</Abrir>
-              {!salida.cerrada && <Abrir onClick={() => setPanel('recorrido')}>Recorrido</Abrir>}
-              <Abrir onClick={() => setPanel('no-visitar')}>{noVisitar.length > 0 ? `No visitar: ${noVisitar.length}` : 'No visitar'}</Abrir>
-            </div>
-          )}
-          <div className="vidrio sobre-vidrio overflow-hidden rounded-[2.75rem] p-3">
-            {panel === null ? (
-              marcando
-            ) : (
-              <>
-                <div className="max-h-[46dvh] overflow-y-auto overscroll-contain rounded-[1.875rem]">{paneles[panel]}</div>
-                {!edicion && (
-                  <button type="button" onClick={() => setPanel(null)} className={`${puedeMarcar ? botonPrincipal : boton} mt-2.5 h-14 w-full text-lg`}>
+        <div ref={ponerHoja} className={HOJA}>
+          {panel === null ? (
+            <div className="px-3.5 pt-2.5 pb-3.5">{marcando}</div>
+          ) : (
+            <>
+              <div className="max-h-[46dvh] overflow-y-auto overscroll-contain px-3.5 pt-3 pb-3.5">{paneles[panel]}</div>
+              {!edicion && (
+                <div className="px-3.5 pb-3.5">
+                  <button type="button" onClick={() => setPanel(null)} className={puedeMarcar ? botonGrande : `${boton} w-full`}>
                     {puedeMarcar ? 'Seguir marcando' : 'Volver al mapa'}
                   </button>
-                )}
-              </>
-            )}
-          </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </>,
   )
 }
 
-function Abrir({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} className={`${flotante} h-12 rounded-full px-4 text-base font-medium whitespace-nowrap`}>
-      {children}
-    </button>
-  )
-}
-
-/** Cuánto se hizo, de un vistazo. */
-function Anillo({ parte }: { parte: number }) {
-  return (
-    <svg viewBox="0 0 76 76" aria-hidden="true" className="size-16 shrink-0 -rotate-90" fill="none" strokeWidth="11">
-      <circle cx="38" cy="38" r="31" stroke="var(--relieve)" />
-      <circle
-        cx="38"
-        cy="38"
-        r="31"
-        stroke="var(--texto)"
-        pathLength="100"
-        strokeDasharray={`${parte * 100} 100`}
-        className="transition-[stroke-dasharray] duration-300 motion-reduce:transition-none"
-      />
-    </svg>
-  )
-}
-
 /** Lo mismo que el mapa pero en una lista, por calle. */
 function ListaCuadras({ datos, puedeMarcar, onTocar }: { datos: TerritorioEnSalida; puedeMarcar: boolean; onTocar: (m: Manzana, cuadra?: string) => void }) {
   return (
-    <details className="mt-3 rounded-2xl border border-control px-4 py-3">
-      <summary className="cursor-pointer text-lg font-semibold">Lista del {datos.territorio.numero}</summary>
-      <ol className="mt-2 flex flex-col gap-3">
+    <Desplegable titulo={`Lista del ${datos.territorio.numero}`}>
+      <ol className="flex flex-col gap-3">
         {datos.manzanas.map((m, i) => (
           <li key={m.clave}>
             <p className="text-base font-semibold">{m.clave === 'resto' ? 'Otras cuadras' : `Manzana ${i + 1}`}</p>
@@ -380,7 +371,7 @@ function ListaCuadras({ datos, puedeMarcar, onTocar }: { datos: TerritorioEnSali
           </li>
         ))}
       </ol>
-    </details>
+    </Desplegable>
   )
 }
 

@@ -107,20 +107,20 @@ function abrir(opciones: Parameters<typeof supabaseFalso>[0], ruta = `/salida/${
 
 const boton = (name: string) => screen.findByRole('button', { name })
 const tocar = async (name: string) => userEvent.click(await boton(name))
-/** Lo que dice la tarjeta de abajo: "Faltan 2 manzanas". */
+/** Lo que dice la hoja de abajo: "0 de 2 manzanas". */
 const vaPor = async (titulo: string) => expect(await screen.findByRole('heading', { name: titulo })).toBeInTheDocument()
 const resumen = () => screen.findByRole('list', { name: 'Resumen por territorio' })
 
 describe('marcar manzanas', () => {
   it('el conductor llega desde Mis salidas, marca una manzana y lo puede deshacer', async () => {
     const falso = abrir({}, '/mis-salidas')
-    await userEvent.click(await screen.findByRole('link', { name: 'Marcar cuadras' }))
-    await vaPor('Faltan 2 manzanas')
+    await userEvent.click(await screen.findByRole('link', { name: 'Marcar manzanas' }))
+    await vaPor('0 de 2 manzanas')
     await tocar('Tocar manzana 1')
-    await vaPor('Falta 1 manzana')
+    await vaPor('1 de 2 manzanas')
     await waitFor(() => expect(falso.avance[0].hechas).toHaveLength(4))
     await tocar('Deshacer')
-    await vaPor('Faltan 2 manzanas')
+    await vaPor('0 de 2 manzanas')
     await waitFor(() => expect(falso.avance[0].hechas).toHaveLength(0))
     expect(await boton('Deshacer')).toBeDisabled()
   })
@@ -129,10 +129,11 @@ describe('marcar manzanas', () => {
     const falso = abrir({})
     await tocar('Tocar manzana 1')
     await tocar('Pasar el dedo por todas')
-    await vaPor('Están todas hechas')
+    await vaPor('2 de 2 manzanas')
+    expect(screen.getByText('Están todas hechas.')).toBeInTheDocument()
     await waitFor(() => expect(falso.avance[0].hechas).toHaveLength(8))
     await tocar('Deshacer')
-    await vaPor('Falta 1 manzana')
+    await vaPor('1 de 2 manzanas')
     await waitFor(() => expect(falso.avance[0].hechas).toHaveLength(4))
   })
 
@@ -144,7 +145,7 @@ describe('marcar manzanas', () => {
     await tocar('Tocar manzana 1')
     expect(await resumen()).toHaveTextContent('1 de 2 manzanas')
     await tocar('Tocar manzana 2')
-    expect(await resumen()).toHaveTextContent('Territorio 1 Completo ✓')
+    expect(await resumen()).toHaveTextContent('Territorio 1 Completo')
     await tocar('Tocar manzana 1')
     expect(await resumen()).toHaveTextContent('1 de 2 manzanas')
   })
@@ -160,11 +161,11 @@ describe('marcar manzanas', () => {
 
   it('sin internet guarda las marcas en el celular y las manda después', async () => {
     const primero = abrir({})
-    await vaPor('Faltan 2 manzanas')
+    await vaPor('0 de 2 manzanas')
     primero.rpc.mockImplementation(async () => ({ data: null, error: new Error('Failed to fetch') }) as never)
     await tocar('Tocar manzana 1')
     expect(await screen.findByText(/Lo que marcás queda guardado en este celular/)).toBeInTheDocument()
-    await vaPor('Falta 1 manzana')
+    await vaPor('1 de 2 manzanas')
     primero.unmount()
 
     // Vuelve a abrir la app con internet, en otra pantalla.
@@ -175,19 +176,19 @@ describe('marcar manzanas', () => {
 
   it('si la base rechaza la marca, lo dice y la saca', async () => {
     const falso = abrir({})
-    await vaPor('Faltan 2 manzanas')
+    await vaPor('0 de 2 manzanas')
     falso.avance.length = 0
     await tocar('Tocar manzana 1')
     expect(await screen.findByRole('alert')).toHaveTextContent('Ese territorio ya no es de esta salida.')
-    await vaPor('Faltan 2 manzanas')
+    await vaPor('0 de 2 manzanas')
   })
 
   it('en una salida de otro, cerrada o futura no se marca', async () => {
     const { unmount } = abrir({ salidas: [{ ...salida, conductor_id: 'u-luis', conductor: 'Luis Díaz' }] })
     await tocar('Tocar manzana 1')
-    await vaPor('Hicieron 0 de 2 manzanas')
+    await vaPor('0 de 2 manzanas')
     expect(screen.queryByRole('button', { name: 'Pasar el dedo por todas' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Terminar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Listo' })).not.toBeInTheDocument()
     await tocar('No visitar')
     expect(screen.queryByRole('button', { name: 'Agregar una dirección' })).not.toBeInTheDocument()
     unmount()
@@ -202,7 +203,7 @@ describe('cierre', () => {
     const falso = abrir({})
     await tocar('Pasar el dedo por todas')
     await waitFor(() => expect(falso.avance[0].hechas).toHaveLength(8))
-    await userEvent.click(screen.getByRole('link', { name: 'Terminar' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Listo' }))
     expect(screen.getByRole('heading', { name: 'Uno menos en el mapa' })).toBeInTheDocument()
     expect(screen.getByText('Hicieron 2 manzanas desde las 0:00.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cerrar la salida' })).toBeEnabled())
@@ -220,7 +221,7 @@ describe('cierre', () => {
       salidas: [{ ...salida, territorios: [...salida.territorios, { id: 11, numero: 2 }] }],
       avance: [{ ...sinHacer, hechas: ['-5685950,-3710050/-5685950,-3710000'] }, { ...sinHacer, territorio_id: 11 }],
     })
-    await userEvent.click(await screen.findByRole('link', { name: 'Terminar' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Listo' }))
     expect(screen.getByRole('heading', { name: 'Quedó a medias' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Territorio 1: A medias' })).toHaveAttribute('aria-pressed', 'true')
     await tocar('Territorio 2: No se hizo')
@@ -231,7 +232,7 @@ describe('cierre', () => {
 
   it('si no usaron el mapa, los da por hechos y deja sacar los que no', async () => {
     const falso = abrir({})
-    await userEvent.click(await screen.findByRole('link', { name: 'Terminar' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Listo' }))
     expect(screen.getByRole('heading', { name: '¿Qué territorios hicieron?' })).toBeInTheDocument()
     await tocar('Territorio 1: Se hizo')
     expect(screen.getByText(/no va a quedar en el historial/)).toBeInTheDocument()
@@ -241,10 +242,10 @@ describe('cierre', () => {
 
   it('con marcas sin mandar no se cierra: la base ya no las aceptaría', async () => {
     const falso = abrir({})
-    await vaPor('Faltan 2 manzanas')
+    await vaPor('0 de 2 manzanas')
     falso.rpc.mockImplementation(async () => ({ data: null, error: new Error('Failed to fetch') }) as never)
     await tocar('Tocar manzana 1')
-    await userEvent.click(screen.getByRole('link', { name: 'Terminar' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Listo' }))
     expect(screen.getByText(/Todavía hay marcas sin mandar/)).toBeInTheDocument()
     expect(await boton('Cerrar la salida')).toBeDisabled()
   })
@@ -252,7 +253,7 @@ describe('cierre', () => {
   it('el encargado ve lo que marcó el conductor, y al cerrar desde Salidas aparece el resumen', async () => {
     const hechas = ['-5685950,-3710050/-5685950,-3710000']
     abrir({ sesionDe: encargado.email, avance: [{ ...sinHacer, hechas }] }, '/salidas')
-    expect(await screen.findByRole('link', { name: 'Ver las cuadras' })).toHaveAttribute('href', `/salida/${hoy}/5`)
+    expect(await screen.findByRole('link', { name: 'Ver las manzanas' })).toHaveAttribute('href', `/salida/${hoy}/5`)
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar salida' }))
     expect(await resumen()).toHaveTextContent('0 de 2 manzanas y 1 cuadra')
   })
@@ -261,7 +262,7 @@ describe('recorrido a pie', () => {
   it('muestra distancia, tiempo y los pasos de lo que falta', async () => {
     abrir({})
     await tocar('Recorrido')
-    await tocar('Ver recorrido')
+    await userEvent.click(await screen.findByRole('button', { name: /^Ver recorrido/ }))
     // Las dos manzanas miden unos 90 x 111 m: el contorno y la calle del medio.
     expect(screen.getByText(/minutos caminando/)).toHaveTextContent(/^\d{3} m, unos \d+ minutos caminando$/)
     const pasos = within(screen.getByRole('list', { name: 'Paso a paso', hidden: true })).getAllByRole('listitem', { hidden: true })
@@ -274,7 +275,7 @@ describe('recorrido a pie', () => {
     abrir({})
     await tocar('Pasar el dedo por todas')
     await tocar('Recorrido')
-    await tocar('Ver recorrido')
+    await userEvent.click(await screen.findByRole('button', { name: /^Ver recorrido/ }))
     expect(screen.getByText('No queda nada para recorrer en el 1.')).toBeInTheDocument()
   })
 })

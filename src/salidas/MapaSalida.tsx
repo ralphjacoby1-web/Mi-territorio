@@ -4,17 +4,14 @@ import type { Polygon } from 'geojson'
 import type { Territorio } from '../mapa/territorios'
 import { personalesAbiertos, type Lugar, type TerritorioPersonal } from './salidas'
 import type { Posicion } from './ubicacion'
-import { COLOR_PERSONAL, acomodarNumeros, crearMapa, estaEnElMapa, ponerCartel } from '../mapa/crear'
-
-const COLOR_OCUPADO = '#d97706'
-const COLOR_YO = 'var(--yo)'
-const LIBRE = { color: 'var(--territorio-borde)', fillColor: 'var(--territorio)', weight: 1.2, fillOpacity: 1, dashArray: undefined }
+import { acomodarNumeros, crearMapa, dibujarYo, estaEnElMapa, iconoLugar, ponerCartel } from '../mapa/crear'
+import { DE_LA_SALIDA, DE_OTRA_SALIDA, LIBRE, PERSONAL, type Pintura } from '../mapa/vistas'
 
 type Props = {
   territorios: Territorio[]
-  /** Números de los territorios elegidos (se pintan en negro). */
+  /** Números de los territorios elegidos (van en azul). */
   seleccionados: number[]
-  /** Números de territorios que ya están tomados en otra salida: se pintan en naranja. */
+  /** Números de territorios que ya están tomados en otra salida: van en celeste, con el número en gris. */
   ocupados?: number[]
   /** Territorios personales: van en rojo y con el nombre. */
   personales?: TerritorioPersonal[]
@@ -32,6 +29,8 @@ type Props = {
   yo?: Posicion | null
   /** Cada vez que sube, el mapa se centra en el conductor. */
   centrarEnYo?: number
+  /** Es una vista chica, sin botones: se toca para agrandarla. */
+  quieto?: boolean
   className?: string
 }
 
@@ -51,14 +50,15 @@ export function MapaSalida({
   acercarALoElegido = false,
   yo = null,
   centrarEnYo = 0,
-  className = 'h-[55vh] min-h-[360px] w-full rounded-[1.875rem]',
+  quieto = false,
+  className = 'h-[55vh] min-h-[360px] w-full rounded-[1.5rem]',
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const capas = useRef(new Map<number, L.Polygon>())
   const capaLugares = useRef<L.LayerGroup | null>(null)
   const yaEncuadrado = useRef(false)
-  const puntoYo = useRef<{ punto: L.CircleMarker; margen: L.Circle } | null>(null)
+  const puntoYo = useRef<ReturnType<typeof dibujarYo> | null>(null)
   const llamadas = useRef({ onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto, seleccionadosAlInicio: seleccionados })
   useEffect(() => {
     llamadas.current = { ...llamadas.current, onTocarTerritorio, onElegirLugar, onMarcarPunto, marcandoPunto }
@@ -89,7 +89,7 @@ export function MapaSalida({
     const grupo = L.featureGroup()
     capas.current.clear()
     for (const t of territorios) {
-      const capa = L.polygon(anillo(t.limite), { ...LIBRE, className: 'territorio' })
+      const capa = L.polygon(anillo(t.limite), { ...estilo(LIBRE), className: 'territorio' })
       ponerCartel(capa, t.numero)
       capa.on('click', () => {
         if (!llamadas.current.marcandoPunto) llamadas.current.onTocarTerritorio?.(t.numero)
@@ -126,20 +126,12 @@ export function MapaSalida({
       const trazo = capa.getElement()
       trazo?.classList.toggle('elegido', elegidos.has(numero))
       trazo?.classList.toggle('personal', deQuien.has(numero))
-      if (elegidos.has(numero)) {
-        capa.setStyle({ color: 'var(--primario)', fillColor: 'var(--primario)', weight: 4, fillOpacity: 0.88, dashArray: undefined })
-        capa.bringToFront()
-      } else if (deQuien.has(numero)) {
-        capa.setStyle({ color: COLOR_PERSONAL, fillColor: COLOR_PERSONAL, weight: 2, fillOpacity: 0.75, dashArray: undefined })
-      } else if (tomados.has(numero)) {
-        capa.setStyle({ color: COLOR_OCUPADO, fillColor: COLOR_OCUPADO, weight: 2, fillOpacity: 0.15, dashArray: '6 4' })
-      } else {
-        capa.setStyle(LIBRE)
-      }
+      capa.setStyle(estilo(elegidos.has(numero) ? DE_LA_SALIDA : deQuien.has(numero) ? PERSONAL : tomados.has(numero) ? DE_OTRA_SALIDA : LIBRE))
+      if (elegidos.has(numero)) capa.bringToFront()
     }
     const m = mapa.current
     if (!m) return
-    const acomodar = () => acomodarNumeros(m, capas.current, elegidos, deQuien)
+    const acomodar = () => acomodarNumeros(m, capas.current, { marcas: elegidos, otras: tomados, personales: deQuien })
     acomodar()
     m.on('zoomend', acomodar)
     return () => {
@@ -157,35 +149,21 @@ export function MapaSalida({
     for (const l of lugares) {
       if (l.lat == null || l.lng == null) continue
       const elegido = l.id === lugarElegido
-      const marca = L.circleMarker([l.lat, l.lng], {
-        radius: elegido ? 11 : 7,
-        color: '#ffffff',
-        weight: elegido ? 4 : 2,
-        fillColor: elegido ? '#0c0c0f' : '#54565e',
-        fillOpacity: 1,
-        bubblingMouseEvents: false,
-      })
-      marca.bindTooltip(l.nombre, { permanent: elegido, direction: 'top', offset: [0, -8] })
-      marca.on('click', () => llamadas.current.onElegirLugar?.(l.id))
-      marca.addTo(capa)
+      L.marker([l.lat, l.lng], { pane: 'puntos', icon: iconoLugar(elegido), zIndexOffset: elegido ? 300 : 0, bubblingMouseEvents: false, keyboard: false })
+        .bindTooltip(l.nombre, { permanent: elegido, direction: 'top', offset: [0, elegido ? -18 : -12], className: 'numero-territorio nombre-lugar' })
+        .on('click', () => llamadas.current.onElegirLugar?.(l.id))
+        .addTo(capa)
     }
     if (puntoNuevo) {
-      L.circleMarker([puntoNuevo.lat, puntoNuevo.lng], {
-        radius: 11,
-        color: '#ffffff',
-        weight: 4,
-        fillColor: '#0c0c0f',
-        fillOpacity: 1,
-        bubblingMouseEvents: false,
-      })
-        .bindTooltip('Lugar nuevo', { permanent: true, direction: 'top', offset: [0, -8] })
+      L.marker([puntoNuevo.lat, puntoNuevo.lng], { pane: 'puntos', icon: iconoLugar(), zIndexOffset: 300, interactive: false })
+        .bindTooltip('Lugar nuevo', { permanent: true, direction: 'top', offset: [0, -18], className: 'numero-territorio nombre-lugar' })
         .addTo(capa)
     }
   }, [lugares, lugarElegido, puntoNuevo])
 
   // Acercar a lo elegido (en "Mis salidas").
   const lugar = lugares.find((l) => l.id === lugarElegido)
-  const claveEncuadre = `${seleccionados.join(',')}|${lugar?.lat},${lugar?.lng}|${territorios.length}`
+  const claveEncuadre = `${seleccionados.join(',')}|${lugar?.lat},${lugar?.lng}|${territorios.length}|${className}`
   useEffect(() => {
     const m = mapa.current
     // Al marcar un punto nuevo el mapa se queda quieto: el dedo está justo ahí.
@@ -196,12 +174,15 @@ export function MapaSalida({
       if (capa) limites.extend(capa.getBounds())
     }
     if (lugar?.lat != null && lugar.lng != null) limites.extend([lugar.lat, lugar.lng])
-    if (limites.isValid()) m.fitBounds(limites, { padding: [30, 30], maxZoom: 17 })
+    // Sin animación: Leaflet ignora otro movimiento mientras dura una, y este viene junto con el de la ubicación.
+    // Al agrandarlo o achicarlo, Leaflet todavía no sabe la medida nueva.
+    m.invalidateSize({ animate: false })
+    if (limites.isValid()) m.fitBounds(limites, { paddingTopLeft: [30, 54], paddingBottomRight: [30, 24], maxZoom: 17, animate: false })
     // claveEncuadre resume lo que importa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveEncuadre, acercarALoElegido])
 
-  // Dónde está el conductor. La primera vez aleja el mapa lo justo para que se vea junto con el lugar de encuentro;
+  // Dónde está el conductor. La primera vez aleja el mapa lo justo para que se vea junto con la salida;
   // después solo se mueve el punto, para no correrle el mapa mientras lo mira.
   useEffect(() => {
     const m = mapa.current
@@ -217,17 +198,17 @@ export function MapaSalida({
       puntoYo.current.margen.setLatLng([yo.lat, yo.lng]).setRadius(yo.precision)
       return
     }
-    const margen = L.circle([yo.lat, yo.lng], { radius: yo.precision, color: COLOR_YO, weight: 1, fillOpacity: 0.12, interactive: false }).addTo(m)
-    const punto = L.circleMarker([yo.lat, yo.lng], { radius: 9, color: '#ffffff', weight: 3, fillColor: COLOR_YO, fillOpacity: 1, interactive: false })
-      .bindTooltip('Vos', { permanent: true, direction: 'bottom', offset: [0, 8] })
-      .addTo(m)
-    puntoYo.current = { punto, margen }
+    puntoYo.current = dibujarYo(m, yo)
     // Fuera de Pinamar el punto no entra en el mapa: queda donde estaba.
     if (!estaEnElMapa(yo.lat, yo.lng)) return
     const vista = L.latLngBounds([[yo.lat, yo.lng]])
     if (lugar?.lat != null && lugar.lng != null) vista.extend([lugar.lat, lugar.lng])
-    m.fitBounds(vista, { padding: [50, 50], maxZoom: 17 })
-    // El lugar solo importa para el primer encuadre.
+    for (const n of acercarALoElegido ? seleccionados : []) {
+      const capa = capas.current.get(n)
+      if (capa) vista.extend(capa.getBounds())
+    }
+    m.fitBounds(vista, { paddingTopLeft: [40, 58], paddingBottomRight: [40, 30], maxZoom: 17, animate: false })
+    // El lugar y los territorios solo importan para el primer encuadre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yo])
 
@@ -243,11 +224,13 @@ export function MapaSalida({
   }, [marcandoPunto])
 
   return (
-    <div className={className}>
+    <div className={`${className} isolate ${quieto ? 'mapa-quieto pointer-events-none' : ''}`}>
       <div ref={contenedor} className="h-full w-full rounded-[inherit]" aria-label="Mapa de la salida" />
     </div>
   )
 }
+
+const estilo = (p: Pintura): L.PathOptions => ({ color: p.borde, weight: p.grosor, fillColor: p.relleno, fillOpacity: p.opacidad })
 
 function anillo(limite: Polygon): L.LatLng[] {
   const ring = limite.coordinates[0].map(([lng, lat]) => L.latLng(lat, lng))

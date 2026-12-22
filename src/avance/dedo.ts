@@ -13,6 +13,8 @@ type Opciones = {
   /** La manzana que hay en un punto. Al pintar no cuentan los bordes, así andar por la calle no marca las dos veredas. */
   debajo: (p: L.Point, pintando: boolean) => string | null
   estaHecha: (clave: string) => boolean
+  /** Si el dedo solo borra. Si no, se decide según por dónde arranca. */
+  borrando: () => boolean
   /** Lo que se lleva pintado; null cuando termina. */
   onTrazo: (trazo: Trazo | null) => void
   onPintar: (claves: string[], hechas: boolean) => void
@@ -61,7 +63,7 @@ export function pintarConElDedo(mapa: L.Map, opciones: Opciones): () => void {
     const p = mapa.mouseEventToContainerPoint(e)
     if (!actual.trazo) {
       if (p.distanceTo(actual.inicio) < TOQUE) return
-      actual.trazo = pasarPor(SIN_TRAZO, actual.clave, opciones.estaHecha)
+      actual.trazo = pasarPor(opciones.borrando() ? { claves: [], hechas: false } : SIN_TRAZO, actual.clave, opciones.estaHecha)
       navigator.vibrate?.(8)
     }
     const antes = actual.trazo.claves.length

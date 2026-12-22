@@ -109,7 +109,7 @@ describe('Planilla', () => {
     const lunes = await screen.findByRole('article')
     await user.type(within(lunes).getByLabelText('Territorios'), '5')
     expect(within(lunes).getByRole('alert')).toHaveTextContent('El 5 es el territorio personal de Marta Ruiz: está bloqueado para las salidas.')
-    expect(within(lunes).getByText(/^Falta: .*territorio/)).toBeInTheDocument()
+    expect(within(lunes).getByText(/^Todavía falta.*los territorios/)).toBeInTheDocument()
     await user.clear(within(lunes).getByLabelText('Territorios'))
     await user.type(within(lunes).getByLabelText('Territorios'), '4')
     expect(within(lunes).queryByRole('alert')).not.toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('Planilla', () => {
     await user.click(within(form).getByRole('button', { name: 'Grupo 1' }))
     await user.click(within(form).getByRole('button', { name: 'Agregar horario' }))
     expect(rpc).toHaveBeenCalledWith('guardar_salida_fija', { p_id: null, p_dia: 1, p_hora: '18:00', p_toda: false, p_telefono: false, p_grupos: [1] })
-    expect(await screen.findByRole('heading', { name: '18:00 · Grupo 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '18:00, grupo 1' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Seguir con el martes' }))
     expect(screen.getByText(/Este día no tiene salidas/)).toBeInTheDocument()
   })
@@ -135,14 +135,14 @@ describe('Planilla', () => {
     await user.click(await screen.findByRole('button', { name: /Agregar un horario al lunes/ }))
     const form = screen.getByRole('form', { name: 'Horario nuevo' })
     await user.type(within(form).getByLabelText('¿A qué hora?'), '18:00')
-    await user.click(within(form).getByRole('button', { name: '+ Grupo nuevo' }))
+    await user.click(within(form).getByRole('button', { name: 'Grupo nuevo' }))
     // Enter agrega el grupo; no manda el horario.
     await user.type(within(form).getByLabelText('Nombre del grupo nuevo'), 'Grupo 1{Enter}')
     expect(await within(form).findByRole('button', { name: 'Grupo 1' })).toHaveAttribute('aria-pressed', 'true')
     expect(rpc).not.toHaveBeenCalledWith('guardar_salida_fija', expect.anything())
     await user.click(within(form).getByRole('button', { name: 'Agregar horario' }))
     expect(rpc).toHaveBeenCalledWith('guardar_salida_fija', expect.objectContaining({ p_grupos: [500] }))
-    expect(await screen.findByRole('heading', { name: '18:00 · Grupo 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '18:00, grupo 1' })).toBeInTheDocument()
 
     // Y queda para elegir en los horarios fijos.
     await user.click(screen.getByRole('tab', { name: 'Horarios fijos' }))
@@ -161,7 +161,8 @@ describe('Planilla', () => {
   it('si a una salida le falta algo no saca la planilla', async () => {
     abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [{ ...salida, lugar: null }] })
     expect(await screen.findByRole('alert')).toHaveTextContent('hay salidas incompletas')
-    expect(screen.getByText(/Lunes 18:00, Juan Pérez: falta lugar de encuentro/)).toBeInTheDocument()
+    const incompleta = (await screen.findByText('Lunes a las 18:00')).closest('li')
+    expect(incompleta).toHaveTextContent('Juan Pérez: falta el lugar de encuentro')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
@@ -198,6 +199,8 @@ describe('Planilla', () => {
 
   it('una salida de la semana se cambia desde la planilla, no suelta', async () => {
     abrir({ salidas: [{ ...salida, fecha: '2999-01-02' }] }, '/salidas')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Próximas' }))
+    await userEvent.click(screen.getByRole('button', { name: /Juan Pérez/ }))
     expect(await screen.findByRole('link', { name: 'Cambiar en la planilla' })).toHaveAttribute('href', '/planilla?semana=2999-01-02')
     expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
   })

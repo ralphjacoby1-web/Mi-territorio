@@ -1,10 +1,8 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist/wght.css";
-@import "@fontsource-variable/funnel-display/wght.css";
+@import "@fontsource-variable/inter/opsz.css";
 
 /* El modo oscuro lo decide la clase "dark" de <html> (botón de modo claro/oscuro), no solo el sistema. */
-/* La tarjeta de contraste es negra en los dos modos: adentro valen siempre los colores del oscuro. */
-@custom-variant dark (&:where(.dark, .dark *, .contraste, .contraste *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Compu: el menú va al costado. Un celular acostado es ancho pero bajo, y sigue con el menú abajo. */
 @custom-variant compu (@media (min-width: 768px) and (min-height: 560px));
@@ -19,129 +17,383 @@
   --color-suave: var(--suave);
   --color-primario: var(--primario);
   --color-sobre-primario: var(--sobre-primario);
-  --font-titulo: "Funnel Display Variable", "Geist Variable", system-ui, sans-serif;
+  --color-enlace: var(--enlace);
+  --color-peligro: var(--peligro);
+  --color-bien: var(--bien);
 }
 
-/* Plata: grises fríos, vidrio y negro. El color fuerte queda para lo que hay que mirar. */
+/* Un mapa con color, hojas de vidrio encima y el azul para lo que se toca. */
 :root {
-  --fondo: #e3e4e8;
+  --fondo: #f7f4ed;
   --tarjeta: #ffffff;
-  --relieve: #eff0f3;
-  --borde: #e4e5ea;
-  --control: #8e9099;
-  --texto: #0c0c0f;
-  --suave: #54565e;
-  --primario: #0c0c0f;
+  --relieve: rgb(118 118 128 / 0.13);
+  --relieve-fuerte: rgb(118 118 128 / 0.22);
+  --borde: rgb(60 60 67 / 0.16);
+  --control: rgb(60 60 67 / 0.42);
+  --texto: #000000;
+  --suave: rgb(60 60 67 / 0.8);
+  /* El azul de los botones, y el de las letras que se tocan. */
+  --primario: #0a74f0;
   --sobre-primario: #ffffff;
-  --pildora: linear-gradient(180deg, #2c2c33, #0c0c0f 55%);
-  --vidrio: rgb(244 244 247 / 0.76);
-  --vidrio-borde: rgb(12 12 15 / 0.1);
-  --vidrio-elegido: rgb(12 12 15 / 0.1);
-  --ventana: rgb(236 237 241 / 0.82);
-  --sombra: 0 24px 60px rgb(20 22 34 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.8);
+  --enlace: #0066d9;
+  --peligro: #d3231d;
+  --peligro-fondo: #d92d27;
+  --bien: #187a37;
+  --aviso: #fff1cf;
+  --sobre-aviso: #5e3c00;
+  --segmento: #ffffff;
+  /* Los círculos de color de las listas. */
+  --azul: #0a7aff;
+  --naranja: #ff9500;
+  --verde: #1f9d46;
+  --rojo: #e0302b;
+  --violeta: #a24fd1;
+  --gris: #8a8a90;
+  --vidrio: rgb(249 249 250 / 0.78);
+  --vidrio-filo: rgb(255 255 255 / 0.9);
+  /* Los cuadros que van encima de todo. */
+  --hoja: rgb(252 252 253 / 0.94);
+  --sombra: 0 10px 40px rgb(20 30 50 / 0.2), 0 1px 3px rgb(20 30 50 / 0.12);
   /* Los territorios del mapa. */
-  --territorio: rgb(255 255 255 / 0.62);
-  --territorio-borde: rgb(12 12 15 / 0.42);
-  --halo: #f3f4f6;
-  /* Las manzanas que faltan, al marcar. */
-  --manzana: rgb(255 255 255 / 0.86);
-  --manzana-borde: rgb(12 12 15 / 0.36);
-  --personal: #d3202f;
+  --territorio-borde: #8f96a3;
+  --territorio: transparent;
+  --elegido: rgb(10 122 255 / 0.28);
+  --elegido-borde: #0a7aff;
+  --personal: rgb(224 48 43 / 0.32);
+  --personal-borde: #e0302b;
+  --nombre-personal: #c4211c;
+  --numero-mapa: #4a4f5a;
+  --avenida-muestra: #ffe6a3;
+  --halo: #f7f4ed;
+  /* Las manzanas que faltan, al marcar, y las que ya están. */
+  --manzana: rgb(255 255 255 / 0.55);
+  --manzana-borde: rgb(10 100 220 / 0.55);
+  --hecha: #30b955;
   /* Acá estás vos. */
-  --yo: #7a5cff;
+  --yo: #0a7aff;
+  --recorrido: #a24fd1;
+  /* Por dónde va el dedo. */
+  --estela: rgb(10 90 220 / 0.4);
   /* Cuánto hace que no se trabaja un territorio, del más reciente al que más espera, y la letra que va encima. */
-  --calor-0: #d9dbe2;
-  --calor-1: #f6cfa6;
-  --calor-2: #ee8468;
-  --calor-3: #b8348c;
-  --calor-4: #46198f;
-  --sobre-calor-0: #3c3e46;
-  --sobre-calor-1: #3a1d06;
-  --sobre-calor-2: #26070a;
+  --calor-0: #dfe3e8;
+  --calor-1: #ffdb57;
+  --calor-2: #ff9f2e;
+  --calor-3: #e5447d;
+  --calor-4: #7d2a9c;
+  --sobre-calor-0: #3a3f4a;
+  --sobre-calor-1: #3d2c00;
+  --sobre-calor-2: #3a1d00;
   --sobre-calor-3: #ffffff;
   --sobre-calor-4: #ffffff;
   /* Lo que ocupa el menú flotante, para que nada quede tapado. */
-  --menu-abajo: 76px;
+  --menu-abajo: 84px;
   --menu-costado: 0px;
 }
-/* Grafito. */
 .dark {
-  --fondo: #0c0d10;
-  --tarjeta: #1b1c22;
-  --relieve: #2a2b33;
-  --borde: #2d2e36;
-  --control: #6d707b;
-  --texto: #f4f4f7;
-  --suave: #a9acb6;
-  --primario: #f4f4f7;
-  --sobre-primario: #0c0c0f;
-  --pildora: linear-gradient(180deg, #ffffff, #d9dae0);
-  --vidrio: rgb(30 31 36 / 0.76);
-  --vidrio-borde: rgb(255 255 255 / 0.13);
-  --vidrio-elegido: rgb(255 255 255 / 0.15);
-  --ventana: rgb(24 25 30 / 0.84);
-  --sombra: 0 24px 60px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.14);
-  --territorio: rgb(255 255 255 / 0.055);
-  --territorio-borde: rgb(255 255 255 / 0.3);
-  --halo: #0c0d10;
-  --manzana: rgb(255 255 255 / 0.1);
-  --manzana-borde: rgb(255 255 255 / 0.36);
-  --calor-0: #262932;
-  --calor-1: #4b2597;
-  --calor-2: #b02f95;
-  --calor-3: #f2694e;
-  --calor-4: #ffd573;
-  --sobre-calor-0: #c3c6d0;
-  --sobre-calor-1: #ffffff;
-  --sobre-calor-2: #ffffff;
-  --sobre-calor-3: #26070a;
-  --sobre-calor-4: #2c1b00;
+  --fondo: #333e4b;
+  --tarjeta: #2f3743;
+  --relieve: rgb(255 255 255 / 0.12);
+  --relieve-fuerte: rgb(255 255 255 / 0.2);
+  --borde: rgb(255 255 255 / 0.14);
+  --control: rgb(255 255 255 / 0.42);
+  --texto: #ffffff;
+  --suave: rgb(235 235 245 / 0.7);
+  --primario: #0a74f0;
+  --enlace: #62b0ff;
+  --peligro: #ff8078;
+  --bien: #4fdc77;
+  --aviso: #4a3a14;
+  --sobre-aviso: #ffe2a3;
+  --segmento: rgb(255 255 255 / 0.24);
+  --naranja: #f08a00;
+  --verde: #1f9d46;
+  --violeta: #a24fd1;
+  --gris: #6d7683;
+  --vidrio: rgb(30 35 44 / 0.8);
+  --vidrio-filo: rgb(255 255 255 / 0.2);
+  --hoja: rgb(34 40 50 / 0.95);
+  --sombra: 0 12px 44px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+  --territorio-borde: #93a0b2;
+  --elegido: rgb(61 155 255 / 0.4);
+  --elegido-borde: #6db3ff;
+  --personal: rgb(255 90 82 / 0.44);
+  --personal-borde: #ff6961;
+  --nombre-personal: #ffb3ae;
+  --numero-mapa: #eef2f7;
+  --avenida-muestra: #8c9cba;
+  --halo: #2c3642;
+  --manzana: rgb(255 255 255 / 0.12);
+  --manzana-borde: rgb(207 228 255 / 0.7);
+  --hecha: #30d158;
+  --recorrido: #d79bff;
+  --estela: rgb(255 255 255 / 0.55);
+  --yo: #3d9bff;
+  --calor-0: #52606f;
+  --calor-1: #c99e35;
+  --calor-2: #f0912a;
+  --calor-3: #ee4f87;
+  --calor-4: #a95ae0;
+  --sobre-calor-0: #ffffff;
+  --sobre-calor-1: #221800;
+  --sobre-calor-2: #2a1500;
 }
 @media (min-width: 768px) and (min-height: 560px) {
   :root {
     --menu-abajo: 0px;
-    --menu-costado: 84px;
+    --menu-costado: 76px;
   }
   :root:has(.menu-expandido) {
     --menu-costado: 264px;
   }
 }
-/* Adentro de una ventana no hay menú que esquivar. */
-.ventana-contenido {
-  --menu-abajo: 0px;
+/* Encima del vidrio las tarjetas dejan pasar un poco de lo de abajo. */
+.sobre-vidrio {
+  --tarjeta: rgb(255 255 255 / 0.84);
 }
-/* En oscuro, lo que va encima del vidrio tiene que ser más claro para que se distinga. */
 .dark .sobre-vidrio {
-  --tarjeta: #2b2c34;
-  --relieve: #3a3b45;
-  --borde: #3a3b45;
-  --calor-0: #474c5b;
+  --tarjeta: rgb(255 255 255 / 0.085);
 }
 
-/* Todo menos el login, que conserva su propio diseño. */
+/* Todo menos el login, que conserva su propio diseño. Las ventanas de encima van afuera de .app: usan .app-texto. */
 .app {
   background: var(--fondo);
+}
+.app,
+.app-texto {
+  /* Las mismas medidas de letra de siempre, un punto más chicas. */
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.0625rem;
+  --text-xl--line-height: 1.35;
   color: var(--texto);
-  font-family: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter Variable", -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss03";
+  letter-spacing: -0.014em;
   accent-color: var(--primario);
 }
-
-/* Las ventanas de encima van afuera de .app: solo toman la letra y el color. */
-.app-texto {
-  color: var(--texto);
-  font-family: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  accent-color: var(--primario);
+@media (min-width: 768px) and (min-height: 560px) {
+  .app,
+  .app-texto {
+    --text-base: 0.875rem;
+    --text-lg: 0.9375rem;
+    --text-xl: 0.9375rem;
+  }
 }
 @layer base {
-  :is(.app, .app-texto) :is(h1, h2) {
-    font-family: var(--font-titulo);
-    letter-spacing: -0.02em;
-  }
   :is(.app, .app-texto) * {
     scrollbar-width: thin;
     scrollbar-color: var(--control) transparent;
   }
+  :is(.app, .app-texto) :is(button, a, input, select, textarea, summary):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--azul) 55%, transparent);
+    outline-offset: 1px;
+  }
+  /* Los campos: gris de relleno y sin borde fuerte, así andan igual sobre una tarjeta que sobre el vidrio. */
+  :is(.app, .app-texto) ::placeholder {
+    color: var(--suave);
+    opacity: 1;
+  }
 }
+
+/* El título de la pantalla, el de cada parte y el de una tarjeta. */
+@utility titulo-pantalla {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.026em;
+}
+@utility titulo-parte {
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+}
+@utility titulo-tarjeta {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.026em;
+}
+
+/* Vidrio: el menú, las hojas y los controles del mapa. */
+@utility vidrio {
+  background: var(--vidrio);
+  color: var(--texto);
+  box-shadow:
+    var(--sombra),
+    inset 0 0 0 0.8px var(--vidrio-filo);
+  backdrop-filter: blur(26px) saturate(190%);
+}
+
+/* El botón redondo y gris de cerrar. */
+@utility redondo-gris {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--relieve);
+  color: var(--texto);
+  @variant compu {
+    width: 2.375rem;
+    height: 2.375rem;
+  }
+  &:hover {
+    background: var(--relieve-fuerte);
+  }
+}
+
+/* La manija de las hojas del celular. */
+.manija::before {
+  content: "";
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--suave);
+  opacity: 0.5;
+}
+@media (min-width: 768px) and (min-height: 560px) {
+  .manija::before {
+    display: none;
+  }
+}
+
+/* Una tarjeta: los datos y, abajo, una fila de botones iguales. */
+.tarjeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-radius: 1.5rem;
+  background: var(--tarjeta);
+  padding: 0.875rem;
+}
+.cuerpo {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-inline: 0.125rem;
+  padding-bottom: 0.25rem;
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.accion {
+  display: flex;
+  min-width: 0;
+  min-height: 62px;
+  flex: 1 1 calc((100% - 3 * 8px) / 4 - 0.1px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 17px;
+  background: var(--relieve);
+  padding: 6px 4px;
+  color: var(--enlace);
+  font-size: 0.8438rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.012em;
+  text-align: center;
+}
+.dark .accion {
+  color: #ffffff;
+}
+.accion-principal,
+.dark .accion-principal {
+  background: var(--primario);
+  color: var(--sobre-primario);
+}
+.accion-peligro,
+.dark .accion-peligro {
+  color: var(--peligro);
+}
+.accion:disabled {
+  opacity: 0.45;
+}
+/* Cinco o más no entran en una fila: van de a tres. */
+:is(.tarjeta, .acciones):has(> :nth-child(5 of .accion)) > .accion {
+  flex-basis: calc((100% - 2 * 8px) / 3 - 0.1px);
+}
+@media (hover: hover) {
+  .accion:not(.accion-principal, :disabled):hover {
+    background: var(--relieve-fuerte);
+  }
+  .accion-principal:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+}
+
+/* Listas agrupadas: cada renglón con su círculo de color, y las rayas desde donde empieza el texto. */
+.lista {
+  --sangria: 67px;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: var(--tarjeta);
+}
+.lista > * {
+  position: relative;
+}
+.lista > * + *::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: var(--sangria);
+  border-top: 1px solid var(--borde);
+}
+.renglon {
+  display: flex;
+  width: 100%;
+  min-height: 62px;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 16px;
+  text-align: left;
+}
+@media (hover: hover) {
+  :is(a, button).renglon:not(:disabled):hover {
+    background: var(--relieve);
+  }
+}
+
+/* Datos en columnas, separadas por una raya fina. */
+.datos {
+  display: flex;
+}
+.datos > div {
+  min-width: 0;
+  flex: 1 1 auto;
+  border-left: 1px solid var(--borde);
+  padding: 0 14px;
+}
+.datos > div:first-child {
+  border: 0;
+  padding-left: 0;
+}
+.datos > div:last-child {
+  padding-right: 0;
+}
+.datos dt {
+  color: var(--suave);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.datos dd {
+  margin: 1px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .territorio {
     transition:
@@ -154,7 +406,22 @@
   .dialogo,
   .ventana,
   .ficha {
-    animation: subir 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+    animation: subir 0.34s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .accion,
+  .renglon {
+    transition:
+      background-color 0.16s,
+      scale 0.16s;
+  }
+  .accion:not(:disabled):active {
+    scale: 0.97;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 768px) and (min-height: 560px) {
+  .ventana,
+  .ficha {
+    animation-name: entrar;
   }
 }
 @keyframes aparecer {
@@ -165,49 +432,14 @@
 @keyframes subir {
   from {
     opacity: 0;
-    translate: 0 28px;
+    translate: 0 40px;
   }
 }
-
-/* Vidrio negro: la única tarjeta que resalta en cada pantalla. */
-.contraste {
-  --tarjeta: #15161a;
-  --relieve: rgb(255 255 255 / 0.13);
-  --borde: transparent;
-  --control: rgb(255 255 255 / 0.4);
-  --texto: #ffffff;
-  --suave: #b9bbc4;
-  --primario: #f4f4f7;
-  --sobre-primario: #0c0c0f;
-  --pildora: linear-gradient(180deg, #ffffff, #d9dae0);
-  background: radial-gradient(120% 90% at 78% 8%, #34363f 0, #15161a 42%, #060608 100%);
-  box-shadow:
-    0 24px 60px rgb(12 12 20 / 0.3),
-    inset 0 1px 0 rgb(255 255 255 / 0.2);
-  color: var(--texto);
-  color-scheme: dark;
-  accent-color: var(--primario);
-}
-/* El mismo vidrio, en rojo: un territorio personal. */
-.contraste.de-alguien {
-  --suave: #ffdfe1;
-  --relieve: rgb(255 255 255 / 0.18);
-  background: radial-gradient(120% 90% at 78% 8%, #ea3b48 0, #c81a29 45%, #8f0d1a 100%);
-}
-
-/* El botón principal. */
-@utility pildora {
-  background: var(--pildora);
-  color: var(--sobre-primario);
-}
-
-/* Vidrio esmerilado: el menú y lo que flota sobre el mapa. */
-@utility vidrio {
-  border: 1px solid var(--vidrio-borde);
-  background: var(--vidrio);
-  color: var(--texto);
-  box-shadow: var(--sombra);
-  backdrop-filter: blur(28px) saturate(1.3);
+@keyframes entrar {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
 }
 
 html,
@@ -228,90 +460,136 @@ body {
   padding: 0;
   background: none;
   box-shadow: none;
-  color: var(--numero, var(--texto));
-  font: 600 13px/18px "Geist Variable", system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  color: var(--numero, var(--numero-mapa));
+  font: 600 14px/18px "Inter Variable", system-ui, sans-serif;
+  letter-spacing: -0.02em;
   text-shadow:
     0 0 2px var(--numero-halo, var(--halo)),
-    0 0 5px var(--numero-halo, var(--halo));
+    0 0 2px var(--numero-halo, var(--halo)),
+    0 0 4px var(--numero-halo, var(--halo));
 }
 .leaflet-tooltip.numero-territorio::before {
   display: none;
 }
 .numeros-chicos .leaflet-tooltip.numero-territorio {
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 14px;
 }
 .numeros-grandes .leaflet-tooltip.numero-territorio {
   font-size: 18px;
   line-height: 24px;
 }
-.leaflet-tooltip.numero-territorio.numero-destacado {
-  color: var(--numero, var(--sobre-primario));
-  text-shadow: none;
-}
-/* Sobre las manzanas pintadas, y en los personales, el número va en una píldora. */
-.leaflet-tooltip.numero-territorio.numero-pildora,
-.leaflet-tooltip.numero-territorio.numero-personal {
-  border-radius: 999px;
-  padding: 3px 11px;
-  background: var(--tarjeta);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
-  color: var(--texto);
-  text-shadow: none;
-}
-.leaflet-tooltip.numero-territorio.numero-personal {
-  padding: 3px 10px 3px 8px;
-  background: var(--personal);
-  color: #fff;
-}
-.numero-personal > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.numero-personal svg {
-  width: 0.85em;
-  height: 0.95em;
-  flex: none;
-}
-.nombre-personal {
-  max-width: 130px;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-}
-/* Los anchos también están en acomodarNumeros. De cerca, el nombre va entero. */
-.numeros-chicos .nombre-personal {
-  max-width: 76px;
-}
-.numeros-grandes .nombre-personal {
-  max-width: none;
-}
 .leaflet-tooltip.numero-territorio.numero-oculto {
   visibility: hidden;
 }
 
-/* De cerca hacen falta las calles de adentro: el elegido y los personales dejan ver el mapa. */
-.mapa-cerca:not(.mapa-pintado) .territorio.elegido {
-  fill-opacity: 0.1;
+/* Los que hay que encontrar rápido llevan un círculo: azul los de una salida, rojo los personales. */
+.leaflet-tooltip.numero-territorio:is(.numero-marca, .numero-personal, .numero-globo) {
+  --lado: 28px;
+  --marca: var(--azul);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: none;
 }
-.mapa-cerca .territorio.personal {
-  fill-opacity: 0.32;
+.numeros-chicos .leaflet-tooltip.numero-territorio:is(.numero-marca, .numero-personal) {
+  --lado: 25px;
+  font-size: 11.5px;
 }
-.mapa-cerca .leaflet-tooltip.numero-territorio.numero-destacado:not(.numero-personal) {
-  color: var(--texto);
+.numeros-grandes .leaflet-tooltip.numero-territorio:is(.numero-marca, .numero-personal) {
+  --lado: 34px;
+  font-size: 16px;
+}
+.leaflet-tooltip.numero-territorio.numero-personal {
+  --marca: var(--rojo);
+}
+.leaflet-tooltip.numero-territorio.numero-otra {
+  --marca: #5e6b80;
+}
+:is(.numero-marca, .numero-personal, .numero-globo) .el-numero {
+  display: grid;
+  width: var(--lado);
+  height: var(--lado);
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--marca);
+  box-shadow: 0 2px 6px rgb(11 24 48 / 0.35);
+  letter-spacing: -0.03em;
+}
+.nombre-personal {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 5px);
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--nombre-personal);
+  font-weight: 600;
+  text-overflow: ellipsis;
   text-shadow:
     0 0 2px var(--halo),
-    0 0 6px var(--halo);
+    0 0 2px var(--halo),
+    0 0 3px var(--halo),
+    0 0 5px var(--halo);
+  translate: 0 -50%;
 }
+/* Los anchos también están en acomodarNumeros. */
+.numeros-chicos .nombre-personal {
+  max-width: 92px;
+}
+
+/* El elegido: un globo con la punta en el territorio. */
+.leaflet-tooltip.numero-territorio.numero-globo {
+  --lado: 54px;
+  z-index: 10;
+  font-size: 22px;
+}
+.numero-globo .el-numero {
+  position: relative;
+  border-width: 3px;
+  box-shadow: 0 5px 14px rgb(11 24 48 / 0.34);
+  translate: 0 -46px;
+}
+.numero-globo .el-numero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(100% - 3px);
+  left: 50%;
+  width: 20px;
+  height: 14px;
+  background: #ffffff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  translate: -50% 0;
+}
+.numero-globo .el-numero::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--marca);
+  box-shadow: 0 1px 3px rgb(11 24 48 / 0.4);
+  translate: -50% 0;
+}
+.numero-globo .nombre-personal {
+  right: calc(50% + 34px);
+  translate: 0 calc(-50% - 46px);
+  font-size: 14px;
+}
+.leaflet-tooltip.numero-territorio.nombre-lugar {
+  color: var(--texto);
+}
+
 /* Con los territorios pintados, los nombres de las calles se leen recién de cerca. */
 .mapa-pintado:not(.numeros-grandes) .leaflet-nombres-pane {
   display: none;
 }
 .mapa-pintado.numeros-grandes .territorio:not(.personal) {
-  fill-opacity: 0.6;
+  fill-opacity: 0.5;
 }
 /* El :root es para ganarle a leaflet.css, que se carga después. */
 :root .leaflet-container {
@@ -319,62 +597,70 @@ body {
 }
 :root .leaflet-container .leaflet-bar {
   overflow: hidden;
-  border: 1px solid var(--vidrio-borde);
-  border-radius: 999px;
-  box-shadow: var(--sombra);
+  border: 0;
+  border-radius: 24px;
+  background: var(--vidrio);
+  box-shadow:
+    var(--sombra),
+    inset 0 0 0 0.8px var(--vidrio-filo);
+  backdrop-filter: blur(26px) saturate(190%);
 }
 :root .leaflet-container .leaflet-bar a,
 :root .leaflet-container .leaflet-bar a:hover {
-  width: 44px;
-  height: 44px;
-  border-color: var(--vidrio-borde);
+  width: 48px;
+  height: 46px;
+  border: 0;
   border-radius: 0;
-  background: var(--vidrio);
+  background: transparent;
   color: var(--texto);
-  font-size: 22px;
-  line-height: 42px;
-  backdrop-filter: blur(28px) saturate(1.3);
+  font: 400 26px/44px "Inter Variable", system-ui, sans-serif;
+}
+:root .leaflet-container .leaflet-bar a:hover {
+  background: var(--relieve);
 }
 :root .leaflet-container .leaflet-bar a.leaflet-disabled {
   color: var(--suave);
-  opacity: 0.6;
+  opacity: 0.5;
+}
+:root .leaflet-container .leaflet-control-zoom {
+  margin: 0 16px 16px 0;
+}
+:root .leaflet-container .leaflet-top .leaflet-control-zoom {
+  margin: 12px;
 }
 :root .leaflet-container .leaflet-control-attribution {
   background: transparent;
   color: var(--suave);
-  font-size: 11px;
+  font-size: 10px;
 }
 :root .leaflet-container .leaflet-control-attribution a {
   color: inherit;
+}
+/* Los créditos van en la esquina de al lado, así los controles quedan pegados al borde. */
+.mapa-entero .leaflet-control-attribution {
+  position: absolute;
+  right: 72px;
+  bottom: 0;
+  white-space: nowrap;
 }
 /* Con el mapa en toda la pantalla, los controles van más arriba que el menú. */
 .mapa-entero .leaflet-bottom {
   bottom: var(--menu-abajo);
 }
-/* Al marcar manzanas los controles van arriba a la derecha, al lado de lo que tape cada panel. */
-.marcar .leaflet-top {
-  top: 74px;
-}
+/* Al marcar manzanas los controles van arriba a la derecha, debajo de los botones. */
 .marcar .leaflet-bottom {
   bottom: var(--tapado-abajo, 0px);
 }
-@media (min-width: 768px) and (min-height: 560px) {
-  .marcar .leaflet-top {
-    top: 6px;
-  }
-  .marcar .leaflet-right {
-    right: 424px;
-  }
+/* La vista chica de una salida: se toca para agrandarla. */
+.mapa-quieto .leaflet-control-zoom {
+  display: none;
 }
+/* En el celular se acerca con los dedos: los botones no entran con una hoja abierta. */
 @media not ((min-width: 768px) and (min-height: 560px)) {
-  .marcar .leaflet-tooltip.numero-territorio.numero-pildora {
-    padding: 1px 8px;
-    font-size: 12px;
+  :is(.mapa-entero, .marcar) .leaflet-control-zoom {
+    display: none;
   }
-}
-/* En el celular la ficha ocupa todo el ancho y taparía los botones de acercar. */
-@media not ((min-width: 768px) and (min-height: 560px)) {
-  .con-ficha .leaflet-bottom {
+  .con-hoja .leaflet-bottom {
     display: none;
   }
 }

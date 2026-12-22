@@ -28,6 +28,12 @@ function abrir(opciones: Parameters<typeof supabaseFalso>[0] = {}) {
 }
 
 const tarjetaDe = (nombre: string) => screen.findByRole('listitem', { name: nombre })
+/** Al tocar a una persona aparecen sus botones. */
+async function abrirA(nombre: string) {
+  const persona = await tarjetaDe(nombre)
+  await userEvent.click(within(persona).getByRole('button', { name: `Ver a ${nombre}` }))
+  return persona
+}
 
 describe('ayudas', () => {
   it('sugiere el usuario con el primer nombre y el último apellido, sin repetir', () => {
@@ -56,7 +62,7 @@ describe('pantalla de usuarios', () => {
     abrir()
     expect(await screen.findByText(/entra como juan\.perez/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Desactivados' })).getByText('Pedro Baja')).toBeInTheDocument()
-    const yo = await tarjetaDe('Ana Gómez')
+    const yo = await abrirA('Ana Gómez')
     expect(within(yo).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument()
     await userEvent.click(within(yo).getByRole('button', { name: 'Editar' }))
     const ventana = screen.getByRole('dialog', { name: 'Editar a Ana Gómez' })
@@ -95,7 +101,7 @@ describe('pantalla de usuarios', () => {
 
   it('edita el nombre y el rol', async () => {
     const { user, usuarios } = abrir()
-    const juan = await tarjetaDe('Juan Pérez')
+    const juan = await abrirA('Juan Pérez')
     await user.click(within(juan).getByRole('button', { name: 'Editar' }))
     await user.type(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByLabelText('Nombre y apellido'), ' Díaz')
     await user.selectOptions(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByLabelText('Qué puede hacer'), 'encargado')
@@ -106,7 +112,7 @@ describe('pantalla de usuarios', () => {
 
   it('cambia la contraseña', async () => {
     const { user, invoke } = abrir()
-    const juan = await tarjetaDe('Juan Pérez')
+    const juan = await abrirA('Juan Pérez')
     await user.click(within(juan).getByRole('button', { name: 'Cambiar contraseña' }))
     await user.clear(within(screen.getByRole('dialog', { name: 'Contraseña nueva para Juan Pérez' })).getByLabelText(/^Contraseña/))
     await user.type(within(screen.getByRole('dialog', { name: 'Contraseña nueva para Juan Pérez' })).getByLabelText(/^Contraseña/), 'nueva-clave')
@@ -120,12 +126,13 @@ describe('pantalla de usuarios', () => {
       id: 1, fecha: hoyLocal(), hora: '09:00', conductor_id: 'u-juan', conductor: 'Juan Pérez', lugar: null, grupos: [], territorios: [],
     }
     const { user, usuarios } = abrir({ salidas: [salida, { ...salida, id: 2, cerrada: true }] })
-    await user.click(within(await tarjetaDe('Juan Pérez')).getByRole('button', { name: 'Desactivar' }))
+    await user.click(within(await abrirA('Juan Pérez')).getByRole('button', { name: 'Desactivar' }))
     expect(await screen.findByText(/Tiene 1 salida por hacer/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
     const fuera = await screen.findByRole('region', { name: 'Desactivados' })
     const juan = await within(fuera).findByRole('listitem', { name: 'Juan Pérez' })
     expect(usuarios.find((u) => u.id === 'u-juan')?.activo).toBe(false)
+    await user.click(within(juan).getByRole('button', { name: 'Ver a Juan Pérez' }))
     await user.click(within(juan).getByRole('button', { name: 'Volver a activar' }))
     expect(await within(screen.getByRole('region', { name: 'Activos' })).findByText('Juan Pérez')).toBeInTheDocument()
   })
@@ -135,7 +142,7 @@ describe('pantalla de usuarios', () => {
     const { user, invoke } = abrir({ conductores: [{ ...personas[0], administrador: false }, personas[1], otra] })
     const luz = await tarjetaDe('Luz Vega')
     expect(within(luz).queryByRole('button')).not.toBeInTheDocument()
-    await user.click(within(await tarjetaDe('Juan Pérez')).getByRole('button', { name: 'Editar' }))
+    await user.click(within(await abrirA('Juan Pérez')).getByRole('button', { name: 'Editar' }))
     expect(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).queryByLabelText('Qué puede hacer')).not.toBeInTheDocument()
     await user.click(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByRole('button', { name: 'Cancelar' }))
     await user.click(screen.getByRole('button', { name: 'Agregar conductor' }))

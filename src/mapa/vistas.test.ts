@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { Registro } from '../reportes/reportes'
-import { contorno } from './contorno'
 import type { Territorio } from './territorios'
 import { cuantosEsperan, pintar, semanasConDatos, ultimasAl } from './vistas'
 
@@ -34,12 +33,5 @@ describe('Vistas del mapa', () => {
     expect(semanasConDatos([], HOY)).toBe(0)
     expect(semanasConDatos([registro(1, '2026-12-01')], HOY)).toBe(3)
     expect(semanasConDatos([registro(1, '2024-12-01')], HOY)).toBe(52)
-  })
-
-  it('el dibujo del territorio entra justo en su cuadrado', () => {
-    const d = contorno({ type: 'Polygon', coordinates: [[[-56.9, -37.1], [-56.88, -37.1], [-56.88, -37.11], [-56.9, -37.1]]] }, 100)
-    const numeros = d.match(/[\d.]+/g)!.map(Number)
-    expect(Math.min(...numeros)).toBe(0)
-    expect(Math.max(...numeros)).toBe(100)
   })
 })

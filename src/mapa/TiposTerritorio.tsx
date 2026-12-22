@@ -7,8 +7,8 @@ import { COLORES_TIPO, COLOR_SIN_TIPO, borrarTipo, crearTipo, editarTipo, type T
 /** A qué tipo se le asignan los territorios que se tocan en el mapa (null = sacarles el tipo). */
 export type Asignando = { tipo: Tipo | null } | null
 
-const boton = 'min-h-11 rounded-2xl border border-control/60 px-3 py-1.5 text-base leading-tight font-medium hover:bg-(--vidrio-elegido) disabled:opacity-40'
-const botonActivo = 'pildora min-h-11 rounded-2xl px-3 py-1.5 text-base leading-tight font-medium disabled:opacity-40'
+const boton = 'min-h-11 rounded-[14px] bg-relieve px-3 py-1.5 text-base leading-tight font-semibold text-enlace hover:bg-(--relieve-fuerte) disabled:opacity-40 dark:text-white'
+const botonActivo = 'min-h-11 rounded-[14px] bg-primario px-3 py-1.5 text-base leading-tight font-semibold text-white disabled:opacity-40'
 const campo = 'w-full min-w-0 rounded-xl border border-control bg-relieve px-3 py-1.5 text-base'
 
 type Props = {
@@ -190,7 +190,7 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
                   </button>
                   <button
                     type="button"
-                    className={`${boton} text-red-700 dark:text-red-400`}
+                    className={`${boton} text-peligro`}
                     aria-label={`Borrar el tipo ${t.nombre}`}
                     onClick={() => setBorrando(t.id)}
                   >
@@ -249,7 +249,7 @@ export function TiposTerritorio({ client, tipos, territorios, onTipos, asignando
       {mensaje && (
         <p
           role={mensaje.ok ? 'status' : 'alert'}
-          className={`mt-2 text-sm ${mensaje.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
+          className={`mt-2 text-sm ${mensaje.ok ? 'text-bien' : 'text-peligro'}`}
         >
           {mensaje.texto}
         </p>

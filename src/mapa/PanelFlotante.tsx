@@ -81,11 +81,11 @@ export function PanelFlotante({ titulo, acciones, children }: { titulo: string; 
       ref={panel}
       role="dialog"
       aria-label={titulo}
-      className="absolute z-[1100] w-[min(372px,calc(100vw-16px))] vidrio overflow-hidden rounded-[1.75rem]"
+      className="absolute z-[1100] w-[min(372px,calc(100vw-16px))] vidrio overflow-hidden rounded-[28px]"
       style={{ left: pos?.x ?? MARGEN, top: pos?.y ?? MARGEN, visibility: pos ? 'visible' : 'hidden' }}
     >
       <div
-        className="flex cursor-move touch-none items-center gap-2 border-b border-borde py-1 pr-1 pl-3 select-none"
+        className="flex cursor-move touch-none items-center gap-2 border-b border-borde py-1.5 pr-1.5 pl-4 select-none"
         onPointerDown={empezar}
         onPointerMove={mover}
         onPointerUp={soltar}
@@ -94,7 +94,7 @@ export function PanelFlotante({ titulo, acciones, children }: { titulo: string; 
         <span aria-hidden="true" className="text-suave">
           ⠿
         </span>
-        <p className="min-w-0 flex-1 truncate text-base font-semibold">{titulo}</p>
+        <p className="min-w-0 flex-1 truncate text-lg font-bold">{titulo}</p>
         <button
           type="button"
           aria-expanded={!chico}

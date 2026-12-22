@@ -4,7 +4,8 @@ import { useAuth } from '../auth/auth-context'
 import { Dialogo } from '../Dialogo'
 import { lunesDe, primerLunes, rangoSemana, sumarDias } from '../planilla/planilla'
 import { VistaPlanilla } from '../planilla/VistaPlanilla'
-import { boton, tarjeta } from '../salidas/estilos'
+import { Lista, Renglon } from '../Piezas'
+import { boton } from '../salidas/estilos'
 import { cargarSalidas, llevaTerritorios, type Grupo, type Salida } from '../salidas/salidas'
 import { MESES, planillasPorMes, type SemanaArmada } from './reportes'
 
@@ -31,23 +32,25 @@ export function Planillas({
   const esta = lunesDe(hoy)
   return (
     <>
-      {meses.length === 0 && <p className="text-xl">No hay planillas en {anio}.</p>}
-      <div className="flex flex-col gap-6">
+      {meses.length === 0 && <p className="px-1 text-lg text-suave">No hay planillas en {anio}.</p>}
+      <div className="gap-x-4 compu:columns-2">
         {meses.map(({ mes, semanas: lista }) => (
-          <section key={mes} aria-label={`${MESES[mes - 1]} de ${anio}`}>
-            <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">
-              {MESES[mes - 1]} <span className="font-normal text-suave">· {lista.length === 1 ? '1 planilla' : `${lista.length} planillas`}</span>
+          <section key={mes} aria-label={`${MESES[mes - 1]} de ${anio}`} className="mb-5 break-inside-avoid">
+            <h2 className="mb-2 px-1 titulo-parte">
+              {MESES[mes - 1]} <span className="font-medium text-suave">{lista.length === 1 ? '1 planilla' : `${lista.length} planillas`}</span>
             </h2>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Lista>
               {lista.map((s) => (
-                <li key={s.id}>
-                  <button type="button" onClick={() => onAbrir(s.lunes)} className={`${tarjeta} block h-full w-full text-left hover:bg-relieve`}>
-                    <span className="block text-lg leading-tight font-semibold">{rangoSemana(s.lunes)}</span>
-                    <span className="mt-1 block text-base text-suave">{resumen(salidas, s, esta)}</span>
-                  </button>
-                </li>
+                <Renglon
+                  key={s.id}
+                  icono="planilla"
+                  color={s.lunes === esta ? 'azul' : s.lunes > esta ? 'violeta' : 'gris'}
+                  titulo={rangoSemana(s.lunes)}
+                  detalle={resumen(salidas, s, esta)}
+                  onClick={() => onAbrir(s.lunes)}
+                />
               ))}
-            </ul>
+            </Lista>
           </section>
         ))}
       </div>
@@ -65,7 +68,7 @@ function resumen(salidas: Salida[], semana: SemanaArmada, esta: string): string 
     const faltan = suyas.filter((s) => !s.cerrada && llevaTerritorios(s)).length
     if (faltan > 0) partes.push(`${faltan} sin cerrar`)
   }
-  return partes.join(' · ')
+  return partes.join(', ')
 }
 
 function PlanillaGuardada({ lunes, hoy, armada, grupos, onCerrar }: { lunes: string; hoy: string; armada: boolean; grupos: Grupo[]; onCerrar: () => void }) {
@@ -89,7 +92,7 @@ function PlanillaGuardada({ lunes, hoy, armada, grupos, onCerrar }: { lunes: str
       {!armada ? (
         <p className="text-lg">Esa semana no tiene planilla.</p>
       ) : error ? (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-peligro">
           No se pudo cargar la planilla. Revisá la conexión y probá de nuevo.
         </p>
       ) : !salidas ? (

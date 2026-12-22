@@ -15,35 +15,35 @@ export const VISTAS: { id: Vista; nombre: string }[] = [
   { id: 'calor', nombre: 'Calor' },
 ]
 
-/** Cómo se dibuja un territorio. "letra" es el color del número; sin eso va el del texto, con un borde claro. */
-export type Pintura = { relleno: string; opacidad: number; borde: string; grosor: number; letra?: string }
+/** Cómo se dibuja un territorio. "letra" es el color del número; sin eso va el del mapa, con un borde claro. "marca" es si va en un círculo. */
+export type Pintura = { relleno: string; opacidad: number; borde: string; grosor: number; letra?: string; marca?: 'azul' | 'gris' }
 
-const LIBRE: Pintura = { relleno: 'var(--territorio)', opacidad: 1, borde: 'var(--territorio-borde)', grosor: 1.2 }
+export const LIBRE: Pintura = { relleno: 'var(--territorio)', opacidad: 1, borde: 'var(--territorio-borde)', grosor: 1.3 }
+export const DE_LA_SALIDA: Pintura = { relleno: 'var(--elegido)', opacidad: 1, borde: 'var(--elegido-borde)', grosor: 2.4, marca: 'azul' }
+export const DE_OTRA_SALIDA: Pintura = { relleno: 'var(--elegido)', opacidad: 0.55, borde: 'var(--elegido-borde)', grosor: 1.6, marca: 'gris' }
+export const PERSONAL: Pintura = { relleno: COLOR_PERSONAL, opacidad: 1, borde: 'var(--personal-borde)', grosor: 2 }
 
 export function pintar(
   t: Territorio,
   { vista, personal, elegido, enSemana, ultima, fecha }: { vista: Vista; personal: boolean; elegido: boolean; enSemana: boolean; ultima?: string; fecha: string },
 ): Pintura {
-  if (personal) return { relleno: COLOR_PERSONAL, opacidad: 0.88, borde: elegido ? 'var(--texto)' : COLOR_PERSONAL, grosor: elegido ? 4 : 1.2 }
+  if (personal) return elegido ? { ...PERSONAL, grosor: 3.4 } : PERSONAL
   const p = segunVista(t, vista, enSemana, ultima, fecha)
   if (!elegido) return p
-  if (vista === 'normal') return { relleno: 'var(--primario)', opacidad: 0.94, borde: 'var(--primario)', grosor: 4, letra: 'var(--sobre-primario)' }
+  if (vista === 'normal') return { ...DE_LA_SALIDA, grosor: 2.8 }
   // Con los territorios ya pintados, el elegido se marca con el borde.
-  return { ...p, borde: vista === 'semana' ? 'var(--yo)' : 'var(--texto)', grosor: 4 }
+  return { ...p, borde: vista === 'semana' ? 'var(--elegido-borde)' : 'var(--texto)', grosor: 3.4 }
 }
 
 function segunVista(t: Territorio, vista: Vista, enSemana: boolean, ultima: string | undefined, fecha: string): Pintura {
   if (vista === 'tipos') {
     const color = t.tipo_color ?? COLOR_SIN_TIPO
-    return { relleno: color, opacidad: 0.5, borde: color, grosor: 1.5 }
+    return { relleno: color, opacidad: 0.45, borde: color, grosor: 1.6 }
   }
-  if (vista === 'semana')
-    return enSemana
-      ? { relleno: 'var(--primario)', opacidad: 0.94, borde: 'var(--halo)', grosor: 1.2, letra: 'var(--sobre-primario)' }
-      : LIBRE
+  if (vista === 'semana') return enSemana ? DE_LA_SALIDA : LIBRE
   if (vista === 'calor' && ultima) {
     const nivel = nivelDe(diasEntre(ultima, fecha))
-    return { relleno: `var(--calor-${nivel})`, opacidad: 0.94, borde: 'var(--halo)', grosor: 1.2, letra: `var(--sobre-calor-${nivel})` }
+    return { relleno: `var(--calor-${nivel})`, opacidad: 0.88, borde: 'var(--halo)', grosor: 1.3, letra: `var(--sobre-calor-${nivel})` }
   }
   return LIBRE
 }

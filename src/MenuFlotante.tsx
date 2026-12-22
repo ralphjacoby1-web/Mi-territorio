@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router'
 import { useAuth } from './auth/auth-context'
 import type { Perfil } from './auth/perfil'
 import { usePendientes } from './avisos/usePendientes'
-import { Luna, Sol } from './BotonTema'
 import { useCompu } from './compu'
 import { Icono } from './Iconos'
 import { MENU, NOMBRE_ROL, type OpcionMenu } from './menu'
@@ -13,9 +12,11 @@ const CLAVE = 'mi-territorio:menu-expandido'
 /** Con pocas opciones entra el nombre debajo de cada ícono en el celular. */
 const MAXIMO_CON_NOMBRE = 3
 
-const foco = 'outline-none focus-visible:ring-2 focus-visible:ring-primario'
-const redondo = `group relative flex h-12 w-full flex-col items-center justify-center rounded-full hover:bg-(--vidrio-elegido) compu:size-12 ${foco}`
-const fila = `flex min-h-11 w-full compu:min-h-12 items-center gap-3 rounded-full px-3 text-left text-base font-medium hover:bg-(--vidrio-elegido) ${foco}`
+const redondo = 'group relative flex h-[54px] w-full flex-col items-center justify-center gap-0.5 rounded-full compu:size-12'
+/** El que está abierto: en el celular, una pastilla gris con el dibujo azul; en la compu, un círculo azul. */
+const actual = 'bg-relieve text-enlace compu:bg-(--azul) compu:text-white'
+const fila = 'flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-base font-semibold compu:min-h-12'
+const alPasar = 'hover:bg-relieve'
 
 function leerExpandido() {
   try {
@@ -64,14 +65,14 @@ function Plegado({ perfil, pathname, pendientes, compu, onExpandir }: Datos & { 
   const opciones = MENU[perfil.rol].filter((o) => compu || !o.soloExpandido)
   const conNombre = !compu && opciones.length <= MAXIMO_CON_NOMBRE
   const botonExpandir = (
-    <button type="button" aria-label="Expandir el menú" aria-expanded={false} onClick={onExpandir} className={compu ? redondo : `vidrio pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full ${foco}`}>
-      <Rayas />
+    <button type="button" aria-label="Expandir el menú" aria-expanded={false} onClick={onExpandir} className={compu ? `${redondo} ${alPasar}` : 'vidrio pointer-events-auto flex size-[62px] shrink-0 items-center justify-center rounded-full'}>
+      <Icono de="menu" />
       {compu && <NombreAlCostado>Expandir el menú</NombreAlCostado>}
     </button>
   )
   return (
-    <div className="pointer-events-none fixed inset-x-2.5 bottom-3 z-[900] flex items-center justify-center gap-2 compu:inset-x-auto compu:inset-y-0 compu:left-4">
-      <div className="vidrio pointer-events-auto flex min-w-0 max-w-md flex-1 rounded-full p-1 compu:flex-none compu:flex-col compu:gap-1 compu:p-1.5">
+    <div className="pointer-events-none fixed inset-x-[clamp(12px,4.6vw,18px)] bottom-[18px] z-[900] flex items-center justify-center gap-2 compu:inset-x-auto compu:bottom-0 compu:inset-y-0 compu:left-4">
+      <div className="vidrio pointer-events-auto flex h-[62px] min-w-0 max-w-md flex-1 rounded-[31px] p-1 compu:h-auto compu:flex-none compu:flex-col compu:gap-0.5 compu:p-1.5">
         {compu && (
           <>
             {botonExpandir}
@@ -79,16 +80,16 @@ function Plegado({ perfil, pathname, pendientes, compu, onExpandir }: Datos & { 
           </>
         )}
         <nav aria-label="Menú principal" className="min-w-0" style={{ flex: compu ? undefined : `${opciones.length} 1 0%` }}>
-          <ul className="flex compu:flex-col compu:gap-1">
+          <ul className="flex compu:flex-col compu:gap-0.5">
             {opciones.map((o) => (
               <li key={o.ruta} className="min-w-0 flex-1">
-                <Link to={o.ruta} {...atributos(o, pathname, pendientes)} className={`${redondo} ${esActual(o, pathname) ? 'bg-(--vidrio-elegido)' : ''}`}>
+                <Link to={o.ruta} {...atributos(o, pathname, pendientes)} className={`${redondo} ${esActual(o, pathname) ? actual : alPasar}`}>
                   <span className="relative">
-                    <Icono de={o.ruta} />
+                    <Icono de={o.icono} />
                     {o.ruta === '/avisos' && <Numero className="absolute -top-2 -right-2.5" n={pendientes} />}
                   </span>
                   {conNombre && (
-                    <span aria-hidden="true" className="text-xs leading-tight font-medium">
+                    <span aria-hidden="true" className="text-[0.7188rem] leading-tight font-semibold">
                       {o.corto}
                     </span>
                   )}
@@ -100,11 +101,11 @@ function Plegado({ perfil, pathname, pendientes, compu, onExpandir }: Datos & { 
         </nav>
         {compu && <Raya />}
         <div className="min-w-0 flex-1 compu:flex-none">
-          <CambiarTema className={redondo}>
+          <CambiarTema className={`${redondo} ${alPasar}`}>
             {(texto) => (
               <>
                 {conNombre && (
-                  <span aria-hidden="true" className="text-xs leading-tight font-medium">
+                  <span aria-hidden="true" className="text-[0.7188rem] leading-tight font-semibold">
                     {texto.replace('Modo ', '').replace(/^./, (l) => l.toUpperCase())}
                   </span>
                 )}
@@ -114,7 +115,7 @@ function Plegado({ perfil, pathname, pendientes, compu, onExpandir }: Datos & { 
           </CambiarTema>
         </div>
         {compu && (
-          <button type="button" aria-label="Tu cuenta" onClick={onExpandir} className={redondo}>
+          <button type="button" aria-label="Tu cuenta" onClick={onExpandir} className={`${redondo} ${alPasar}`}>
             <Icono de="cuenta" />
             <NombreAlCostado>Tu cuenta</NombreAlCostado>
           </button>
@@ -152,14 +153,12 @@ function Expandido({ perfil, pathname, pendientes, compu, onPlegar }: Datos & { 
   return (
     <div
       ref={panel}
-      className="menu-expandido vidrio fixed right-2.5 bottom-3 z-[900] flex max-h-[calc(100dvh-24px)] w-[min(320px,calc(100vw-20px))] flex-col gap-1 overflow-y-auto rounded-3xl p-2.5 compu:top-1/2 compu:right-auto compu:bottom-auto compu:left-4 compu:w-60 compu:-translate-y-1/2"
+      className="menu-expandido vidrio fixed right-[clamp(12px,4.6vw,18px)] bottom-[18px] z-[900] flex max-h-[calc(100dvh-36px)] w-[min(320px,calc(100vw-24px))] flex-col gap-1 overflow-y-auto rounded-[32px] p-3 compu:top-1/2 compu:right-auto compu:bottom-auto compu:left-4 compu:w-60 compu:-translate-y-1/2"
     >
-      <button type="button" aria-label="Plegar el menú" aria-expanded onClick={onPlegar} className={fila}>
-        <Rayas />
-        <span className="flex-1 text-lg font-semibold">Mi territorio</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 rotate-90 compu:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m9 5 7 7-7 7" />
-        </svg>
+      <button type="button" aria-label="Plegar el menú" aria-expanded onClick={onPlegar} className={`${fila} ${alPasar}`}>
+        <Icono de="menu" />
+        <span className="flex-1 text-[1.0625rem] font-bold tracking-[-0.022em]">Mi territorio</span>
+        <Icono de="sigue" className="size-5 rotate-90 text-suave compu:rotate-180" />
       </button>
       <Raya />
       <nav aria-label="Menú principal">
@@ -170,9 +169,9 @@ function Expandido({ perfil, pathname, pendientes, compu, onPlegar }: Datos & { 
                 to={o.ruta}
                 {...atributos(o, pathname, pendientes)}
                 onClick={compu ? undefined : onPlegar}
-                className={`${fila} ${esActual(o, pathname) ? 'bg-(--vidrio-elegido)' : ''}`}
+                className={`${fila} ${esActual(o, pathname) ? 'bg-primario text-white' : alPasar}`}
               >
-                <Icono de={o.ruta} className="size-6 shrink-0" />
+                <Icono de={o.icono} />
                 <span className="flex-1 leading-tight">{o.titulo}</span>
                 {o.ruta === '/avisos' && <Numero n={pendientes} />}
               </Link>
@@ -181,10 +180,10 @@ function Expandido({ perfil, pathname, pendientes, compu, onPlegar }: Datos & { 
         </ul>
       </nav>
       <Raya />
-      <CambiarTema className={fila}>{(texto) => <span>{texto}</span>}</CambiarTema>
+      <CambiarTema className={`${fila} ${alPasar}`}>{(texto) => <span>{texto}</span>}</CambiarTema>
       <Raya />
       <div className="flex items-center gap-3 px-3 py-1">
-        <Icono de="cuenta" className="size-6 shrink-0" />
+        <Icono de="cuenta" />
         <div className="min-w-0">
           <p className="text-base leading-tight font-semibold break-words">{perfil.nombre}</p>
           <p className="text-sm leading-tight text-suave">
@@ -193,10 +192,8 @@ function Expandido({ perfil, pathname, pendientes, compu, onPlegar }: Datos & { 
           </p>
         </div>
       </div>
-      <button type="button" onClick={() => void auth.cerrarSesion()} className={fila}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M14 4H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 20h8M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" />
-        </svg>
+      <button type="button" onClick={() => void auth.cerrarSesion()} className={`${fila} ${alPasar}`}>
+        <Icono de="salir" />
         Cerrar sesión
       </button>
     </div>
@@ -208,9 +205,7 @@ function CambiarTema({ className, children }: { className: string; children: (te
   const texto = siguiente === 'light' ? 'Modo claro' : 'Modo oscuro'
   return (
     <button type="button" aria-label={`Pasar a ${texto.toLowerCase()}`} onClick={() => elegirTema(siguiente)} className={className}>
-      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
-        {siguiente === 'light' ? <Sol /> : <Luna />}
-      </span>
+      <Icono de={siguiente === 'light' ? 'sol' : 'luna'} />
       {children(texto)}
     </button>
   )
@@ -219,7 +214,7 @@ function CambiarTema({ className, children }: { className: string; children: (te
 /** En la compu aparece al pasar por encima; en el celular queda solo para los lectores de pantalla. */
 function NombreAlCostado({ children }: { children: string }) {
   return (
-    <span className="pointer-events-none sr-only compu:not-sr-only compu:absolute compu:left-full compu:ml-4 compu:rounded-full compu:bg-primario compu:px-3 compu:py-1 compu:text-base compu:font-medium compu:whitespace-nowrap compu:text-sobre-primario compu:opacity-0 compu:transition-opacity compu:group-hover:opacity-100 compu:group-focus-visible:opacity-100">
+    <span className="pointer-events-none sr-only compu:not-sr-only compu:absolute compu:left-full compu:ml-4 compu:rounded-xl compu:bg-black/80 compu:px-3 compu:py-1.5 compu:text-base compu:font-semibold compu:whitespace-nowrap compu:text-white compu:opacity-0 compu:transition-opacity compu:group-hover:opacity-100 compu:group-focus-visible:opacity-100">
       {children}
     </span>
   )
@@ -228,19 +223,13 @@ function NombreAlCostado({ children }: { children: string }) {
 function Numero({ n, className = '' }: { n: number; className?: string }) {
   if (n === 0) return null
   return (
-    <span aria-hidden="true" className={`min-w-5 rounded-full bg-red-700 px-1 text-center text-xs leading-5 font-semibold text-white ${className}`}>
+    <span aria-hidden="true" className={`min-w-5 rounded-full bg-(--peligro-fondo) px-1 text-center text-xs leading-5 font-bold text-white ${className}`}>
       {n > 99 ? '99+' : n}
     </span>
   )
 }
 
-const Raya = () => <div aria-hidden="true" className="mx-2 h-px shrink-0 bg-(--vidrio-borde)" />
-
-const Rayas = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-    <path d="M4 7h16M4 12h16M4 17h16" />
-  </svg>
-)
+const Raya = () => <div aria-hidden="true" className="mx-2 my-1 h-px shrink-0 bg-borde" />
 
 function esActual({ ruta }: OpcionMenu, pathname: string) {
   return ruta === pathname || (pathname.startsWith('/salida/') && (ruta === '/salidas' || ruta === '/mis-salidas'))

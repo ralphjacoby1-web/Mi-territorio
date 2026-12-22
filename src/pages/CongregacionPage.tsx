@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { ordenarGrupos } from '../planilla/planilla'
-import { boton, botonPeligro, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
+import { Icono } from '../Iconos'
+import { Mensaje } from '../Piezas'
+import { boton, botonGrande, botonPeligro, botonPrincipal, campo, etiqueta } from '../salidas/estilos'
 import { borrarGrupo, cambiarNombreGrupo, cargarGrupos, crearGrupo, textoDeError, type Grupo } from '../salidas/salidas'
 import { cargarUsuarios, editarUsuario, type Usuario } from '../usuarios/usuarios'
 
@@ -58,14 +60,14 @@ export function CongregacionPage() {
 
   const lista = (gente: Usuario[], vacio: string) =>
     gente.length === 0 ? (
-      <p className="mt-2 text-lg text-suave">{vacio}</p>
+      <p className="px-4 pb-3.5 text-base text-suave">{vacio}</p>
     ) : (
-      <ul className="mt-2 divide-y divide-borde">
+      <ul className="border-t border-borde">
         {gente.map((p) => (
-          <li key={p.id} aria-label={p.nombre} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-            <span className="min-w-0 flex-1 basis-44 text-lg break-words">
+          <li key={p.id} aria-label={p.nombre} className="flex min-h-[54px] items-center gap-3 border-b border-borde py-1.5 pr-2.5 pl-4 last:border-0">
+            <span className="min-w-0 flex-1 text-lg font-medium break-words">
               {p.nombre}
-              {p.rol === 'encargado' && <span className="text-suave"> · encargado</span>}
+              {p.rol === 'encargado' && <span className="block text-base font-normal text-suave">Encargado</span>}
             </span>
             {grupos.length > 0 && (
               <select
@@ -73,7 +75,7 @@ export function CongregacionPage() {
                 value={p.grupo_id ?? ''}
                 disabled={moviendo !== null}
                 onChange={(e) => void mover(p, e.target.value ? Number(e.target.value) : null)}
-                className={`${campo} max-w-full sm:w-48!`}
+                className="min-h-11 max-w-[46%] rounded-[14px] bg-relieve px-3 text-base font-semibold text-enlace"
               >
                 <option value="">Sin grupo</option>
                 {grupos.map((g) => (
@@ -89,68 +91,73 @@ export function CongregacionPage() {
     )
 
   const sinGrupo = personas?.filter((p) => p.grupo_id === null) ?? []
+  const tarjetaGrupo = 'overflow-hidden rounded-3xl bg-tarjeta'
 
   return (
-    <>
+    <div className="flex flex-col gap-3.5">
       {errorCarga && (
-        <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
+        <Mensaje ok={false} className="">
           No se pudieron cargar los grupos. Revisá la conexión y volvé a entrar.
-        </p>
+        </Mensaje>
       )}
       {!personas && !errorCarga && (
-        <p role="status" className="text-xl">
+        <p role="status" className="px-1 text-lg">
           Cargando la congregación…
         </p>
       )}
       {personas && (
         <>
-          {auth.perfil.congregacion && <h2 className="font-titulo text-2xl leading-tight font-medium tracking-tight">{auth.perfil.congregacion.nombre}</h2>}
-          <p className="mb-4 text-lg text-suave">
-            {contar(grupos.length, 'grupo', 'grupos')} · {contar(personas.length, 'persona', 'personas')} con usuario
-          </p>
-          <button type="button" onClick={() => setAbierto({ que: 'nombre', grupo: null })} className={`${botonPrincipal} mb-6`}>
+          <div className="px-1">
+            {auth.perfil.congregacion && <h2 className="titulo-parte">{auth.perfil.congregacion.nombre}</h2>}
+            <p className="text-lg text-suave">
+              {contar(grupos.length, 'grupo', 'grupos')} y {contar(personas.length, 'persona', 'personas')} con usuario
+            </p>
+          </div>
+          {error && (
+            <Mensaje ok={false} className="">
+              {error}
+            </Mensaje>
+          )}
+          {grupos.map((g) => {
+            const gente = personas.filter((p) => p.grupo_id === g.id)
+            return (
+              <section key={g.id} aria-label={g.nombre} className={tarjetaGrupo}>
+                <div className="flex items-center gap-2 py-2.5 pr-2.5 pl-4">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="titulo-parte break-words">{g.nombre}</h3>
+                    {gente.length > 0 && <p className="text-base text-suave">{contar(gente.length, 'persona', 'personas')}</p>}
+                  </div>
+                  <button type="button" aria-label={`Cambiar el nombre de ${g.nombre}`} title="Cambiar el nombre" onClick={() => setAbierto({ que: 'nombre', grupo: g })} className="redondo-gris text-enlace!">
+                    <Icono de="lapiz" className="size-[18px]" />
+                  </button>
+                  <button type="button" aria-label={`Borrar ${g.nombre}`} title="Borrar" onClick={() => setAbierto({ que: 'borrar', grupo: g })} className="redondo-gris text-peligro!">
+                    <Icono de="borrar" className="size-[18px]" />
+                  </button>
+                </div>
+                {lista(gente, 'Todavía no tiene conductores.')}
+              </section>
+            )
+          })}
+          {sinGrupo.length > 0 && (
+            <section aria-label="Sin grupo" className={tarjetaGrupo}>
+              <div className="py-3 pr-2.5 pl-4">
+                <h3 className="titulo-parte">Sin grupo</h3>
+                <p className="text-base text-suave">
+                  {grupos.length === 0 ? 'Agregá los grupos y después elegí el de cada uno.' : contar(sinGrupo.length, 'persona', 'personas')}
+                </p>
+              </div>
+              {lista(sinGrupo, '')}
+            </section>
+          )}
+          <button type="button" onClick={() => setAbierto({ que: 'nombre', grupo: null })} className={botonGrande}>
+            <Icono de="mas" className="size-5" grosor={2.8} />
             Agregar grupo
           </button>
-          {error && (
-            <p role="alert" className="mb-3 text-lg text-red-700 dark:text-red-400">
-              {error}
-            </p>
-          )}
-          <div className="flex flex-col gap-3">
-            {grupos.map((g) => {
-              const gente = personas.filter((p) => p.grupo_id === g.id)
-              return (
-                <section key={g.id} aria-label={g.nombre} className={tarjeta}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="min-w-0 flex-1 basis-40 font-titulo text-2xl leading-tight font-medium tracking-tight break-words">
-                      {g.nombre} <span className="font-normal text-suave">({gente.length})</span>
-                    </h3>
-                    <button type="button" aria-label={`Cambiar el nombre de ${g.nombre}`} onClick={() => setAbierto({ que: 'nombre', grupo: g })} className={boton}>
-                      Cambiar nombre
-                    </button>
-                    <button type="button" aria-label={`Borrar ${g.nombre}`} onClick={() => setAbierto({ que: 'borrar', grupo: g })} className={boton}>
-                      Borrar
-                    </button>
-                  </div>
-                  {lista(gente, 'Todavía no tiene conductores.')}
-                </section>
-              )
-            })}
-            {sinGrupo.length > 0 && (
-              <section aria-label="Sin grupo" className={tarjeta}>
-                <h3 className="font-titulo text-2xl leading-tight font-medium tracking-tight">
-                  Sin grupo <span className="font-normal text-suave">({sinGrupo.length})</span>
-                </h3>
-                {grupos.length === 0 && <p className="mt-1 text-lg text-suave">Agregá los grupos y después elegí el de cada uno.</p>}
-                {lista(sinGrupo, '')}
-              </section>
-            )}
-          </div>
         </>
       )}
       {abierto?.que === 'nombre' && <NombreGrupo grupo={abierto.grupo} onCerrar={() => setAbierto(null)} onListo={cerrarYActualizar} />}
       {abierto?.que === 'borrar' && <BorrarGrupo grupo={abierto.grupo} onCerrar={() => setAbierto(null)} onListo={cerrarYActualizar} />}
-    </>
+    </div>
   )
 }
 
@@ -187,7 +194,7 @@ function NombreGrupo({ grupo, onCerrar, onListo }: PropsVentana & { grupo: Grupo
           <input required maxLength={60} autoComplete="off" placeholder="Ej.: Grupo 1" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
         </label>
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-peligro">
             {error}
           </p>
         )}
@@ -226,7 +233,7 @@ function BorrarGrupo({ grupo, onCerrar, onListo }: PropsVentana & { grupo: Grupo
       <div className="flex flex-col gap-4">
         <p className="text-lg">Sus conductores quedan sin grupo. No se borra ningún usuario.</p>
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-peligro">
             {error}
           </p>
         )}

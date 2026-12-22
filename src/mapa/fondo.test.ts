@@ -27,6 +27,14 @@ describe('fondo del mapa', () => {
     expect(cuantas(17)).toBeGreaterThan(cuantas(15))
   })
 
+  it('los nombres esquivan los números de los territorios', () => {
+    const escala = 256 * 2 ** 17
+    const antes = ubicarCarteles(fondo.calles, 17, medir)
+    const numeros = antes.slice(0, 40).map((c) => [c.x / escala, c.y / escala] as const)
+    for (const c of ubicarCarteles(fondo.calles, 17, medir, numeros))
+      for (const [x, y] of numeros) expect(Math.hypot(c.x - x * escala, c.y - y * escala)).toBeGreaterThan(14)
+  })
+
   it('ningún nombre queda cabeza abajo ni se repite pegado', () => {
     const carteles = ubicarCarteles(fondo.calles, 17, medir)
     for (const c of carteles) expect(Math.abs(c.angulo)).toBeLessThanOrEqual(Math.PI / 2)

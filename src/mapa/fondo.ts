@@ -13,38 +13,41 @@ type Superficie = (typeof SUPERFICIES)[number]
 
 /** Puntos en el mundo de Leaflet a zoom 0, dividido 256: van de 0 a 1. */
 type Linea = { puntos: Float64Array; caja: [number, number, number, number] }
+type Punto = readonly [number, number]
 type Calle = Linea & { clase: number; nombre: string }
 export type Fondo = { calles: Calle[]; superficies: Record<Superficie, { anillos: Linea[]; caja: Linea['caja'] }[]> }
 
-type Paleta = Record<Superficie | 'tierra' | 'calle' | 'avenida' | 'borde' | 'sendero' | 'letra' | 'halo', string>
+type Paleta = Record<Superficie | 'tierra' | 'calle' | 'borde' | 'avenida' | 'bordeAvenida' | 'sendero' | 'letra' | 'halo', string>
 const PALETAS: Record<Esquema, Paleta> = {
   light: {
-    tierra: '#e3e4e8',
-    bosque: '#dadce1',
-    verde: '#d6d9dd',
-    agua: '#ccd2da',
-    playa: '#eceae6',
-    mar: '#c5ccd6',
-    calle: '#f8f8fa',
-    avenida: '#ffffff',
-    borde: '#d3d5da',
-    sendero: '#dadbe0',
-    letra: '#5d6069',
-    halo: '#f3f4f6',
+    tierra: '#f7f4ed',
+    bosque: '#cbe6ae',
+    verde: '#d8edbf',
+    agua: '#a5dcf3',
+    playa: '#f7eccb',
+    mar: '#97d6f1',
+    calle: '#ffffff',
+    borde: '#dfdacd',
+    avenida: '#ffe6a3',
+    bordeAvenida: '#edcb78',
+    sendero: '#e8e3d6',
+    letra: '#6b675f',
+    halo: '#f7f4ed',
   },
   dark: {
-    tierra: '#0c0d10',
-    bosque: '#101216',
-    verde: '#12151a',
-    agua: '#080c12',
-    playa: '#17171a',
-    mar: '#06080c',
-    calle: '#23262d',
-    avenida: '#32363f',
-    borde: '#08090b',
-    sendero: '#191b20',
-    letra: '#8f939d',
-    halo: '#0c0d10',
+    tierra: '#333e4b',
+    bosque: '#1f5b52',
+    verde: '#27685c',
+    agua: '#20357c',
+    playa: '#4a4d4c',
+    mar: '#1f3180',
+    calle: '#5a6879',
+    borde: '#2b3541',
+    avenida: '#8c9cba',
+    bordeAvenida: '#2b3541',
+    sendero: '#445160',
+    letra: '#c3cbd8',
+    halo: '#2c3642',
   },
 }
 
@@ -58,7 +61,7 @@ function cargarFondo(): Promise<Fondo> {
       return r.json() as Promise<ArchivoFondo>
     }),
     // Los nombres se miden con esta letra; si no llega, sirve la del sistema.
-    document.fonts?.load('500 12px "Geist Variable"').catch(() => {}),
+    document.fonts?.load('500 12px "Inter Variable"').catch(() => {}),
   ])
     .then(([archivo]) => leerFondo(archivo))
     .catch((err: unknown) => {
@@ -105,7 +108,7 @@ const nombreCorto = (nombre: string) => nombre.replace(/^Avenida /, 'Av. ')
 
 /** Ancho de cada clase de calle en píxeles. */
 function anchoDe(clase: number, zoom: number): number {
-  const base = [2.6, 2, 1.3, 0.7][clase]
+  const base = [3.1, 2.1, 1.4, 0.7][clase]
   return base * Math.pow(zoom < 15 ? 1.45 : 1.62, zoom - 13.5)
 }
 
@@ -114,13 +117,18 @@ export type Cartel = { texto: string; x: number; y: number; angulo: number; larg
 /**
  * Dónde va el nombre de cada calle a un zoom: sobre un tramo casi derecho, repetido cada tanto y sin pisarse.
  * Se calcula para todo Pinamar y no por cuadro, así ningún nombre queda cortado entre dos.
+ * `numeros` son los puntos donde va el número de cada territorio: los nombres los esquivan.
  */
-export function ubicarCarteles(calles: Calle[], zoom: number, medir: (texto: string) => number): Cartel[] {
+export function ubicarCarteles(calles: Calle[], zoom: number, medir: (texto: string) => number, numeros: Iterable<Punto> = []): Cartel[] {
   if (zoom < 14) return []
   const escala = 256 * 2 ** zoom
   const carteles: Cartel[] = []
   const ocupado = new Map<string, true>()
   const LADO = 14
+  for (const [x, y] of numeros) {
+    const [cx, cy] = [Math.round((x * escala) / LADO), Math.round((y * escala) / LADO)]
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) ocupado.set(`${cx + i},${cy + j}`, true)
+  }
   for (const calle of [...calles].sort((a, b) => a.clase - b.clase)) {
     if (!calle.nombre || calle.clase > (zoom >= 17 ? 3 : zoom >= 16 ? 2 : 1)) continue
     const largo = medir(calle.nombre)
@@ -168,7 +176,7 @@ export function ubicarCarteles(calles: Calle[], zoom: number, medir: (texto: str
   return carteles
 }
 
-const letraDe = (zoom: number) => `500 ${zoom >= 18 ? 13 : zoom >= 16 ? 11.5 : 10.5}px "Geist Variable", system-ui, sans-serif`
+const letraDe = (zoom: number) => `500 ${zoom >= 18 ? 14 : zoom >= 16 ? 12.5 : 11}px "Inter Variable", system-ui, sans-serif`
 
 /**
  * El fondo del mapa, dibujado en la app: sin pedirle imágenes a nadie, así también anda sin internet.
@@ -188,11 +196,11 @@ export const CapaFondo = L.GridLayer.extend({
     this.redraw()
   },
 
-  /** Leaflet estira lo anterior hasta tener lo nuevo: con los nombres, en un salto grande, quedarían gigantes. */
+  /** Leaflet estira lo anterior hasta tener lo nuevo: los nombres quedarían gigantes y encimados con los nuevos. */
   _setZoomTransform(this: L.GridLayer & { _map: L.Map; options: Opciones }, nivel: { el: HTMLElement; zoom: number }, centro: L.LatLng, zoom: number) {
     const base = L.GridLayer.prototype as unknown as { _setZoomTransform: (n: typeof nivel, c: L.LatLng, z: number) => void }
     base._setZoomTransform.call(this, nivel, centro, zoom)
-    if (this.options.que === 'nombres') nivel.el.style.visibility = Math.abs(zoom - nivel.zoom) > 1 ? 'hidden' : ''
+    if (this.options.que === 'nombres') nivel.el.style.visibility = Math.abs(zoom - nivel.zoom) >= 1 ? 'hidden' : ''
   },
 
   _pintarTierra(this: L.GridLayer & { _map?: L.Map; _mapToAdd?: L.Map }) {
@@ -224,6 +232,24 @@ export const CapaFondo = L.GridLayer.extend({
 type Opciones = L.GridLayerOptions & { que: 'dibujo' | 'nombres' }
 
 const cartelesPorZoom = new Map<number, Cartel[]>()
+const centros = new Map<number, Punto>()
+
+/** Anota dónde va el número de cada territorio. Si alguno es nuevo o se movió, vuelve a escribir las calles de ese mapa. */
+export function esquivarNumeros(mapa: L.Map, numeros: Iterable<[number, L.LatLng]>) {
+  let cambio = false
+  for (const [numero, lugar] of numeros) {
+    const { x, y } = mapa.project(lugar, 0).divideBy(256)
+    const antes = centros.get(numero)
+    if (antes && Math.hypot(antes[0] - x, antes[1] - y) < 1e-7) continue
+    centros.set(numero, [x, y])
+    cambio = true
+  }
+  if (!cambio) return
+  cartelesPorZoom.clear()
+  mapa.eachLayer((capa) => {
+    if (capa instanceof CapaFondo && (capa.options as Opciones).que === 'nombres') capa.redraw()
+  })
+}
 
 function dibujar(c: CanvasRenderingContext2D, fondo: Fondo, { x, y, z }: L.Coords) {
   const color = PALETAS[esquemaActual()]
@@ -259,9 +285,9 @@ function dibujar(c: CanvasRenderingContext2D, fondo: Fondo, { x, y, z }: L.Coord
     c.stroke()
   }
   // Primero todos los bordes y después las calles, para que las esquinas queden abiertas.
-  for (const clase of [2, 1, 0]) pasada(clase, anchoDe(clase, z) + (z >= 15 ? 1.6 : 0.9), color.borde)
+  for (const clase of [2, 1, 0]) pasada(clase, anchoDe(clase, z) + (z >= 15 ? 2.2 : 1.2), clase === 0 ? color.bordeAvenida : color.borde)
   pasada(3, anchoDe(3, z), color.sendero)
-  for (const clase of [2, 1, 0]) pasada(clase, anchoDe(clase, z), clase === 2 ? color.calle : color.avenida)
+  for (const clase of [2, 1, 0]) pasada(clase, anchoDe(clase, z), clase === 0 ? color.avenida : color.calle)
 }
 
 function escribirNombres(c: CanvasRenderingContext2D, fondo: Fondo, { x, y, z }: L.Coords) {
@@ -270,7 +296,7 @@ function escribirNombres(c: CanvasRenderingContext2D, fondo: Fondo, { x, y, z }:
   c.font = letraDe(z)
   let carteles = cartelesPorZoom.get(z)
   if (!carteles) {
-    carteles = ubicarCarteles(fondo.calles, z, (texto) => c.measureText(texto).width)
+    carteles = ubicarCarteles(fondo.calles, z, (texto) => c.measureText(texto).width, centros.values())
     cartelesPorZoom.set(z, carteles)
   }
   c.textAlign = 'center'

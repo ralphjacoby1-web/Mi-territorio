@@ -41,6 +41,8 @@ export function useAvance(salidaId: number, fecha: string) {
   const { client } = auth
   const usuarioId = auth.estado === 'con-sesion' ? auth.perfil.id : ''
   const [datos, setDatos] = useState<Guardado | null>(null)
+  /** Los demás territorios, para ubicarse. Sin internet no están. */
+  const [vecinos, setVecinos] = useState<Territorio[]>([])
   const [red, setRed] = useState<RedCalles | null>(null)
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'no-existe' | 'error'>('cargando')
   const [sinInternet, setSinInternet] = useState(false)
@@ -60,12 +62,12 @@ export function useAvance(salidaId: number, fecha: string) {
 
   const cargar = useCallback(async () => {
     const [salida] = (await cargarSalidas(client, { desde: fecha, hasta: fecha })).filter((s) => s.id === salidaId)
-    if (!salida) return null
+    if (!salida) return { datos: null, vecinos: [] }
     const ids = salida.territorios.map((t) => t.id)
     const [todos, avance, noVisitar] = await Promise.all([cargarTerritorios(client), cargarAvance(client, salidaId), cargarNoVisitar(client, ids)])
     const nuevo: Guardado = { salida, territorios: todos.filter((t) => ids.includes(t.id)), avance, noVisitar }
     guardarParaSinInternet(usuarioId, nuevo)
-    return nuevo
+    return { datos: nuevo, vecinos: todos.filter((t) => !ids.includes(t.id)) }
   }, [client, fecha, salidaId, usuarioId])
 
   /** Manda lo pendiente, de a una marca y en orden. */
@@ -106,9 +108,10 @@ export function useAvance(salidaId: number, fecha: string) {
   useEffect(() => {
     let vigente = true
     Promise.all([cargar(), cargarRed()])
-      .then(([nuevo, calles]) => {
+      .then(([{ datos: nuevo, vecinos: otros }, calles]) => {
         if (!vigente) return
         setRed(calles)
+        setVecinos(otros)
         setDatos(nuevo)
         setEstado(nuevo ? 'listo' : 'no-existe')
         void enviar()
@@ -167,7 +170,7 @@ export function useAvance(salidaId: number, fecha: string) {
   )
 
   const recargar = useCallback(async () => {
-    const nuevo = await cargar()
+    const { datos: nuevo } = await cargar()
     if (nuevo) setDatos(nuevo)
   }, [cargar])
 
@@ -177,6 +180,7 @@ export function useAvance(salidaId: number, fecha: string) {
     noVisitar: datos?.noVisitar ?? [],
     red,
     territorios,
+    vecinos,
     marcar,
     recargar,
     /** Cuántas marcas faltan mandar. */

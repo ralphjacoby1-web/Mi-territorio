@@ -23,7 +23,7 @@ export function BajarExcel({ nombre, armar, className, children }: { nombre: str
         {children}
       </button>
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-peligro">
           {error}
         </p>
       )}

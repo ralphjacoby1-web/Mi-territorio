@@ -35,9 +35,10 @@ describe('panel de la congregación', () => {
     abrir()
     expect(within(await grupo('Grupo 2')).getByRole('listitem', { name: 'Juan Pérez' })).toBeInTheDocument()
     expect(screen.queryByText('Pedro Baja')).not.toBeInTheDocument()
+    expect(within(await grupo('Grupo 2')).getByText('1 persona')).toBeInTheDocument()
     expect(within(await grupo('Grupo 10')).getByText('Todavía no tiene conductores.')).toBeInTheDocument()
     expect(within(await grupo('Sin grupo')).getByRole('listitem', { name: 'Ana Gómez' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Grupo 2 (1)', 'Grupo 10 (0)', 'Sin grupo (1)'])
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Grupo 2', 'Grupo 10', 'Sin grupo'])
   })
 
   it('cambia a alguien de grupo', async () => {

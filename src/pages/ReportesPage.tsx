@@ -6,7 +6,7 @@ import { ElAnio } from '../reportes/ElAnio'
 import { Historial } from '../reportes/Historial'
 import { Planillas } from '../reportes/Planillas'
 import { cargarBase, cargarSalidasDelAnio, registrosDe, type Base } from '../reportes/reportes'
-import { campo, clasePestana } from '../salidas/estilos'
+import { clasePestana, grupoPestanas } from '../salidas/estilos'
 import { hoyLocal, type Salida } from '../salidas/salidas'
 
 const PARTES = { anio: 'El año', historial: 'Historial', planillas: 'Planillas' }
@@ -77,7 +77,7 @@ export function ReportesPage() {
 
   if (error)
     return (
-      <p role="alert" className="text-xl text-red-700 dark:text-red-400">
+      <p role="alert" className="text-xl text-peligro">
         No se pudieron cargar los reportes. Revisá la conexión y volvé a entrar.
       </p>
     )
@@ -95,17 +95,17 @@ export function ReportesPage() {
 
   return (
     <>
-      <div ref={arriba} className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="tablist" aria-label="Qué ver" className="flex flex-wrap gap-1">
+      <div ref={arriba} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <div role="tablist" aria-label="Qué ver" className={`${grupoPestanas} grow compu:max-w-md`}>
           {(Object.keys(PARTES) as Parte[]).map((p) => (
             <button key={p} type="button" role="tab" aria-selected={parte === p} onClick={() => cambiar({ ver: p, mes: null, territorio: null })} className={clasePestana(parte === p)}>
               {PARTES[p]}
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-lg font-medium">
+        <label className="flex items-center gap-2 text-base font-semibold">
           Año
-          <select value={anio} onChange={(e) => cambiar({ anio: e.target.value, mes: null })} className={campo}>
+          <select value={anio} onChange={(e) => cambiar({ anio: e.target.value, mes: null })} className="min-h-11 rounded-[14px] bg-relieve px-3 text-lg font-semibold">
             {anios.map((a) => (
               <option key={a}>{a}</option>
             ))}

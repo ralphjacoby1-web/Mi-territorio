@@ -39,11 +39,11 @@ export function ElAnio({
     <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <section aria-label={`Resumen de ${anio}`} className={tarjeta}>
-          <p className="text-7xl leading-none font-semibold tracking-tighter">{hechos}</p>
-          <p className="mt-2 text-xl leading-tight font-semibold">
+          <p className="text-[4.25rem] leading-none font-bold tracking-[-0.045em]">{hechos}</p>
+          <p className="mt-1.5 titulo-parte">
             de {territorios.length} territorios se trabajaron {actual ? 'este año' : `en ${anio}`}
           </p>
-          <p className="mt-2 mb-4 text-lg text-suave">
+          <p className="mt-1.5 mb-4 text-base text-suave">
             {suyos.length === 1 ? 'En total, 1 vez.' : `En total, ${suyos.length} veces.`}
           </p>
           <BajarExcel nombre={`informe-${anio}`} armar={() => aExcelTabla(informeDelAnio(suyos, territorios, anio))} className={`${botonPrincipal} w-full`}>
@@ -51,7 +51,7 @@ export function ElAnio({
           </BajarExcel>
         </section>
         <section aria-labelledby="los-que-esperan" className={tarjeta}>
-          <h2 id="los-que-esperan" className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">
+          <h2 id="los-que-esperan" className="mb-2 titulo-parte">
             Los que más esperan
           </h2>
           {primeros.length === 0 && <p className="text-lg text-suave">Todavía no hay salidas registradas.</p>}
@@ -66,7 +66,7 @@ export function ElAnio({
                 >
                   <span className="w-11 text-xl font-semibold tabular-nums">{e.numero}</span>
                   <span className="h-2.5 flex-1">
-                    <span className="block h-full min-w-1 rounded-r-sm bg-(--calor-2)" style={{ width: `${(e.dias / Math.max(1, primeros[0].dias)) * 100}%` }} />
+                    <span className="block h-full min-w-1 rounded-full bg-(--azul)" style={{ width: `${(e.dias / Math.max(1, primeros[0].dias)) * 100}%` }} />
                   </span>
                   <span className="w-20 text-right text-base">{textoEspera(e.dias)}</span>
                 </button>

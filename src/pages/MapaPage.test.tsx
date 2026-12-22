@@ -88,9 +88,9 @@ function abrir(opciones: Parameters<typeof supabaseFalso>[0]) {
   return falso
 }
 
-/** En el celular las vistas se abren con un botón. */
+/** Las vistas se abren con un botón, y quedan abiertas hasta que se cierran. */
 async function verVista(user: ReturnType<typeof userEvent.setup>, nombre: string) {
-  await user.click(screen.getByRole('button', { name: 'Cambiar la vista del mapa' }))
+  if (!screen.queryByRole('region', { name: 'Vista del mapa' })) await user.click(screen.getByRole('button', { name: 'Cambiar la vista del mapa' }))
   await user.click(screen.getByRole('button', { name: nombre }))
 }
 
@@ -129,7 +129,7 @@ describe('Mapa de territorios', () => {
     expect(screen.getByText('Lo tiene Marta Ruiz')).toBeInTheDocument()
     const historial = await screen.findByRole('region', { name: 'Historial' })
     expect(await within(historial).findByText(/lo tiene ahora/)).toBeInTheDocument()
-    expect(within(historial).getByText(/Luis Díaz/)).toHaveTextContent('lo devolvió el')
+    expect(within(historial).getByText(/Luis Díaz/).closest('li')).toHaveTextContent('lo devolvió el')
     await user.click(screen.getByRole('button', { name: 'Editar mapa' }))
     expect(screen.getByTestId('mapa')).toHaveAttribute('data-personales', '')
   })
@@ -280,14 +280,14 @@ describe('Mapa de territorios', () => {
     await user.click(await screen.findByRole('button', { name: 'Tocar el 1' }))
     const ficha = screen.getByRole('region', { name: 'Ficha del territorio 1' })
     expect(ficha).toHaveTextContent('Casas')
-    expect(ficha).toHaveTextContent('Hace 10 días que no se trabaja')
+    expect(ficha).toHaveTextContent('Última vezHace 10 días')
     expect(ficha).not.toHaveTextContent('Pasó el plazo')
-    expect(await within(ficha).findByText(/Luis Díaz/)).toHaveTextContent('Salón · Grupo 1 · sin cerrar')
+    expect((await within(ficha).findByText(/Luis Díaz/)).closest('li')).toHaveTextContent('Salón, Grupo 1, sin cerrar')
 
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
     const otra = screen.getByRole('region', { name: 'Ficha del territorio 2' })
     expect(otra).toHaveTextContent('Sin tipo')
-    expect(otra).toHaveTextContent('Hace 5 meses que no se trabaja')
+    expect(otra).toHaveTextContent('Última vezHace 5 meses')
     expect(otra).toHaveTextContent('Pasó el plazo de 4 meses.')
     await user.click(screen.getByRole('button', { name: 'Cerrar la ficha' }))
     expect(screen.queryByRole('region', { name: /Ficha/ })).not.toBeInTheDocument()
@@ -315,9 +315,9 @@ describe('Mapa de territorios', () => {
 
     await verVista(user, 'Semana')
     expect(await screen.findByText(/Sale 1 territorio en la semana del/)).toBeInTheDocument()
-    expect(mapa).toHaveAttribute('data-colores', 'var(--territorio) var(--primario)')
+    expect(mapa).toHaveAttribute('data-colores', 'var(--territorio) var(--elegido)')
     await user.click(screen.getByRole('button', { name: 'La que viene' }))
-    expect(mapa).toHaveAttribute('data-colores', 'var(--primario) var(--territorio)')
+    expect(mapa).toHaveAttribute('data-colores', 'var(--elegido) var(--territorio)')
 
     await verVista(user, 'Calor')
     expect(await screen.findByText('1 territorio espera hace más de cuatro meses')).toBeInTheDocument()

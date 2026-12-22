@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { cambiarLugarDeSalida, fechaDeSalida, guardarLugar, horaCorta, textoDeError, type Lugar, type Salida } from './salidas'
 import { boton, botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
@@ -13,10 +13,12 @@ type Props = {
   onLugarNuevo: (l: Lugar) => void
   onCambiado: (l: Lugar) => void
   onCancelar: () => void
+  /** El mapa donde se toca el punto. */
+  children: ReactNode
 }
 
 /** El conductor cambia el lugar de encuentro de su salida (RF10). */
-export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, onLugarNuevo, onCambiado, onCancelar }: Props) {
+export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, onLugarNuevo, onCambiado, onCancelar, children }: Props) {
   const { client } = useAuth()
   const [nombre, setNombre] = useState('')
   const [direccion, setDireccion] = useState('')
@@ -51,7 +53,7 @@ export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, o
   return (
     <form onSubmit={guardar} aria-label="Cambiar el lugar de encuentro" className={`${tarjeta} flex flex-col gap-4 self-start`}>
       <div>
-        <h2 className="font-titulo text-2xl leading-tight font-medium tracking-tight">Cambiar el lugar de encuentro</h2>
+        <h2 className="titulo-parte">Cambiar el lugar de encuentro</h2>
         <p className="text-lg text-suave">
           {fechaDeSalida(salida.fecha)}, {horaCorta(salida.hora)}
         </p>
@@ -83,12 +85,13 @@ export function CambiarLugar({ salida, lugares, lugarId, punto, onElegirLugar, o
         <p className="text-lg text-suave">Si no está en la lista, tocá el mapa donde se van a juntar.</p>
       )}
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-peligro">
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={guardando || sinCambios} className={botonPrincipal}>
+      {children}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={guardando || sinCambios} className={`${botonPrincipal} flex-1`}>
           {guardando ? 'Guardando…' : 'Guardar el cambio'}
         </button>
         <button type="button" onClick={onCancelar} disabled={guardando} className={boton}>

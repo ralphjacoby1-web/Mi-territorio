@@ -44,7 +44,7 @@ describe('bandeja de avisos', () => {
     const { rpc } = abrir('/', { cuentas: [encargado], sesionDe: encargado.email, avisos })
     await user.click(await screen.findByRole('link', { name: 'Avisos: 3 pendientes' }))
     expect(await screen.findByRole('region', { name: 'Territorios sin trabajar' })).toHaveTextContent('El territorio 45 no se trabaja')
-    expect(within(screen.getByRole('region', { name: 'Territorios personales' })).getByText('Urgente')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Territorios personales' })).getByText('Urgente.')).toBeInTheDocument()
     expect(rpc).toHaveBeenCalledWith('revisar_avisos')
   })
 

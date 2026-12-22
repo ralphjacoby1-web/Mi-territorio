@@ -14,11 +14,11 @@ export function Resumen({ territorios }: { territorios: TerritorioEnSalida[] }) 
             <span className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="font-semibold">Territorio {territorio.numero}</span>{' '}
               <span className="text-suave">
-                {total > 0 && hechas.size === total ? 'Completo ✓' : `${enteras.length} de ${manzanas.length} manzanas${sueltas > 0 ? ` y ${sueltas} ${sueltas === 1 ? 'cuadra' : 'cuadras'}` : ''}`}
+                {total > 0 && hechas.size === total ? 'Completo' : `${enteras.length} de ${manzanas.length} manzanas${sueltas > 0 ? ` y ${sueltas} ${sueltas === 1 ? 'cuadra' : 'cuadras'}` : ''}`}
               </span>
             </span>
-            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-relieve">
-              <span className="block h-full rounded-full bg-primario" style={{ width: `${total ? (100 * hechas.size) / total : 0}%` }} />
+            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-(--relieve-fuerte)">
+              <span className="block h-full rounded-full bg-(--hecha)" style={{ width: `${total ? (100 * hechas.size) / total : 0}%` }} />
             </span>
           </li>
         )
@@ -33,7 +33,7 @@ export function ResumenAlCerrar({ salidaId, fecha }: { salidaId: number; fecha: 
   if (!territorios.some((t) => t.hechas.size > 0)) return null
   return (
     <div>
-      <p className="mb-1 text-lg font-medium">Lo que se marcó en el mapa</p>
+      <p className="mb-1 text-base font-semibold">Lo que se marcó en el mapa</p>
       <Resumen territorios={territorios} />
       {sinMandar > 0 && <p className="mt-2 text-base">Todavía hay marcas sin mandar. Esperá a tener internet antes de cerrar.</p>}
     </div>
