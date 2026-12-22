@@ -1,3 +1,4 @@
+import { Dialogo } from '../Dialogo'
 import type { Territorio } from '../mapa/territorios'
 import { boton, botonPrincipal } from '../salidas/estilos'
 import { diasEntre, hoyLocal } from '../salidas/salidas'
@@ -35,7 +36,9 @@ export function AvisoRecientes({
             <p>{textoReciente(r, fecha)}</p>
             {otros.length > 0 && (
               <>
-                <p className="mt-1">Hace más que no se trabajan{tipo ? ` (${tipo})` : ''}. Tocá uno para usarlo en lugar del {r.numero}:</p>
+                <p className="mt-1">
+                  Hace más que no se trabajan{tipo ? ` (${tipo})` : ''}. Tocá uno para usarlo en lugar del {r.numero}:
+                </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {otros.map((t) => (
                     <button
@@ -61,9 +64,12 @@ export function AvisoRecientes({
 /** La confirmación al guardar con territorios recientes. */
 export function ConfirmarRecientes({ textos, onConfirmar, onRevisar }: { textos: string[]; onConfirmar: () => void; onRevisar: () => void }) {
   return (
-    <div role="alertdialog" aria-label="Confirmar territorios trabajados hace poco" className={`${caja} max-h-[45vh] w-full overflow-y-auto`}>
-      <p className="text-lg font-semibold">{textos.length === 1 ? 'Hay un territorio trabajado hace poco:' : `Hay ${textos.length} territorios trabajados hace poco:`}</p>
-      <ul className="my-2 list-disc pl-5">
+    <Dialogo
+      titulo={textos.length === 1 ? 'Hay un territorio trabajado hace poco' : `Hay ${textos.length} territorios trabajados hace poco`}
+      confirmar
+      onCerrar={onRevisar}
+    >
+      <ul className="mb-5 list-disc pl-5 text-lg">
         {textos.map((t) => (
           <li key={t}>{t}</li>
         ))}
@@ -76,7 +82,7 @@ export function ConfirmarRecientes({ textos, onConfirmar, onRevisar }: { textos:
           Revisar
         </button>
       </div>
-    </div>
+    </Dialogo>
   )
 }
 

@@ -99,7 +99,8 @@ export function MapaTerritorios({
     }
     grupo.addTo(m)
     if (territorios.length && !yaEncuadrado.current) {
-      m.fitBounds(grupo.getBounds(), llamadas.current.conCosasEncima ? margenes(m, false) : { padding: [10, 10] })
+      // Sin animación: Leaflet ignora otro movimiento mientras dura una, y se perdería una búsqueda rápida.
+      m.fitBounds(grupo.getBounds(), { ...(llamadas.current.conCosasEncima ? margenes(m, false) : { padding: [10, 10] as L.PointTuple }), animate: false })
       yaEncuadrado.current = true
     }
     return () => {
@@ -127,8 +128,7 @@ export function MapaTerritorios({
   // El polígono que se está editando: uno existente o el que se dibujó.
   const numeroEditado = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion.numero : null
   const herramienta = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion.herramienta : null
-  const capaEditada = () =>
-    edicion.tipo === 'editar' ? (capas.current.get(edicion.numero) ?? null) : edicion.tipo === 'dibujar' ? dibujado.current : null
+  const capaEditada = () => (edicion.tipo === 'editar' ? (capas.current.get(edicion.numero) ?? null) : edicion.tipo === 'dibujar' ? dibujado.current : null)
 
   useImperativeHandle(control, () => ({
     limite: () => {
@@ -285,8 +285,8 @@ const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersecti
 /** Lo que tapan el menú, el buscador y, si está abierta, la ficha del territorio. */
 function margenes(m: L.Map, conFicha: boolean): L.FitBoundsOptions {
   const { x: ancho, y: alto } = m.getSize()
-  if (ancho >= 768) return { paddingTopLeft: [conFicha ? 460 : 100, 90], paddingBottomRight: [60, 30] }
-  return { paddingTopLeft: [15, conFicha ? 205 : 150], paddingBottomRight: [15, conFicha ? alto * 0.38 + 100 : 100] }
+  if (ancho >= 768) return { paddingTopLeft: [100, 90], paddingBottomRight: [conFicha ? 420 : 60, 30] }
+  return { paddingTopLeft: [15, conFicha ? 205 : 150], paddingBottomRight: [15, conFicha ? alto * 0.44 + 90 : 100] }
 }
 
 function anillo(limite: Polygon): L.LatLng[] {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { DIAS_MISMA_FRANJA, textoReciente, usoReciente, usosDe } from '../historial/historial'
 import { sumarDias } from '../planilla/planilla'
@@ -18,7 +19,10 @@ export function PedidosPage() {
   const traer = useCallback(async (): Promise<Datos> => {
     const pedidos = await cargarPedidos(client)
     // Las salidas cercanas sirven para avisar si el territorio se trabajó hace poco.
-    const fechas = pedidos.filter((p) => p.estado === 'pendiente').map((p) => p.fecha).sort()
+    const fechas = pedidos
+      .filter((p) => p.estado === 'pendiente')
+      .map((p) => p.fecha)
+      .sort()
     const salidas = fechas.length
       ? await cargarSalidas(client, { desde: sumarDias(fechas[0], -DIAS_MISMA_FRANJA), hasta: sumarDias(fechas[fechas.length - 1], DIAS_MISMA_FRANJA) })
       : []
@@ -72,7 +76,10 @@ export function PedidosPage() {
         </p>
       )}
       {mensaje && (
-        <p role={mensaje.ok ? 'status' : 'alert'} className={`mb-3 text-lg ${mensaje.ok ? 'text-green-800 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+        <p
+          role={mensaje.ok ? 'status' : 'alert'}
+          className={`mb-3 text-lg ${mensaje.ok ? 'text-green-800 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
+        >
           {mensaje.texto}
         </p>
       )}
@@ -101,7 +108,15 @@ export function PedidosPage() {
   )
 }
 
-function TarjetaPedido({ pedido: p, salidas, onResponder }: { pedido: Pedido; salidas: Salida[]; onResponder: (aprobar: boolean, motivo: string) => Promise<void> }) {
+function TarjetaPedido({
+  pedido: p,
+  salidas,
+  onResponder,
+}: {
+  pedido: Pedido
+  salidas: Salida[]
+  onResponder: (aprobar: boolean, motivo: string) => Promise<void>
+}) {
   const [rechazando, setRechazando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -120,7 +135,8 @@ function TarjetaPedido({ pedido: p, salidas, onResponder }: { pedido: Pedido; sa
         Territorio {p.numero} <span className="font-semibold">· {p.conductor}</span>
       </p>
       <p className="mt-1 text-lg">
-        Para la salida de {fechaEnFrase(p.fecha)}, {horaCorta(p.hora)}. {actual.length ? `Ya tiene: ${actual.map((t) => t.numero).join(', ')}.` : 'Todavía no tiene territorios.'}
+        Para la salida de {fechaEnFrase(p.fecha)}, {horaCorta(p.hora)}.{' '}
+        {actual.length ? `Ya tiene: ${actual.map((t) => t.numero).join(', ')}.` : 'Todavía no tiene territorios.'}
       </p>
       <p className="text-base text-suave">Lo pidió {cuando(p.fecha_pedido)}.</p>
       {uso && (
@@ -128,30 +144,31 @@ function TarjetaPedido({ pedido: p, salidas, onResponder }: { pedido: Pedido; sa
           {textoReciente({ numero: p.numero, uso }, p.fecha)}
         </p>
       )}
-      {rechazando ? (
-        <div className="mt-3 flex flex-col gap-3">
-          <label className={etiqueta}>
-            Motivo (si querés)
-            <input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} className={campo} />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={guardando} onClick={() => void responder(false)} className={botonPeligro}>
-              Rechazar el pedido
-            </button>
-            <button type="button" onClick={() => setRechazando(false)} className={boton}>
-              Volver
-            </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={guardando} onClick={() => void responder(true)} className={botonPrincipal}>
+          Aprobar
+        </button>
+        <button type="button" disabled={guardando} onClick={() => setRechazando(true)} className={boton}>
+          Rechazar
+        </button>
+      </div>
+      {rechazando && (
+        <Dialogo titulo={`Rechazar el pedido del ${p.numero}`} ancho="chico" onCerrar={() => setRechazando(false)}>
+          <div className="flex flex-col gap-4">
+            <label className={etiqueta}>
+              Motivo (si querés)
+              <input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} className={campo} />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={guardando} onClick={() => void responder(false)} className={botonPeligro}>
+                Rechazar el pedido
+              </button>
+              <button type="button" onClick={() => setRechazando(false)} className={boton}>
+                Volver
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" disabled={guardando} onClick={() => void responder(true)} className={botonPrincipal}>
-            Aprobar
-          </button>
-          <button type="button" disabled={guardando} onClick={() => setRechazando(true)} className={boton}>
-            Rechazar
-          </button>
-        </div>
+        </Dialogo>
       )}
     </article>
   )

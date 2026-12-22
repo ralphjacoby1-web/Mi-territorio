@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { botonPrincipal, tarjeta } from '../salidas/estilos'
 import { DatosDeAcceso, type Acceso } from '../usuarios/DatosDeAcceso'
@@ -75,30 +76,37 @@ export function UsuariosPage() {
       )}
       {sinActivar && (
         <p role="note" className={`${tarjeta} mb-6 text-lg`}>
-          Para agregar usuarios y cambiar contraseñas falta activar la función <strong>usuarios</strong> en Supabase. Los pasos están en el
-          README del proyecto. Mientras tanto se puede editar y desactivar.
+          Para agregar usuarios y cambiar contraseñas falta activar la función <strong>usuarios</strong> en Supabase. Los pasos están en el README del proyecto.
+          Mientras tanto se puede editar y desactivar.
         </p>
       )}
       {acceso && <DatosDeAcceso key={acceso.usuario + acceso.contrasena} acceso={acceso} onCerrar={() => setAcceso(null)} />}
       {usuarios && (
         <>
-          {agregando ? (
-            <FormularioUsuario
-              usados={Object.values(entranCon)}
-              onCancelar={() => setAgregando(false)}
-              onCreado={async (a) => {
-                setAgregando(false)
-                mostrarAcceso(a)
-                await actualizar()
-              }}
-            />
-          ) : (
-            <button type="button" onClick={() => setAgregando(true)} className={`${botonPrincipal} mb-6`}>
-              Agregar usuario
-            </button>
+          <button type="button" onClick={() => setAgregando(true)} className={`${botonPrincipal} mb-6`}>
+            Agregar usuario
+          </button>
+          {agregando && (
+            <Dialogo titulo="Agregar usuario" onCerrar={() => setAgregando(false)}>
+              <FormularioUsuario
+                usados={Object.values(entranCon)}
+                onCancelar={() => setAgregando(false)}
+                onCreado={async (a) => {
+                  setAgregando(false)
+                  mostrarAcceso(a)
+                  await actualizar()
+                }}
+              />
+            </Dialogo>
           )}
-          {seccion('Activos', usuarios.filter((u) => u.activo))}
-          {seccion('Desactivados', usuarios.filter((u) => !u.activo))}
+          {seccion(
+            'Activos',
+            usuarios.filter((u) => u.activo),
+          )}
+          {seccion(
+            'Desactivados',
+            usuarios.filter((u) => !u.activo),
+          )}
         </>
       )}
     </>

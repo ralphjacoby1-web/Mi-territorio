@@ -59,7 +59,9 @@ describe('pantalla de usuarios', () => {
     const yo = await tarjetaDe('Ana Gómez')
     expect(within(yo).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument()
     await userEvent.click(within(yo).getByRole('button', { name: 'Editar' }))
-    expect(within(yo).queryByLabelText('Qué puede hacer')).not.toBeInTheDocument()
+    const ventana = screen.getByRole('dialog', { name: 'Editar a Ana Gómez' })
+    expect(within(ventana).getByLabelText('Nombre y apellido')).toBeInTheDocument()
+    expect(within(ventana).queryByLabelText('Qué puede hacer')).not.toBeInTheDocument()
   })
 
   it('agrega un conductor y muestra los datos para pasarle', async () => {
@@ -69,7 +71,7 @@ describe('pantalla de usuarios', () => {
     expect(screen.getByLabelText('Usuario para entrar')).toHaveValue('marta.diaz')
     const contrasena = (screen.getByLabelText(/^Contraseña/) as HTMLInputElement).value
     await user.click(screen.getByRole('button', { name: 'Crear usuario' }))
-    const datos = await screen.findByRole('region', { name: 'Datos para entrar' })
+    const datos = await screen.findByRole('dialog', { name: 'Se creó el usuario de Marta Díaz' })
     expect(datos).toHaveTextContent('Usuario: marta.diaz')
     expect(datos).toHaveTextContent(`Contraseña: ${contrasena}`)
     expect(invoke).toHaveBeenCalledWith('usuarios', {
@@ -95,9 +97,9 @@ describe('pantalla de usuarios', () => {
     const { user, usuarios } = abrir()
     const juan = await tarjetaDe('Juan Pérez')
     await user.click(within(juan).getByRole('button', { name: 'Editar' }))
-    await user.type(within(juan).getByLabelText('Nombre y apellido'), ' Díaz')
-    await user.selectOptions(within(juan).getByLabelText('Qué puede hacer'), 'encargado')
-    await user.click(within(juan).getByRole('button', { name: 'Guardar' }))
+    await user.type(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByLabelText('Nombre y apellido'), ' Díaz')
+    await user.selectOptions(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByLabelText('Qué puede hacer'), 'encargado')
+    await user.click(within(screen.getByRole('dialog', { name: 'Editar a Juan Pérez' })).getByRole('button', { name: 'Guardar' }))
     expect(await tarjetaDe('Juan Pérez Díaz')).toHaveTextContent('Encargado de territorios')
     expect(usuarios.find((u) => u.id === 'u-juan')).toMatchObject({ nombre: 'Juan Pérez Díaz', rol: 'encargado' })
   })
@@ -106,10 +108,10 @@ describe('pantalla de usuarios', () => {
     const { user, invoke } = abrir()
     const juan = await tarjetaDe('Juan Pérez')
     await user.click(within(juan).getByRole('button', { name: 'Cambiar contraseña' }))
-    await user.clear(within(juan).getByLabelText(/^Contraseña/))
-    await user.type(within(juan).getByLabelText(/^Contraseña/), 'nueva-clave')
-    await user.click(within(juan).getByRole('button', { name: 'Guardar contraseña' }))
-    expect(await screen.findByRole('region', { name: 'Datos para entrar' })).toHaveTextContent('Contraseña: nueva-clave')
+    await user.clear(within(screen.getByRole('dialog', { name: 'Contraseña nueva para Juan Pérez' })).getByLabelText(/^Contraseña/))
+    await user.type(within(screen.getByRole('dialog', { name: 'Contraseña nueva para Juan Pérez' })).getByLabelText(/^Contraseña/), 'nueva-clave')
+    await user.click(within(screen.getByRole('dialog', { name: 'Contraseña nueva para Juan Pérez' })).getByRole('button', { name: 'Guardar contraseña' }))
+    expect(await screen.findByRole('dialog', { name: 'Juan Pérez ya tiene contraseña nueva' })).toHaveTextContent('Contraseña: nueva-clave')
     expect(invoke).toHaveBeenCalledWith('usuarios', { body: { accion: 'contrasena', id: 'u-juan', contrasena: 'nueva-clave' } })
   })
 

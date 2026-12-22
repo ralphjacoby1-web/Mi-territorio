@@ -16,7 +16,7 @@ import {
   type Salida,
   type TerritorioPersonal,
 } from './salidas'
-import { boton, botonActivo, botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
+import { boton, botonActivo, botonPrincipal, campo, etiqueta } from './estilos'
 
 type Props = {
   /** La salida a cambiar, o null para una nueva. */
@@ -167,9 +167,12 @@ export function FormularioSalida({
   const lugarElegido = lugares.find((l) => l.id === lugarId)
 
   return (
-    <form onSubmit={(e: FormEvent) => void guardar(e)} aria-label={salida ? 'Cambiar la salida' : 'Nueva salida'} className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
-      <div className={`${tarjeta} flex flex-col gap-4`}>
-        <h2 className="text-xl font-semibold">{salida ? 'Cambiar la salida' : 'Nueva salida'}</h2>
+    <form
+      onSubmit={(e: FormEvent) => void guardar(e)}
+      aria-label={salida ? 'Cambiar la salida' : 'Nueva salida'}
+      className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]"
+    >
+      <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <label className={etiqueta}>
             Fecha
@@ -216,13 +219,7 @@ export function FormularioSalida({
             <label className="sr-only" htmlFor="grupo-nuevo">
               Nombre del grupo nuevo
             </label>
-            <input
-              id="grupo-nuevo"
-              placeholder="Grupo nuevo"
-              value={grupoNuevo}
-              onChange={(e) => setGrupoNuevo(e.target.value)}
-              className={campo}
-            />
+            <input id="grupo-nuevo" placeholder="Grupo nuevo" value={grupoNuevo} onChange={(e) => setGrupoNuevo(e.target.value)} className={campo} />
             <button type="button" onClick={() => void agregarGrupo()} disabled={!grupoNuevo.trim()} className={boton}>
               Agregar
             </button>
@@ -253,9 +250,7 @@ export function FormularioSalida({
           >
             {modo === 'lugar' ? 'Listo, volver a los territorios' : 'Marcar un lugar nuevo en el mapa'}
           </button>
-          {modo === 'lugar' && !punto && (
-            <p className="text-base text-suave">Tocá el mapa donde se juntan, o tocá un punto que ya esté.</p>
-          )}
+          {modo === 'lugar' && !punto && <p className="text-base text-suave">Tocá el mapa donde se juntan, o tocá un punto que ya esté.</p>}
           {punto && (
             <div className="flex flex-col gap-2 rounded-xl border border-control p-3">
               <label className={etiqueta}>
@@ -280,9 +275,7 @@ export function FormularioSalida({
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-lg font-medium">Territorios</legend>
-          <p className="text-base text-suave">
-            Tocalos en el mapa para sumarlos o sacarlos. Los naranjas ya están tomados ese día o en forma personal.
-          </p>
+          <p className="text-base text-suave">Tocalos en el mapa para sumarlos o sacarlos. Los naranjas ya están tomados ese día o en forma personal.</p>
           {numeros.length > 0 ? (
             <ul className="flex flex-wrap gap-2" aria-label="Territorios de la salida">
               {numeros.map((n) => (

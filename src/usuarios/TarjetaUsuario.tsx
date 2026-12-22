@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { NOMBRE_ROL } from '../menu'
 import { boton, botonPeligro, botonPrincipal, campo, etiqueta, tarjeta } from '../salidas/estilos'
@@ -81,6 +82,12 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
     </button>
   )
 
+  const aviso = error && (
+    <p role="alert" className="mt-3 text-lg text-red-700 dark:text-red-400">
+      {error}
+    </p>
+  )
+
   return (
     <li aria-label={usuario.nombre} className={tarjeta}>
       <p className="text-xl font-semibold break-words">
@@ -90,79 +97,77 @@ export function TarjetaUsuario({ usuario, entraCon, soyYo, onCambio, onContrasen
         {NOMBRE_ROL[usuario.rol]}
         {entraCon && ` · entra como ${entraCon}`}
       </p>
-      {!abierto && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {usuario.activo ? (
-            <>
-              <button type="button" onClick={() => abrir('editar')} className={boton}>
-                Editar
-              </button>
-              <button type="button" onClick={() => abrir('contrasena')} className={boton}>
-                Cambiar contraseña
-              </button>
-              {!soyYo && (
-                <button type="button" onClick={() => abrir('desactivar')} className={boton}>
-                  Desactivar
-                </button>
-              )}
-            </>
-          ) : (
-            <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: true })} className={boton}>
-              Volver a activar
+      <div className="mt-3 flex flex-wrap gap-2">
+        {usuario.activo ? (
+          <>
+            <button type="button" onClick={() => abrir('editar')} className={boton}>
+              Editar
             </button>
-          )}
-        </div>
-      )}
+            <button type="button" onClick={() => abrir('contrasena')} className={boton}>
+              Cambiar contraseña
+            </button>
+            {!soyYo && (
+              <button type="button" onClick={() => abrir('desactivar')} className={boton}>
+                Desactivar
+              </button>
+            )}
+          </>
+        ) : (
+          <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: true })} className={boton}>
+            Volver a activar
+          </button>
+        )}
+      </div>
       {abierto === 'editar' && (
-        <form onSubmit={guardar} className="mt-3 flex flex-col gap-3">
-          <label className={etiqueta}>
-            Nombre y apellido
-            <input required maxLength={120} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
-          </label>
-          {!soyYo && <SelectorRol valor={rol} onCambio={setRol} />}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={ocupado} className={botonPrincipal}>
-              Guardar
-            </button>
-            {cancelar}
-          </div>
-        </form>
+        <Dialogo titulo={`Editar a ${usuario.nombre}`} onCerrar={() => setAbierto(null)}>
+          <form onSubmit={guardar} className="flex flex-col gap-4">
+            <label className={etiqueta}>
+              Nombre y apellido
+              <input required maxLength={120} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
+            </label>
+            {!soyYo && <SelectorRol valor={rol} onCambio={setRol} />}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={ocupado} className={botonPrincipal}>
+                Guardar
+              </button>
+              {cancelar}
+            </div>
+            {aviso}
+          </form>
+        </Dialogo>
       )}
       {abierto === 'contrasena' && (
-        <form onSubmit={guardarContrasena} className="mt-3 flex flex-col gap-3">
-          <CampoContrasena valor={contrasena} onCambio={setContrasena} />
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={ocupado} className={botonPrincipal}>
-              Guardar contraseña
-            </button>
-            {cancelar}
-          </div>
-        </form>
+        <Dialogo titulo={`Contraseña nueva para ${usuario.nombre}`} onCerrar={() => setAbierto(null)}>
+          <form onSubmit={guardarContrasena} className="flex flex-col gap-4">
+            <CampoContrasena valor={contrasena} onCambio={setContrasena} />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={ocupado} className={botonPrincipal}>
+                Guardar contraseña
+              </button>
+              {cancelar}
+            </div>
+            {aviso}
+          </form>
+        </Dialogo>
       )}
       {abierto === 'desactivar' && (
-        <div className="mt-3 flex flex-col gap-3">
-          <p className="text-lg">
-            No va a poder entrar más. Su historial queda guardado y lo podés volver a activar cuando quieras.
-            {!!salidas && (
-              <strong>
-                {' '}
-                Tiene {salidas === 1 ? '1 salida' : `${salidas} salidas`} por hacer: acordate de poner a otro conductor.
-              </strong>
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: false })} className={botonPeligro}>
-              Sí, desactivar
-            </button>
-            {cancelar}
+        <Dialogo titulo={`¿Desactivar a ${usuario.nombre}?`} confirmar ancho="chico" onCerrar={() => setAbierto(null)}>
+          <div className="flex flex-col gap-4">
+            <p className="text-lg">
+              No va a poder entrar más. Su historial queda guardado y lo podés volver a activar cuando quieras.
+              {!!salidas && <strong> Tiene {salidas === 1 ? '1 salida' : `${salidas} salidas`} por hacer: acordate de poner a otro conductor.</strong>}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={ocupado} onClick={() => void cambiar({ activo: false })} className={botonPeligro}>
+                Sí, desactivar
+              </button>
+              {cancelar}
+            </div>
+            {aviso}
           </div>
-        </div>
+        </Dialogo>
       )}
-      {error && (
-        <p role="alert" className="mt-3 text-lg text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {!abierto && aviso}
     </li>
   )
 }

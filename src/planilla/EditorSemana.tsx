@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Dialogo } from '../Dialogo'
 import { useAuth } from '../auth/auth-context'
 import { cargarCalles, esquinasRecomendadas, type Calles, type Esquina } from '../calles/calles'
 import { AvisoRecientes, ConfirmarRecientes } from '../historial/AvisoRecientes'
@@ -225,7 +226,7 @@ export function EditorSemana({
         {nueva && <AgregarHorario key={dia} dia={dia} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
       </section>
 
-      <div className="vidrio sticky bottom-0 z-[600] flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-tarjeta px-4 py-3 compu:sticky compu:bottom-0 compu:z-[600] compu:shadow-lg">
         {preguntando !== '' && preguntando === porConfirmar.join() && (
           <ConfirmarRecientes textos={porConfirmar} onConfirmar={() => void guardar(true)} onRevisar={() => setPreguntando('')} />
         )}
@@ -291,13 +292,6 @@ function AgregarHorario({
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
-  if (!abierto)
-    return (
-      <button type="button" onClick={() => setAbierto(true)} className={`${boton} self-start`}>
-        + Agregar un horario al {DIAS[dia - 1].toLowerCase()}
-      </button>
-    )
-
   async function agregar(e: FormEvent) {
     e.preventDefault()
     if (!hora) return setError('Poné la hora.')
@@ -319,38 +313,47 @@ function AgregarHorario({
   }
 
   return (
-    <form onSubmit={agregar} aria-label="Horario nuevo" className={`${tarjeta} flex flex-col gap-3`}>
-      <label className={`${etiqueta} max-w-44`}>
-        ¿A qué hora?
-        <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
-      </label>
-      <p className="text-lg font-medium">¿Quiénes van?</p>
-      <SelectorGrupos
-        grupos={grupos}
-        toda={toda}
-        elegidos={elegidos}
-        onCambiar={(c) => {
-          setToda(c.toda)
-          setElegidos(c.grupos)
-        }}
-        onGrupoNuevo={onGrupoNuevo}
-      />
-      <Telefono activo={telefono} onCambiar={setTelefono} />
-      <p className="text-base text-suave">Este horario queda para todas las semanas.</p>
-      {error && (
-        <p role="alert" className="text-base text-red-700 dark:text-red-400">
-          {error}
-        </p>
+    <>
+      <button type="button" onClick={() => setAbierto(true)} className={`${boton} self-start`}>
+        + Agregar un horario al {DIAS[dia - 1].toLowerCase()}
+      </button>
+      {abierto && (
+        <Dialogo titulo={`Agregar un horario al ${DIAS[dia - 1].toLowerCase()}`} onCerrar={() => setAbierto(false)}>
+          <form onSubmit={agregar} aria-label="Horario nuevo" className="flex flex-col gap-4">
+            <label className={`${etiqueta} max-w-44`}>
+              ¿A qué hora?
+              <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
+            </label>
+            <p className="text-lg font-medium">¿Quiénes van?</p>
+            <SelectorGrupos
+              grupos={grupos}
+              toda={toda}
+              elegidos={elegidos}
+              onCambiar={(c) => {
+                setToda(c.toda)
+                setElegidos(c.grupos)
+              }}
+              onGrupoNuevo={onGrupoNuevo}
+            />
+            <Telefono activo={telefono} onCambiar={setTelefono} />
+            <p className="text-base text-suave">Este horario queda para todas las semanas.</p>
+            {error && (
+              <p role="alert" className="text-base text-red-700 dark:text-red-400">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={guardando} className={botonPrincipal}>
+                Agregar horario
+              </button>
+              <button type="button" onClick={() => setAbierto(false)} className={boton}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </Dialogo>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={guardando} className={botonPrincipal}>
-          Agregar horario
-        </button>
-        <button type="button" onClick={() => setAbierto(false)} className={boton}>
-          Cancelar
-        </button>
-      </div>
-    </form>
+    </>
   )
 }
 
