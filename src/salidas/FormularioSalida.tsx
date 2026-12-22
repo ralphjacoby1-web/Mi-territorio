@@ -9,6 +9,8 @@ import {
   guardarLugar,
   guardarSalida,
   horaCorta,
+  personalesAbiertos,
+  textoBloqueado,
   textoDeError,
   type Grupo,
   type Lugar,
@@ -70,8 +72,7 @@ export function FormularioSalida({
   const delDia = otras.filter((o) => o.fecha === fecha && o.id !== salida.id)
   const enOtraSalida = new Map<number, Salida>()
   for (const o of delDia) for (const t of o.territorios) enOtraSalida.set(t.numero, o)
-  const personalPorNumero = new Map(personales.filter((p) => !p.fecha_devolucion).map((p) => [p.numero, p]))
-  const ocupados = [...new Set([...enOtraSalida.keys(), ...personalPorNumero.keys()])]
+  const personalPorNumero = personalesAbiertos(personales)
 
   const avisos = numeros.flatMap((n) => {
     const lista: string[] = []
@@ -87,6 +88,9 @@ export function FormularioSalida({
   const porConfirmar = recientes.filter((r) => !(mismoMomento && salida.territorios.some((t) => t.numero === r.numero))).map((r) => textoReciente(r, fecha))
 
   function tocarTerritorio(numero: number) {
+    const personal = personalPorNumero.get(numero)
+    if (personal && !numeros.includes(numero)) return setError(textoBloqueado(personal))
+    setError('')
     setNumeros((ns) => (ns.includes(numero) ? ns.filter((x) => x !== numero) : [...ns, numero].sort((a, b) => a - b)))
   }
 
@@ -97,6 +101,8 @@ export function FormularioSalida({
       setError(`No hay un territorio ${numeroAgregar}.`)
       return
     }
+    const personal = personalPorNumero.get(n)
+    if (personal) return setError(textoBloqueado(personal))
     setError('')
     if (!numeros.includes(n)) setNumeros([...numeros, n].sort((a, b) => a - b))
     setNumeroAgregar('')
@@ -272,7 +278,7 @@ export function FormularioSalida({
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-lg font-medium">Territorios</legend>
-          <p className="text-base text-suave">Tocalos en el mapa para sumarlos o sacarlos. Los naranjas ya están tomados ese día o en forma personal.</p>
+          <p className="text-base text-suave">Tocalos en el mapa para sumarlos o sacarlos. Los naranjas ya están tomados ese día. Los rojos son personales y no se pueden usar.</p>
           {numeros.length > 0 ? (
             <ul className="flex flex-wrap gap-2" aria-label="Territorios de la salida">
               {numeros.map((n) => (
@@ -349,7 +355,8 @@ export function FormularioSalida({
         <MapaSalida
           territorios={territorios}
           seleccionados={numeros}
-          ocupados={ocupados}
+          ocupados={[...enOtraSalida.keys()]}
+          personales={personales}
           onTocarTerritorio={tocarTerritorio}
           lugares={lugares}
           lugarElegido={lugarId}

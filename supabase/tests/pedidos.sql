@@ -9,14 +9,12 @@ select set_config('pruebas.mia', guardar_salida(null, current_date, '00:01', '00
   null, null, array(select id from np_ped where numero = 70))::text, false);
 select set_config('pruebas.ajena', guardar_salida(null, current_date, '09:30', '00000000-0000-0000-0000-0000000000a8',
   null, null, array(select id from np_ped where numero = 71))::text, false);
-insert into publicadores (nombre) values ('Hermano Pedidos');
-select entregar_territorio_personal(72, (select id from publicadores where nombre = 'Hermano Pedidos'), current_date);
+select entregar_territorio_personal(72, 'Hermano Pedidos', current_date);
 
 -- El conductor pide.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
 select pruebas.ok((select id from np_ped where numero = 72) in (select territorios_entregados()),
-  'el conductor sabe qué territorios están entregados, sin ver a quién');
-select pruebas.ok(pruebas.cuenta('select * from asignaciones_personales') = 0, 'pero no ve las asignaciones');
+  'el conductor sabe qué territorios están entregados');
 select pruebas.falla(format('select pedir_territorio_extra(%s, 70)', current_setting('pruebas.mia')), 'no pide uno que ya tiene');
 select pruebas.falla(format('select pedir_territorio_extra(%s, 72)', current_setting('pruebas.mia')), 'no pide uno entregado en forma personal');
 select pruebas.falla(format('select pedir_territorio_extra(%s, 9999)', current_setting('pruebas.mia')), 'no pide uno que no existe');
@@ -49,7 +47,7 @@ select pruebas.ok((select estado = 'rechazado' and motivo_rechazo = 'Ya lo tiene
   'el conductor ve el rechazo con su motivo');
 select set_config('pruebas.pedido', pedir_territorio_extra(current_setting('pruebas.mia')::int, 74)::text, false);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a8', false);
-select entregar_territorio_personal(74, (select id from publicadores where nombre = 'Hermano Pedidos'), current_date);
+select entregar_territorio_personal(74, 'Hermano Pedidos', current_date);
 select pruebas.falla(format('select responder_pedido_extra(%s, true)', current_setting('pruebas.pedido')), 'no se aprueba uno que se entregó mientras tanto');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
 select cerrar_salida(current_setting('pruebas.mia')::int);

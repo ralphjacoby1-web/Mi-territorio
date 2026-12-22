@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { Polygon } from 'geojson'
 import type { Territorio } from '../mapa/territorios'
-import type { Lugar } from './salidas'
+import { personalesAbiertos, type Lugar, type TerritorioPersonal } from './salidas'
 import type { Posicion } from './ubicacion'
-import { acomodarNumeros, crearMapa, estaEnElMapa } from '../mapa/crear'
+import { COLOR_PERSONAL, acomodarNumeros, crearMapa, estaEnElMapa, ponerCartel } from '../mapa/crear'
 
 export const COLOR_ELEGIDO = '#7c3aed'
 const COLOR_LIBRE = '#64748b'
@@ -15,8 +15,10 @@ type Props = {
   territorios: Territorio[]
   /** Números de los territorios elegidos (se pintan en violeta). */
   seleccionados: number[]
-  /** Números de territorios que ya están tomados (en otra salida o en forma personal): se pintan en naranja. */
+  /** Números de territorios que ya están tomados en otra salida: se pintan en naranja. */
   ocupados?: number[]
+  /** Territorios personales: van en rojo y con el nombre. */
+  personales?: TerritorioPersonal[]
   onTocarTerritorio?: (numero: number) => void
   lugares?: Lugar[]
   lugarElegido?: number | null
@@ -39,6 +41,7 @@ export function MapaSalida({
   territorios,
   seleccionados,
   ocupados = [],
+  personales = [],
   onTocarTerritorio,
   lugares = [],
   lugarElegido = null,
@@ -88,7 +91,7 @@ export function MapaSalida({
     capas.current.clear()
     for (const t of territorios) {
       const capa = L.polygon(anillo(t.limite), { color: COLOR_LIBRE, weight: 1.5, fillOpacity: 0.08 })
-      capa.bindTooltip(String(t.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
+      ponerCartel(capa, t.numero)
       capa.on('click', () => {
         if (!llamadas.current.marcandoPunto) llamadas.current.onTocarTerritorio?.(t.numero)
       })
@@ -113,14 +116,19 @@ export function MapaSalida({
   }, [territorios, acercarALoElegido])
 
   // Colores según lo elegido y lo ocupado.
-  const clave = `${seleccionados.join(',')}|${ocupados.join(',')}`
+  const nombres = [...personalesAbiertos(personales)].map(([n, p]) => [n, p.publicador] as const)
+  const clave = JSON.stringify([seleccionados, ocupados, nombres])
   useEffect(() => {
     const elegidos = new Set(seleccionados)
     const tomados = new Set(ocupados)
+    const deQuien = new Map(nombres)
     for (const [numero, capa] of capas.current) {
+      ponerCartel(capa, numero, deQuien.get(numero))
       if (elegidos.has(numero)) {
         capa.setStyle({ color: COLOR_ELEGIDO, fillColor: COLOR_ELEGIDO, weight: 4, fillOpacity: 0.35, dashArray: undefined })
         capa.bringToFront()
+      } else if (deQuien.has(numero)) {
+        capa.setStyle({ color: COLOR_PERSONAL, fillColor: COLOR_PERSONAL, weight: 2, fillOpacity: 0.42, dashArray: undefined })
       } else if (tomados.has(numero)) {
         capa.setStyle({ color: COLOR_OCUPADO, fillColor: COLOR_OCUPADO, weight: 2, fillOpacity: 0.15, dashArray: '6 4' })
       } else {
@@ -129,13 +137,13 @@ export function MapaSalida({
     }
     const m = mapa.current
     if (!m) return
-    const acomodar = () => acomodarNumeros(m, capas.current, elegidos)
+    const acomodar = () => acomodarNumeros(m, capas.current, elegidos, deQuien)
     acomodar()
     m.on('zoomend', acomodar)
     return () => {
       m.off('zoomend', acomodar)
     }
-    // clave resume las dos listas.
+    // clave resume las tres listas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, territorios])
 

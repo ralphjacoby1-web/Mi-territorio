@@ -20,6 +20,7 @@ vi.mock('../mapa/MapaTerritorios', async () => {
       onCambio,
       control,
       pintarPorTipo,
+      personales,
     }: {
       territorios: { numero: number }[]
       enfocado: number | null
@@ -28,11 +29,12 @@ vi.mock('../mapa/MapaTerritorios', async () => {
       onCambio?: () => void
       control?: React.Ref<unknown>
       pintarPorTipo?: boolean
+      personales?: ReadonlyMap<number, string>
     }) => {
       useImperativeHandle(control, () => ({ limite: () => editado, deshacerCambios: () => {} }))
       return (
         <div>
-          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'} data-por-tipo={String(!!pintarPorTipo)}>
+          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'} data-por-tipo={String(!!pintarPorTipo)} data-personales={[...(personales ?? [])].join(' ')}>
             {territorios.map((t) => t.numero).join(',')}
           </div>
           {territorios.map((t) => (
@@ -86,6 +88,29 @@ describe('Mapa de territorios', () => {
     await user.click(screen.getByRole('button', { name: 'Ver' }))
     expect(screen.getByTestId('mapa')).toHaveAttribute('data-enfocado', '2')
     expect(screen.getByText('2 territorios · viendo el 2')).toBeInTheDocument()
+  })
+
+  it('los personales van en rojo con el nombre, y la ficha dice de quién son y desde cuándo', async () => {
+    const base = { territorio_id: 2, numero: 2 }
+    abrir({
+      cuentas: [encargado],
+      sesionDe: encargado.email,
+      territorios,
+      personales: [
+        { ...base, publicador: 'Marta Ruiz', fecha_entrega: '2026-12-01', fecha_devolucion: null },
+        { ...base, publicador: 'Luis Díaz', fecha_entrega: '2026-06-01', fecha_devolucion: '2026-08-01' },
+      ],
+    })
+    const user = userEvent.setup()
+    expect(await screen.findByText('1 personal')).toBeInTheDocument()
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-personales', '2,Marta Ruiz')
+    await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
+    expect(screen.getByText('Territorio personal de Marta Ruiz')).toBeInTheDocument()
+    const historial = await screen.findByRole('region', { name: 'Historial' })
+    expect(await within(historial).findByText(/lo tiene ahora/)).toBeInTheDocument()
+    expect(within(historial).getByText(/Luis Díaz/)).toHaveTextContent('lo devolvió el')
+    await user.click(screen.getByRole('button', { name: 'Editar mapa' }))
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-personales', '')
   })
 
   it('avisa si el número no existe', async () => {

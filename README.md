@@ -39,6 +39,7 @@ pnpm lint
    - `20270101000000_pedidos_extra.sql`: pedir, aprobar y rechazar territorios extra.
    - `20270102000000_bandeja_avisos.sql`: bandeja de avisos, plazo por territorio y la revisión diaria (activa `pg_cron`).
    - `20270103000000_seguridad.sql`: revisión de permisos. **Correrla después de publicar la app con este cambio**: la versión anterior no puede entrar una vez corrida.
+   - `20270104000000_territorios_personales.sql`: los territorios personales guardan solo un nombre (sin lista de publicadores) y quedan bloqueados para las salidas. **Correrla después de publicar la app con este cambio.**
    - `20270106000000_permisos_y_grupos.sql`: administrador y grupo de cada usuario. **Correrla antes de publicar la app con
      este cambio** y antes de volver a pegar la función `usuarios`; después, marcar al administrador (ver [Usuarios](#usuarios)).
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
@@ -126,6 +127,12 @@ edición, el mapa se puede filtrar y pintar por tipo.
 **Ficha.** Al tocar un territorio aparece su ficha: número, tipo y la última vez que se trabajó
 (avisa si pasaron más de 4 meses).
 
+**Territorios personales.** En **Salidas > Territorios personales**, el encargado entrega un territorio escribiendo el
+nombre de quien lo recibe. Se guarda solo ese texto: no hay una lista de publicadores. Mientras no se devuelve, toda la
+congregación lo ve en rojo y con el nombre en el mapa, y no se puede usar en ninguna salida ni pedir como territorio extra.
+Uno que ya está en una salida que viene no se entrega hasta sacarlo de ahí. Las entregas quedan en el historial de la ficha
+(las ya devueltas las ve solo el encargado).
+
 ### Cómo llegar y lugar de encuentro
 
 En **Mis salidas**, **Cómo llegar** abre Google Maps con el recorrido hasta el lugar de encuentro (no usa clave
@@ -146,7 +153,7 @@ sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se
 
 La pantalla llega hasta la semana pasada. Las planillas más viejas se miran, se bajan y se imprimen en **Reportes**.
 
-Los lugares de encuentro recomendados y las calles de la ficha salen de
+Los lugares de encuentro recomendados salen de
 `public/datos/calles-norte-pinamar.json` (calles con nombre y esquinas de OpenStreetMap, vía Overture
 Maps, con coordenadas × 100.000), cruzado en la app con los límites guardados en Supabase.
 

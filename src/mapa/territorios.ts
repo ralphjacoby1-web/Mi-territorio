@@ -28,8 +28,8 @@ export async function cargarTerritorios(client: SupabaseClient): Promise<Territo
   return (data ?? []) as Territorio[]
 }
 
-/** Paleta para que dos territorios vecinos no queden del mismo color. */
-const COLORES = ['#f97316', '#3b82f6', '#22a35a', '#8b5cf6', '#ef4461', '#c08a0a', '#0ea5b7', '#e0489a']
+/** Paleta para que dos territorios vecinos no queden del mismo color. Sin rojo: es el de los personales. */
+const COLORES = ['#f97316', '#3b82f6', '#22a35a', '#8b5cf6', '#7a9a01', '#c08a0a', '#0ea5b7', '#e0489a']
 
 export function colorDe(numero: number): string {
   return COLORES[numero % COLORES.length]

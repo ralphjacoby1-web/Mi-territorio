@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { useNavigate } from 'react-router'
 import { Dialogo } from '../Dialogo'
@@ -20,6 +20,7 @@ import {
   type Territorio,
   type Tipo,
 } from '../mapa/territorios'
+import { cargarPersonales, personalesAbiertos, type TerritorioPersonal } from '../salidas/salidas'
 import { boton as botonDialogo, botonPeligro } from '../salidas/estilos'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; territorios: Territorio[] }
@@ -60,6 +61,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
   const control = useRef<ControlMapa>(null)
 
   const [tipos, setTipos] = useState<Tipo[]>([])
+  const [personales, setPersonales] = useState<TerritorioPersonal[]>([])
   const [pestana, setPestana] = useState<'limites' | 'tipos'>('limites')
   const [asignando, setAsignando] = useState<Asignando>(null)
   const [filtroTipo, setFiltroTipo] = useState<'todos' | 'sin' | number>('todos')
@@ -87,10 +89,19 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
     cargarTipos(auth.client)
       .then((t) => vigente && setTipos(t))
       .catch(() => {})
+    // Tampoco frenan el mapa los personales.
+    cargarPersonales(auth.client)
+      .then((p) => vigente && setPersonales(p))
+      .catch(() => {})
     return () => {
       vigente = false
     }
   }, [auth.client, alFrente])
+
+  const abiertos = useMemo(() => personalesAbiertos(personales), [personales])
+  // Al editar se ven los colores de siempre.
+  const editandoMapa = edicion.tipo !== 'nada'
+  const enRojo = useMemo(() => new Map(editandoMapa ? [] : [...abiertos].map(([n, p]) => [n, p.publicador] as const)), [abiertos, editandoMapa])
 
   const territorios = estado.tipo === 'listo' ? estado.territorios : []
   const visibles =
@@ -363,6 +374,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
             <MapaTerritorios
               territorios={visibles}
               pintarPorTipo={pintarTipos}
+              personales={enRojo}
               enfocado={enfocado}
               onElegir={elegir}
               edicion={edicion}
@@ -382,6 +394,12 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
                         {territorios.length} {territorios.length === 1 ? 'territorio' : 'territorios'}
                         {enfocado != null ? ` · viendo el ${enfocado}` : ''}
                       </p>
+                      {abiertos.size > 0 && (
+                        <p className="flex items-center gap-1.5 text-base leading-snug text-suave">
+                          <span aria-hidden="true" className="inline-block size-3.5 rounded-full bg-red-600" />
+                          {abiertos.size} {abiertos.size === 1 ? 'personal' : 'personales'}
+                        </p>
+                      )}
                     </div>
                     {botonEditar}
                   </div>
@@ -455,6 +473,7 @@ export function MapaPage({ alFrente }: { alFrente: boolean }) {
             {alFrente && fichaDe && (
               <FichaTerritorio
                 territorio={fichaDe}
+                personal={abiertos.get(fichaDe.numero)}
                 onCerrar={() => setEnfocado(null)}
                 onPlazo={(dias) =>
                   setEstado((e) =>

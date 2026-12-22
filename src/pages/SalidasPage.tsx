@@ -15,7 +15,6 @@ import {
   cargarGrupos,
   cargarLugares,
   cargarPersonales,
-  cargarPublicadores,
   cargarSalidas,
   fechaDeSalida,
   horaCorta,
@@ -24,7 +23,6 @@ import {
   type Grupo,
   type Lugar,
   type Persona,
-  type Publicador,
   type Salida,
   type TerritorioPersonal,
 } from '../salidas/salidas'
@@ -38,7 +36,6 @@ type Datos = {
   grupos: Grupo[]
   conductores: Persona[]
   personales: TerritorioPersonal[]
-  publicadores: Publicador[]
 }
 
 type Vista = { tipo: 'lista' } | { tipo: 'formulario'; salida: Salida }
@@ -63,10 +60,9 @@ export function SalidasPage() {
       cargarGrupos(auth.client),
       cargarConductores(auth.client),
       cargarPersonales(auth.client),
-      cargarPublicadores(auth.client),
     ])
-      .then(([territorios, salidas, lugares, grupos, conductores, personales, publicadores]) => {
-        if (vigente) setDatos({ territorios, salidas, lugares, grupos, conductores, personales, publicadores })
+      .then(([territorios, salidas, lugares, grupos, conductores, personales]) => {
+        if (vigente) setDatos({ territorios, salidas, lugares, grupos, conductores, personales })
       })
       .catch(() => vigente && setError(true))
     return () => {
@@ -144,9 +140,8 @@ export function SalidasPage() {
         <TerritoriosPersonales
           territorios={datos.territorios}
           personales={datos.personales}
-          publicadores={datos.publicadores}
+          sugeridos={datos.conductores.map((c) => c.nombre)}
           onCambio={recargarPersonales}
-          onPublicadorNuevo={(p) => setDatos((d) => (d ? { ...d, publicadores: [...d.publicadores, p].sort((a, b) => a.nombre.localeCompare(b.nombre)) } : d))}
         />
       )}
 

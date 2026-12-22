@@ -5,7 +5,7 @@ import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import type { Polygon } from 'geojson'
 import { COLOR_SIN_TIPO, colorDe, type Territorio } from './territorios'
 import { borrarArista, moverArista, aristaCercana } from './aristas'
-import { acomodarNumeros, crearMapa } from './crear'
+import { COLOR_PERSONAL, acomodarNumeros, crearMapa, ponerCartel } from './crear'
 
 /** Qué hace un toque sobre el territorio que se está editando. */
 export type Herramienta = 'vertices' | 'borrar-vertice' | 'mover-arista' | 'borrar-arista'
@@ -38,11 +38,14 @@ type Props = {
   className?: string
   /** Pinta cada territorio con el color de su tipo (gris si no tiene) en vez de por número. */
   pintarPorTipo?: boolean
+  /** De quién es cada territorio personal, por número: van en rojo y con el nombre. */
+  personales?: ReadonlyMap<number, string>
   /** El menú, el buscador y la ficha flotan encima: al acercar, el territorio queda en la parte libre. */
   conCosasEncima?: boolean
 }
 
 const TOLERANCIA_PX = 16
+const SIN_PERSONALES: ReadonlyMap<number, string> = new Map()
 
 /** Mapa de OpenStreetMap con los límites de los territorios y su número. */
 export function MapaTerritorios({
@@ -54,6 +57,7 @@ export function MapaTerritorios({
   control,
   className = 'h-[70vh] min-h-[420px] w-full rounded-2xl',
   pintarPorTipo = false,
+  personales = SIN_PERSONALES,
   conCosasEncima = false,
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
@@ -87,9 +91,9 @@ export function MapaTerritorios({
     const grupo = L.featureGroup()
     capas.current.clear()
     for (const t of territorios) {
-      const color = pintarPorTipo ? (t.tipo_color ?? COLOR_SIN_TIPO) : colorDe(t.numero)
-      const capa = L.polygon(anillo(t.limite), { color, weight: 2, fillColor: color, fillOpacity: 0.16 })
-      capa.bindTooltip(String(t.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
+      const color = personales.has(t.numero) ? COLOR_PERSONAL : pintarPorTipo ? (t.tipo_color ?? COLOR_SIN_TIPO) : colorDe(t.numero)
+      const capa = L.polygon(anillo(t.limite), { color, weight: 2, fillColor: color, fillOpacity: relleno(personales.has(t.numero), false) })
+      ponerCartel(capa, t.numero, personales.get(t.numero))
       capa.on('click', () => {
         const { edicion: e } = llamadas.current
         if (e.tipo === 'nada' || e.tipo === 'elegir') llamadas.current.onElegir(t.numero)
@@ -106,16 +110,16 @@ export function MapaTerritorios({
     return () => {
       grupo.remove()
     }
-  }, [territorios, pintarPorTipo])
+  }, [territorios, pintarPorTipo, personales])
 
   // Resalta y acerca el territorio elegido.
   useEffect(() => {
     const m = mapa.current
     if (!m) return
     for (const [numero, capa] of capas.current) {
-      capa.setStyle({ weight: numero === enfocado ? 5 : 2, fillOpacity: numero === enfocado ? 0.35 : 0.16 })
+      capa.setStyle({ weight: numero === enfocado ? 5 : 2, fillOpacity: relleno(personales.has(numero), numero === enfocado) })
     }
-    const acomodar = () => acomodarNumeros(m, capas.current, new Set(enfocado != null ? [enfocado] : []))
+    const acomodar = () => acomodarNumeros(m, capas.current, new Set(enfocado != null ? [enfocado] : []), personales)
     acomodar()
     m.on('zoomend', acomodar)
     const capa = enfocado != null ? capas.current.get(enfocado) : undefined
@@ -123,7 +127,7 @@ export function MapaTerritorios({
     return () => {
       m.off('zoomend', acomodar)
     }
-  }, [enfocado, territorios, pintarPorTipo])
+  }, [enfocado, territorios, pintarPorTipo, personales])
 
   // El polígono que se está editando: uno existente o el que se dibujó.
   const numeroEditado = edicion.tipo === 'editar' || edicion.tipo === 'dibujar' ? edicion.numero : null
@@ -269,7 +273,7 @@ export function MapaTerritorios({
     }
     // capaEditada depende de edicion; se vuelve a armar cuando cambia el territorio o la herramienta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numeroEditado, herramienta, territorios, edicion.tipo, dibujos, pintarPorTipo])
+  }, [numeroEditado, herramienta, territorios, edicion.tipo, dibujos, pintarPorTipo, personales])
 
   // Leaflet le agrega sus propias clases al div del mapa; si React le cambiara el className las borraría
   // (y, entre otras cosas, el fondo de calles dejaría de verse). Por eso el tamaño va en un div de afuera.
@@ -281,6 +285,11 @@ export function MapaTerritorios({
 }
 
 const OPCIONES_DIBUJO = { snappable: true, snapDistance: 15, allowSelfIntersection: false, continueDrawing: false }
+
+function relleno(personal: boolean, enfocado: boolean) {
+  if (personal) return enfocado ? 0.6 : 0.42
+  return enfocado ? 0.35 : 0.16
+}
 
 /** Lo que tapan el menú, el buscador y, si está abierta, la ficha del territorio. */
 function margenes(m: L.Map, conFicha: boolean): L.FitBoundsOptions {
