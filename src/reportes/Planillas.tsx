@@ -35,7 +35,7 @@ export function Planillas({
       <div className="flex flex-col gap-6">
         {meses.map(({ mes, semanas: lista }) => (
           <section key={mes} aria-label={`${MESES[mes - 1]} de ${anio}`}>
-            <h2 className="mb-2 text-xl font-semibold">
+            <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">
               {MESES[mes - 1]} <span className="font-normal text-suave">· {lista.length === 1 ? '1 planilla' : `${lista.length} planillas`}</span>
             </h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

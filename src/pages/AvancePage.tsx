@@ -96,7 +96,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
       </div>
 
       {(sinInternet || sinMandar > 0) && (
-        <p role="status" className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p role="status" className="mb-3 rounded-2xl bg-amber-100 px-4 py-2.5 text-lg text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {sinInternet
             ? sinMandar > 0
               ? 'Sin conexión: lo que marcás queda guardado en este celular y se manda solo cuando vuelva internet.'
@@ -112,7 +112,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
       {salida.cerrada && <p className="mb-3 text-lg">La salida está cerrada. Para cambiar las cuadras, primero reabrila.</p>}
       {!salida.cerrada && salida.fecha > hoyLocal() && <p className="mb-3 text-lg">Vas a poder marcar cuadras desde el día de la salida.</p>}
       {anteriores.map(({ territorio, faltaron }) => (
-        <p key={territorio.id} className="mb-3 rounded-xl bg-orange-100 px-3 py-2 text-lg text-orange-900 dark:bg-orange-950 dark:text-orange-200">
+        <p key={territorio.id} className="mb-3 rounded-2xl bg-orange-100 px-4 py-2.5 text-lg text-orange-900 dark:bg-orange-950 dark:text-orange-200">
           El {territorio.numero} quedó a medias el {faltaron!.fecha.split('-').reverse().slice(0, 2).join('/')}. Conviene empezar por{' '}
           {faltaron!.cuadras.size === 1 ? 'la cuadra que faltó' : `las ${faltaron!.cuadras.size} cuadras que faltaron`}, en naranja.
         </p>
@@ -162,7 +162,7 @@ function Avance({ salidaId, fecha }: { salidaId: number; fecha: string }) {
 
         <div className="flex flex-col gap-4">
           <section aria-label="Cómo va" className={`${tarjeta} contraste`}>
-            <h2 className="mb-2 text-xl font-semibold">Cómo va</h2>
+            <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">Cómo va</h2>
             {territorios.length === 0 && <p className="text-lg">Esta salida no tiene territorios en el mapa.</p>}
             <Resumen territorios={territorios} />
             {territorios.map((t) => (

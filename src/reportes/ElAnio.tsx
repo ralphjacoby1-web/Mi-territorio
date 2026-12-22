@@ -51,7 +51,7 @@ export function ElAnio({
           </BajarExcel>
         </section>
         <section aria-labelledby="los-que-esperan" className={tarjeta}>
-          <h2 id="los-que-esperan" className="mb-2 text-xl font-semibold">
+          <h2 id="los-que-esperan" className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">
             Los que más esperan
           </h2>
           {primeros.length === 0 && <p className="text-lg text-suave">Todavía no hay salidas registradas.</p>}

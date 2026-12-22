@@ -81,7 +81,7 @@ export function PanelFlotante({ titulo, acciones, children }: { titulo: string; 
       ref={panel}
       role="dialog"
       aria-label={titulo}
-      className="absolute z-[1100] w-[min(320px,calc(100vw-16px))] vidrio overflow-hidden rounded-2xl"
+      className="absolute z-[1100] w-[min(372px,calc(100vw-16px))] vidrio overflow-hidden rounded-[1.75rem]"
       style={{ left: pos?.x ?? MARGEN, top: pos?.y ?? MARGEN, visibility: pos ? 'visible' : 'hidden' }}
     >
       <div

@@ -34,7 +34,7 @@ type Props = {
 
 /** Las manzanas de la salida con sus cuadras: hechas, pendientes y las que quedaron de antes. */
 export function MapaAvance(props: Props) {
-  const { territorios, lugar, noVisitar, marcandoPunto = false, punto = null, yo = null, recorrido = null, className = 'h-[60vh] min-h-[360px] w-full rounded-2xl' } = props
+  const { territorios, lugar, noVisitar, marcandoPunto = false, punto = null, yo = null, recorrido = null, className = 'h-[60vh] min-h-[360px] w-full rounded-[1.875rem]' } = props
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const capaPuntos = useRef<L.LayerGroup | null>(null)
@@ -72,8 +72,8 @@ export function MapaAvance(props: Props) {
     const porClave = formas.current
     porClave.clear()
     for (const { territorio, manzanas } of llamadas.current.territorios) {
-      L.polygon(territorio.limite.coordinates[0].map(aLatLng), { color: '#1e3a8a', weight: 3, fill: false, interactive: false, className: 'limite-territorio' })
-        .bindTooltip(String(territorio.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
+      L.polygon(territorio.limite.coordinates[0].map(aLatLng), { color: 'var(--texto)', weight: 3, fill: false, interactive: false })
+        .bindTooltip(String(territorio.numero), { permanent: true, direction: 'center', className: 'numero-territorio numero-pildora' })
         .addTo(grupo)
       // El resto (sin forma propia) va abajo, para que las manzanas enteras se puedan tocar.
       for (const manzana of [...manzanas].sort((a, b) => Number(b.clave === 'resto') - Number(a.clave === 'resto'))) {

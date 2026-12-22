@@ -1,12 +1,15 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { Rutas } from '../App'
 import { AuthProvider } from '../auth/AuthProvider'
+import type { Territorio } from '../mapa/territorios'
+import type { Pintura } from '../mapa/vistas'
+import { sumarDias } from '../planilla/planilla'
+import { hoyLocal, type Salida } from '../salidas/salidas'
 import { conductor, encargado, supabaseFalso } from '../test/supabase-falso'
 
-// Leaflet necesita un navegador de verdad; acá alcanza con ver qué le llega al mapa.
 // Leaflet necesita un navegador de verdad; acá alcanza con ver qué le llega al mapa
 // y simular los toques del usuario.
 vi.mock('../mapa/MapaTerritorios', async () => {
@@ -19,22 +22,22 @@ vi.mock('../mapa/MapaTerritorios', async () => {
       edicion,
       onCambio,
       control,
-      pintarPorTipo,
+      pintar,
       personales,
     }: {
-      territorios: { numero: number }[]
+      territorios: Territorio[]
       enfocado: number | null
       onElegir: (n: number) => void
       edicion?: { tipo: string }
       onCambio?: () => void
       control?: React.Ref<unknown>
-      pintarPorTipo?: boolean
+      pintar: (t: Territorio) => Pintura
       personales?: ReadonlyMap<number, string>
     }) => {
       useImperativeHandle(control, () => ({ limite: () => editado, deshacerCambios: () => {} }))
       return (
         <div>
-          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'} data-por-tipo={String(!!pintarPorTipo)} data-personales={[...(personales ?? [])].join(' ')}>
+          <div data-testid="mapa" data-enfocado={enfocado ?? ''} data-edicion={edicion?.tipo ?? 'nada'} data-colores={territorios.map((t) => pintar(t).relleno).join(' ')} data-personales={[...(personales ?? [])].join(' ')}>
             {territorios.map((t) => t.numero).join(',')}
           </div>
           {territorios.map((t) => (
@@ -61,6 +64,18 @@ const territorios = [
   { id: 2, numero: 2, nombre: null, tipo: null, limite: cuadrado(-56.88) },
 ]
 
+const salidaCon = (id: number, fecha: string, numeros: number[]): Salida => ({
+  id,
+  fecha,
+  hora: '09:30:00',
+  conductor_id: 'c',
+  conductor: 'Luis Díaz',
+  lugar: null,
+  grupos: [],
+  toda_congregacion: true,
+  territorios: numeros.map((n) => ({ id: n, numero: n })),
+})
+
 function abrir(opciones: Parameters<typeof supabaseFalso>[0]) {
   const falso = supabaseFalso(opciones)
   render(
@@ -71,6 +86,12 @@ function abrir(opciones: Parameters<typeof supabaseFalso>[0]) {
     </AuthProvider>,
   )
   return falso
+}
+
+/** En el celular las vistas se abren con un botón. */
+async function verVista(user: ReturnType<typeof userEvent.setup>, nombre: string) {
+  await user.click(screen.getByRole('button', { name: 'Cambiar la vista del mapa' }))
+  await user.click(screen.getByRole('button', { name: nombre }))
 }
 
 describe('Mapa de territorios', () => {
@@ -87,7 +108,7 @@ describe('Mapa de territorios', () => {
     await user.type(await screen.findByPlaceholderText('Número de territorio'), '2')
     await user.click(screen.getByRole('button', { name: 'Ver' }))
     expect(screen.getByTestId('mapa')).toHaveAttribute('data-enfocado', '2')
-    expect(screen.getByText('2 territorios · viendo el 2')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ficha del territorio 2' })).toBeInTheDocument()
   })
 
   it('los personales van en rojo con el nombre, y la ficha dice de quién son y desde cuándo', async () => {
@@ -102,10 +123,10 @@ describe('Mapa de territorios', () => {
       ],
     })
     const user = userEvent.setup()
-    expect(await screen.findByText('1 personal')).toBeInTheDocument()
-    expect(screen.getByTestId('mapa')).toHaveAttribute('data-personales', '2,Marta Ruiz')
+    await waitFor(() => expect(screen.getByTestId('mapa')).toHaveAttribute('data-personales', '2,Marta Ruiz'))
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-colores', 'var(--territorio) var(--personal)')
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
-    expect(screen.getByText('Territorio personal de Marta Ruiz')).toBeInTheDocument()
+    expect(screen.getByText('Lo tiene Marta Ruiz')).toBeInTheDocument()
     const historial = await screen.findByRole('region', { name: 'Historial' })
     expect(await within(historial).findByText(/lo tiene ahora/)).toBeInTheDocument()
     expect(within(historial).getByText(/Luis Díaz/)).toHaveTextContent('lo devolvió el')
@@ -259,16 +280,74 @@ describe('Mapa de territorios', () => {
     await user.click(await screen.findByRole('button', { name: 'Tocar el 1' }))
     const ficha = screen.getByRole('region', { name: 'Ficha del territorio 1' })
     expect(ficha).toHaveTextContent('Casas')
-    expect(ficha).toHaveTextContent('hace 10 días')
-    expect(ficha).not.toHaveTextContent('Hace más de')
+    expect(ficha).toHaveTextContent('Hace 10 días que no se trabaja')
+    expect(ficha).not.toHaveTextContent('Pasó el plazo')
     expect(await within(ficha).findByText(/Luis Díaz/)).toHaveTextContent('Salón · Grupo 1 · sin cerrar')
 
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
     const otra = screen.getByRole('region', { name: 'Ficha del territorio 2' })
     expect(otra).toHaveTextContent('Sin tipo')
-    expect(otra).toHaveTextContent('Hace más de 4 meses que no se trabaja.')
+    expect(otra).toHaveTextContent('Hace 5 meses que no se trabaja')
+    expect(otra).toHaveTextContent('Pasó el plazo de 4 meses.')
     await user.click(screen.getByRole('button', { name: 'Cerrar la ficha' }))
     expect(screen.queryByRole('region', { name: /Ficha/ })).not.toBeInTheDocument()
+  })
+
+  it('la vista de la semana pinta los territorios que salen, y la de calor cuánto espera cada uno', async () => {
+    const hoy = hoyLocal()
+    abrir({
+      cuentas: [conductor],
+      sesionDe: conductor.email,
+      territorios: [
+        { ...territorios[0], ultima_vez: sumarDias(hoy, -10) },
+        { ...territorios[1], ultima_vez: sumarDias(hoy, -200) },
+      ],
+      salidas: [
+        salidaCon(1, hoy, [2]),
+        salidaCon(2, sumarDias(hoy, 7), [1]),
+        { ...salidaCon(3, sumarDias(hoy, -10), [1]), cerrada: true },
+        { ...salidaCon(4, sumarDias(hoy, -200), [2]), cerrada: true },
+      ],
+    })
+    const user = userEvent.setup()
+    const mapa = await screen.findByTestId('mapa')
+    expect(mapa).toHaveAttribute('data-colores', 'var(--territorio) var(--territorio)')
+
+    await verVista(user, 'Semana')
+    expect(await screen.findByText(/Sale 1 territorio en la semana del/)).toBeInTheDocument()
+    expect(mapa).toHaveAttribute('data-colores', 'var(--territorio) var(--primario)')
+    await user.click(screen.getByRole('button', { name: 'La que viene' }))
+    expect(mapa).toHaveAttribute('data-colores', 'var(--primario) var(--territorio)')
+
+    await verVista(user, 'Calor')
+    expect(await screen.findByText('1 territorio espera hace más de cuatro meses')).toBeInTheDocument()
+    expect(mapa).toHaveAttribute('data-colores', 'var(--calor-0) var(--calor-4)')
+    // Hace veinte semanas el 2 llevaba dos meses y el 1 todavía no tenía nada.
+    const fecha = screen.getByRole('slider', { name: 'Fecha' })
+    fireEvent.change(fecha, { target: { value: String(Number(fecha.getAttribute('max')) - 20) } })
+    expect(screen.getByText('Ningún territorio espera hace más de cuatro meses')).toBeInTheDocument()
+    expect(mapa).toHaveAttribute('data-colores', 'var(--territorio) var(--calor-1)')
+  })
+
+  it('desde la ficha el encargado empieza a editar ese territorio, y anota que devolvieron uno personal', async () => {
+    const falso = abrir({
+      cuentas: [encargado],
+      sesionDe: encargado.email,
+      territorios,
+      personales: [{ territorio_id: 2, numero: 2, publicador: 'Marta Ruiz', fecha_entrega: '2026-03-01', fecha_devolucion: null }],
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Tocar el 2' }))
+    await user.click(await screen.findByRole('button', { name: 'Marcar como devuelto' }))
+    const pregunta = screen.getByRole('alertdialog', { name: '¿Marta Ruiz devolvió el 2?' })
+    await user.click(within(pregunta).getByRole('button', { name: 'Sí, lo devolvió hoy' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(falso.rpc).toHaveBeenCalledWith('devolver_territorio_personal', { p_numero: 2, p_fecha: hoyLocal() })
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-personales', '')
+    expect(screen.queryByText('Lo tiene Marta Ruiz')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Editar el territorio 2' }))
+    expect(screen.getByRole('dialog', { name: 'Editando el 2' })).toBeInTheDocument()
   })
 
   it('el encargado crea un tipo y se lo asigna a los territorios tocándolos', async () => {
@@ -276,7 +355,7 @@ describe('Mapa de territorios', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Editar mapa' }))
     await user.click(screen.getByRole('tab', { name: 'Tipos' }))
-    expect(screen.getByTestId('mapa')).toHaveAttribute('data-por-tipo', 'true')
+    expect(screen.getByTestId('mapa')).toHaveAttribute('data-colores', '#9ca3af #9ca3af')
     expect(screen.getByText(/Todavía no hay tipos/)).toBeInTheDocument()
 
     await user.type(screen.getByPlaceholderText('Tipo nuevo'), 'Edificios')
@@ -300,10 +379,14 @@ describe('Mapa de territorios', () => {
     await user.click(screen.getByRole('button', { name: 'Terminar' }))
 
     // Fuera del modo edición se puede filtrar por tipo.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'Edificios')
+    await verVista(user, 'Tipos')
+    await user.click(screen.getByRole('button', { name: 'Edificios' }))
     expect(screen.getByTestId('mapa')).toHaveTextContent(/^2$/)
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'Sin tipo')
+    await user.click(screen.getByRole('button', { name: 'Sin tipo' }))
     expect(screen.getByTestId('mapa')).toHaveTextContent(/^1$/)
+    // El filtro es de esa vista: en las otras están todos.
+    await verVista(user, 'Normal')
+    expect(screen.getByTestId('mapa')).toHaveTextContent(/^1,2$/)
   })
 
   it('el encargado le cambia el nombre a un tipo y lo borra', async () => {

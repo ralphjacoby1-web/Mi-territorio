@@ -93,7 +93,7 @@ export function PedidosPage() {
       </ul>
       {respondidos.length > 0 && (
         <section aria-label="Respondidos" className="mt-8">
-          <h2 className="mb-2 text-xl font-semibold">Respondidos en las últimas dos semanas</h2>
+          <h2 className="mb-2 font-titulo text-2xl leading-tight font-medium tracking-tight">Respondidos en las últimas dos semanas</h2>
           <ul className={`${tarjeta} flex flex-col gap-2 text-lg`}>
             {respondidos.map((p) => (
               <li key={p.id}>
@@ -131,7 +131,7 @@ function TarjetaPedido({
 
   return (
     <article aria-label={`Pedido del territorio ${p.numero}`} className={tarjeta}>
-      <p className="text-xl font-semibold">
+      <p className="font-titulo text-2xl leading-tight font-medium tracking-tight">
         Territorio {p.numero} <span className="font-semibold">· {p.conductor}</span>
       </p>
       <p className="mt-1 text-lg">
@@ -140,7 +140,7 @@ function TarjetaPedido({
       </p>
       <p className="text-base text-suave">Lo pidió {cuando(p.fecha_pedido)}.</p>
       {uso && (
-        <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="mt-2 rounded-2xl bg-amber-100 px-4 py-2.5 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {textoReciente({ numero: p.numero, uso }, p.fecha)}
         </p>
       )}

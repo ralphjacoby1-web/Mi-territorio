@@ -181,7 +181,7 @@ export function PedirExtra({ salida, territorios, onAprobado }: { salida: Salida
               </button>
             </form>
             {reciente && (
-              <p role="status" className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              <p role="status" className="rounded-2xl bg-amber-100 px-4 py-2.5 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                 {textoReciente({ numero: escrito, uso: reciente }, salida.fecha)} Lo podés pedir igual.
               </p>
             )}
