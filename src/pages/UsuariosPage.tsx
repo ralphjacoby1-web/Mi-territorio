@@ -47,6 +47,8 @@ export function UsuariosPage() {
 
   if (auth.estado !== 'con-sesion') return null
   const yo = auth.perfil.id
+  const administrador = usuarios?.find((u) => u.id === yo)?.administrador ?? false
+  const agregar = administrador ? 'Agregar usuario' : 'Agregar conductor'
 
   const seccion = (titulo: string, lista: Usuario[]) =>
     lista.length > 0 && (
@@ -56,7 +58,7 @@ export function UsuariosPage() {
         </h2>
         <ul className="flex flex-col gap-3">
           {lista.map((u) => (
-            <TarjetaUsuario key={u.id} usuario={u} entraCon={entranCon[u.id]} soyYo={u.id === yo} onCambio={actualizar} onContrasena={mostrarAcceso} />
+            <TarjetaUsuario key={u.id} usuario={u} entraCon={entranCon[u.id]} soyYo={u.id === yo} administrador={administrador} onCambio={actualizar} onContrasena={mostrarAcceso} />
           ))}
         </ul>
       </section>
@@ -84,11 +86,13 @@ export function UsuariosPage() {
       {usuarios && (
         <>
           <button type="button" onClick={() => setAgregando(true)} className={`${botonPrincipal} mb-6`}>
-            Agregar usuario
+            {agregar}
           </button>
+          {!administrador && <p className="-mt-3 mb-6 text-lg text-suave">A los encargados los agrega y los cambia solo el administrador.</p>}
           {agregando && (
-            <Dialogo titulo="Agregar usuario" onCerrar={() => setAgregando(false)}>
+            <Dialogo titulo={agregar} onCerrar={() => setAgregando(false)}>
               <FormularioUsuario
+                administrador={administrador}
                 usados={Object.values(entranCon)}
                 onCancelar={() => setAgregando(false)}
                 onCreado={async (a) => {

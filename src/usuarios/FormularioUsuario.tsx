@@ -11,12 +11,14 @@ import { crearUsuario, generarContrasena, sugerirUsuario } from './usuarios'
 type Props = {
   /** Los nombres de usuario que ya existen, para no sugerir uno repetido. */
   usados: string[]
+  /** Solo el administrador puede crear encargados. */
+  administrador: boolean
   onCreado: (acceso: Acceso) => Promise<void>
   onCancelar: () => void
 }
 
 /** Alta de un usuario. El nombre de usuario se arma solo con el nombre, y se puede cambiar. */
-export function FormularioUsuario({ usados, onCreado, onCancelar }: Props) {
+export function FormularioUsuario({ usados, administrador, onCreado, onCancelar }: Props) {
   const { client } = useAuth()
   const [nombre, setNombre] = useState('')
   const [escrito, setEscrito] = useState<string | null>(null)
@@ -40,7 +42,7 @@ export function FormularioUsuario({ usados, onCreado, onCancelar }: Props) {
   }
 
   return (
-    <form onSubmit={(e) => void crear(e)} aria-label="Agregar usuario" className="flex flex-col gap-4">
+    <form onSubmit={(e) => void crear(e)} aria-label={administrador ? 'Agregar usuario' : 'Agregar conductor'} className="flex flex-col gap-4">
       <label className={etiqueta}>
         Nombre y apellido
         <input required maxLength={120} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
@@ -60,7 +62,7 @@ export function FormularioUsuario({ usados, onCreado, onCancelar }: Props) {
           className={campo}
         />
       </label>
-      <SelectorRol valor={rol} onCambio={setRol} />
+      {administrador && <SelectorRol valor={rol} onCambio={setRol} />}
       <CampoContrasena valor={contrasena} onCambio={setContrasena} />
       {error && (
         <p role="alert" className="text-lg text-red-700 dark:text-red-400">
@@ -69,7 +71,7 @@ export function FormularioUsuario({ usados, onCreado, onCancelar }: Props) {
       )}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={ocupado} className={botonPrincipal}>
-          {ocupado ? 'Creando…' : 'Crear usuario'}
+          {ocupado ? 'Creando…' : administrador ? 'Crear usuario' : 'Crear conductor'}
         </button>
         <button type="button" disabled={ocupado} onClick={onCancelar} className={boton}>
           Cancelar

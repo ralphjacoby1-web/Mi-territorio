@@ -51,7 +51,7 @@ export function supabaseFalso({
   lugares?: Lugar[]
   grupos?: { id: number; nombre: string }[]
   /** Los usuarios de la congregación (activos si no se aclara). */
-  conductores?: { id: string; nombre: string; rol: string; activo?: boolean }[]
+  conductores?: { id: string; nombre: string; rol: string; activo?: boolean; administrador?: boolean; grupo_id?: number | null }[]
   personales?: TerritorioPersonal[]
   publicadores?: { id: number; nombre: string }[]
   /** Lo que devuelve salidas_fijas_lista. */
@@ -74,7 +74,7 @@ export function supabaseFalso({
   /** false: la Edge Function "usuarios" todavía no se publicó. */
   funcionUsuarios?: boolean
 } = {}) {
-  const listaUsuarios = conductores.map((c) => ({ activo: true, ...c }))
+  const listaUsuarios = conductores.map((c) => ({ activo: true, administrador: false, grupo_id: null as number | null, ...c }))
   const usuariosDeAcceso = { ...entranCon }
   const listaAvance = avance.map((x) => ({ ...x }))
   const listaNoVisitar = [...noVisitar]
@@ -112,7 +112,7 @@ export function supabaseFalso({
 
   const from = vi.fn((tabla: string) => {
     if (tabla === 'tipos_territorio') return tablaTipos()
-    if (tabla === 'grupos') return tablaSimple(listaGrupos)
+    if (tabla === 'grupos') return tablaGrupos()
     if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
     if (tabla === 'salidas') return { ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]), update: cambiarLugar }
     if (tabla === 'pedidos_extra') return tablaSimple(listaPedidos)
@@ -220,6 +220,30 @@ export function supabaseFalso({
         eq: async (_columna: string, id: number) => {
           listaSemanas.splice(0, listaSemanas.length, ...listaSemanas.filter((s) => s.id !== id))
           listaSalidas.splice(0, listaSalidas.length, ...listaSalidas.filter((s) => s.semana_id !== id))
+          return { error: null }
+        },
+      }),
+    }
+  }
+
+  /** grupos: además se les cambia el nombre, y no se borran si ya tienen salidas. */
+  function tablaGrupos() {
+    const simple = tablaSimple(listaGrupos)
+    return {
+      ...simple,
+      update: ({ nombre }: { nombre: string }) => ({
+        eq: async (_columna: string, id: number) => {
+          if (listaGrupos.some((g) => g.nombre === nombre && g.id !== id)) return { error: { code: '23505', message: 'duplicate key' } }
+          const i = listaGrupos.findIndex((g) => g.id === id)
+          listaGrupos[i] = { id, nombre }
+          return { error: null }
+        },
+      }),
+      delete: () => ({
+        eq: async (_columna: string, id: number) => {
+          if (listaSalidas.some((s) => s.grupos.some((g) => g.id === id))) return { error: { code: '23503', message: 'Este grupo está en salidas.' } }
+          listaGrupos.splice(0, listaGrupos.length, ...listaGrupos.filter((g) => g.id !== id))
+          for (const u of listaUsuarios) if (u.grupo_id === id) u.grupo_id = null
           return { error: null }
         },
       }),
@@ -462,7 +486,7 @@ export function supabaseFalso({
       return { data: null, error: new FunctionsHttpError(respuesta) }
     }
     const id = `u-${proximoId++}`
-    listaUsuarios.push({ id, nombre: body.nombre, rol: body.rol, activo: true })
+    listaUsuarios.push({ id, nombre: body.nombre, rol: body.rol, activo: true, administrador: false, grupo_id: null })
     usuariosDeAcceso[id] = body.usuario
     return { data: { id, usuario: body.usuario }, error: null }
   })

@@ -3,7 +3,8 @@
 // no hay que copiarla en ningún lado.
 //
 // Se llama con la sesión de quien está usando la app y solo le responde a un encargado activo,
-// siempre sobre los usuarios de su propia congregación:
+// siempre sobre los usuarios de su propia congregación. El encargado maneja a los conductores;
+// crear encargados y cambiarles la contraseña es solo del administrador:
 //   { accion: 'lista' }                                    con qué usuario entra cada uno
 //   { accion: 'crear', nombre, usuario, rol, contrasena }  da de alta un usuario
 //   { accion: 'contrasena', id, contrasena }               le pone una contraseña nueva
@@ -43,11 +44,12 @@ async function encargadoQueLlama(admin: SupabaseClient, req: Request) {
   const token = req.headers.get('Authorization')?.replace(/^Bearer /i, '')
   const { data } = token ? await admin.auth.getUser(token) : { data: { user: null } }
   if (!data.user) throw new Problema('Tu sesión venció. Volvé a entrar.', 401)
-  const { data: fila, error } = await admin.from('usuarios').select('congregacion_id, rol, activo').eq('id', data.user.id).maybeSingle()
+  const { data: fila, error } = await admin.from('usuarios').select('congregacion_id, rol, activo, administrador').eq('id', data.user.id).maybeSingle()
   if (error) throw error
   if (!fila?.activo || fila.rol !== 'encargado') throw new Problema('Los usuarios los maneja el encargado de territorios.', 403)
-  return { congregacion: fila.congregacion_id as number }
+  return { id: data.user.id, congregacion: fila.congregacion_id as number, administrador: fila.administrador === true }
 }
+type Quien = Awaited<ReturnType<typeof encargadoQueLlama>>
 
 function texto(valor: unknown): string {
   return typeof valor === 'string' ? valor : ''
@@ -66,7 +68,7 @@ function errorDeAuth(error: { code?: string }): unknown {
   return error.code === 'weak_password' ? new Problema('Supabase no acepta esa contraseña porque es muy fácil. Probá con otra más larga.') : error
 }
 
-async function crear(admin: SupabaseClient, congregacion: number, datos: Record<string, unknown>) {
+async function crear(admin: SupabaseClient, { congregacion, administrador }: Quien, datos: Record<string, unknown>) {
   const nombre = texto(datos.nombre).trim()
   const usuario = texto(datos.usuario).trim().toLowerCase()
   if (!nombre) throw new Problema('Escribí el nombre.')
@@ -75,6 +77,7 @@ async function crear(admin: SupabaseClient, congregacion: number, datos: Record<
     throw new Problema('El usuario solo puede tener letras sin acento, números, punto, guion y guion bajo.')
   }
   if (datos.rol !== 'encargado' && datos.rol !== 'conductor') throw new Problema('Elegí si es encargado o conductor.')
+  if (datos.rol === 'encargado' && !administrador) throw new Problema('Solo el administrador puede crear encargados.', 403)
   const password = validarContrasena(datos.contrasena)
   const repetido = new Problema(`Ya existe el usuario "${usuario}". Elegí otro.`, 409)
 
@@ -95,18 +98,22 @@ async function crear(admin: SupabaseClient, congregacion: number, datos: Record<
   return { id: data.user.id, usuario }
 }
 
-async function cambiarContrasena(admin: SupabaseClient, congregacion: number, datos: Record<string, unknown>) {
+async function cambiarContrasena(admin: SupabaseClient, quien: Quien, datos: Record<string, unknown>) {
   const password = validarContrasena(datos.contrasena)
   const id = texto(datos.id)
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Problema('Ese usuario ya no existe.', 404)
   const { data: fila, error } = await admin
     .from('usuarios')
-    .select('id, usuario')
+    .select('id, usuario, rol')
     .eq('id', id)
-    .eq('congregacion_id', congregacion)
+    .eq('congregacion_id', quien.congregacion)
     .maybeSingle()
   if (error) throw error
   if (!fila) throw new Problema('Ese usuario ya no existe.', 404)
+  // Con la contraseña de otro encargado (o del administrador) entraría como él.
+  if (fila.rol !== 'conductor' && id.toLowerCase() !== quien.id && !quien.administrador) {
+    throw new Problema('La contraseña de un encargado la cambia solo el administrador.', 403)
+  }
   const { error: errorAuth } = await admin.auth.admin.updateUserById(id, { password })
   if (errorAuth) throw errorDeAuth(errorAuth)
   return { id, usuario: fila.usuario }
@@ -125,11 +132,11 @@ async function atender(req: Request): Promise<Response> {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, claveSecreta(), {
       auth: { persistSession: false, autoRefreshToken: false },
     })
-    const { congregacion } = await encargadoQueLlama(admin, req)
+    const quien = await encargadoQueLlama(admin, req)
     const datos = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>
-    if (datos.accion === 'lista') return responder(await lista(admin, congregacion))
-    if (datos.accion === 'crear') return responder(await crear(admin, congregacion, datos))
-    if (datos.accion === 'contrasena') return responder(await cambiarContrasena(admin, congregacion, datos))
+    if (datos.accion === 'lista') return responder(await lista(admin, quien.congregacion))
+    if (datos.accion === 'crear') return responder(await crear(admin, quien, datos))
+    if (datos.accion === 'contrasena') return responder(await cambiarContrasena(admin, quien, datos))
     throw new Problema('Pedido no válido.')
   } catch (err) {
     if (err instanceof Problema) return responder({ error: err.message }, err.estado)

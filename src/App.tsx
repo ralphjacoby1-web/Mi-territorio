@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { MENU } from './menu'
 import { AvisosPage } from './pages/AvisosPage'
+import { CongregacionPage } from './pages/CongregacionPage'
 import { AvancePage } from './pages/AvancePage'
 import { FaltaConfigurar } from './pages/FaltaConfigurar'
 import { LoginPage } from './pages/LoginPage'
@@ -23,6 +24,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/avisos': <AvisosPage />,
   '/pedidos': <PedidosPage />,
   '/mis-salidas': <MisSalidasPage />,
+  '/congregacion': <CongregacionPage />,
   '/usuarios': <UsuariosPage />,
 }
 
