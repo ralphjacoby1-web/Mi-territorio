@@ -1,7 +1,7 @@
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Rutas } from '../App'
 import { AuthProvider } from '../auth/AuthProvider'
 import type { SalidaFija } from '../planilla/planilla'
@@ -47,6 +47,7 @@ function abrir(opciones: Parameters<typeof supabaseFalso>[0] = {}, ruta = '/plan
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 16, 12) })
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => ({
@@ -56,7 +57,27 @@ beforeEach(() => {
   )
 })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('Planilla', () => {
+  it('llega hasta la semana pasada: las más viejas se abren en Reportes', async () => {
+    const user = userEvent.setup()
+    abrir({ semanas: [{ id: 1, lunes: '2026-12-07' }, { id: 2, lunes: '2026-11-30' }], salidas: [{ ...salida, fecha: '2026-12-07' }] })
+    await user.click(await screen.findByRole('button', { name: 'Semana anterior' }))
+    expect(await screen.findByRole('table', { name: /DEL 7 AL 13 DE DICIEMBRE/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Semana anterior' })).toBeDisabled()
+  })
+
+  it('la dirección de una semana vieja lleva a su planilla en Reportes', async () => {
+    abrir({ semanas: [{ id: 2, lunes: '2026-11-30' }], salidas: [{ ...salida, id: 80, fecha: '2026-11-30', semana_id: 2 }] }, '/planilla?semana=2026-12-02')
+    const ventana = await screen.findByRole('dialog', { name: 'Semana del 30 de noviembre al 6 de diciembre' })
+    expect(await within(ventana).findByRole('table')).toBeInTheDocument()
+    expect(within(ventana).getByRole('button', { name: 'Bajar JPG' })).toBeInTheDocument()
+    expect(within(ventana).queryByRole('link', { name: 'Abrir en Planilla' })).not.toBeInTheDocument()
+  })
+
   it('no deja crear la semana hasta que están todas las salidas, y después la planilla se llena sola', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir()

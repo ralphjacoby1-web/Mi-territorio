@@ -40,6 +40,8 @@ pnpm lint
    - `20270102000000_bandeja_avisos.sql`: bandeja de avisos, plazo por territorio y la revisión diaria (activa `pg_cron`).
    - `20270103000000_seguridad.sql`: revisión de permisos. **Correrla después de publicar la app con este cambio**: la versión anterior no puede entrar una vez corrida.
    - `20270104000000_territorios_personales.sql`: los territorios personales guardan solo un nombre (sin lista de publicadores) y quedan bloqueados para las salidas. **Correrla después de publicar la app con este cambio.**
+   - `20270106000000_permisos_y_grupos.sql`: administrador y grupo de cada usuario. **Correrla antes de publicar la app con
+     este cambio** y antes de volver a pegar la función `usuarios`; después, marcar al administrador (ver [Usuarios](#usuarios)).
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -62,9 +64,19 @@ congregación, y siempre queda al menos un encargado activo por congregación.
 
 ### Usuarios
 
-En **Usuarios**, el encargado agrega a los conductores y a otros encargados, les cambia la contraseña, corrige el nombre
-o el rol y los desactiva. No se borran: así queda su historial, y se pueden volver a activar. Al crear uno, la app
+En **Usuarios**, el encargado agrega a los conductores, les cambia la contraseña, corrige el nombre y los desactiva. A los
+encargados los maneja solo el **administrador**: los crea, les cambia el rol o la contraseña y los desactiva. Lo controlan
+la base y la función, no solo la pantalla. No se borran: así queda su historial, y se pueden volver a activar. Al crear uno, la app
 muestra el mensaje para pasarle, porque la contraseña no se puede volver a ver.
+
+El administrador es un encargado con la marca `administrador`, que se pone una sola vez en el **SQL Editor** de Supabase:
+
+```sql
+update public.usuarios set rol = 'encargado', administrador = true where usuario = 'TU-USUARIO';
+```
+
+En **Congregación** están los grupos y a cuál pertenece cada uno. Un grupo que ya tuvo salidas no se borra, para no
+perder ese dato del historial, pero se le puede cambiar el nombre.
 
 Crear usuarios y cambiar contraseñas necesita la clave secreta, que no puede llegar al navegador. Por eso lo hace una
 Edge Function, `supabase/functions/usuarios/index.ts`, que recibe la clave sola de Supabase y le responde nada más que a
@@ -139,6 +151,8 @@ completa entera (conductor, grupos, territorios y lugar de cada salida) y se gua
 una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
 sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
 
+La pantalla llega hasta la semana pasada. Las planillas más viejas se miran, se bajan y se imprimen en **Reportes**.
+
 Los lugares de encuentro recomendados salen de
 `public/datos/calles-norte-pinamar.json` (calles con nombre y esquinas de OpenStreetMap, vía Overture
 Maps, con coordenadas × 100.000), cruzado en la app con los límites guardados en Supabase.
@@ -153,6 +167,16 @@ territorios y figura "sin cerrar". Una salida cerrada no se cambia ni se borra; 
 Al asignar, la app avisa si el territorio tiene otra salida (hecha o programada) a menos de 14 días en la
 misma franja (mañana hasta las 13, o tarde) o a menos de 7 en la otra. Recomienda tres del mismo tipo que
 hace más que no se trabajan y pide confirmar al guardar. No bloquea.
+
+### Reportes
+
+Solo para el encargado, con un selector de año:
+
+- **El año:** cuántos territorios se trabajaron, los que más esperan y un mapa por mes, donde cada territorio tiene
+  un color más fuerte cuanto más hace que no se trabaja. **Descargar el informe** baja un Excel con una fila por territorio.
+- **Historial:** una tabla con cada territorio trabajado (con la misma regla que la ficha) y otra con los territorios
+  personales. La de salidas se filtra tocando los gráficos por mes, conductor y grupo, o con las listas, y se baja en Excel.
+- **Planillas:** todas las semanas armadas, ordenadas por mes.
 
 ### Territorio extra
 

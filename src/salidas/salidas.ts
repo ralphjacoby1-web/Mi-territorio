@@ -25,6 +25,9 @@ export type Salida = {
   cerrada?: boolean
 }
 
+/** Si lleva territorios: las de por teléfono no, y por eso no se cierran. */
+export const llevaTerritorios = (s: Salida) => !s.por_telefono && s.territorios.length > 0
+
 export type DatosSalida = {
   id: number | null
   fecha: string
@@ -138,6 +141,18 @@ export async function crearGrupo(client: SupabaseClient, nombre: string): Promis
     throw error
   }
   return data as Grupo
+}
+
+export async function cambiarNombreGrupo(client: SupabaseClient, id: number, nombre: string): Promise<void> {
+  const { error } = await client.from('grupos').update({ nombre: nombre.trim() }).eq('id', id)
+  if (error?.code === '23505') throw new Error(`Ya hay un grupo que se llama "${nombre.trim()}".`)
+  if (error) throw error
+}
+
+/** Si el grupo ya se usó en alguna salida, la base no lo deja borrar y lo explica. */
+export async function borrarGrupo(client: SupabaseClient, id: number): Promise<void> {
+  const { error } = await client.from('grupos').delete().eq('id', id)
+  if (error) throw error
 }
 
 /** Los que pueden conducir una salida: los usuarios activos de la congregación. */

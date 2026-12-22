@@ -34,6 +34,12 @@
   --vidrio-borde: rgb(0 0 0 / 0.12);
   --vidrio-elegido: rgb(0 0 0 / 0.1);
   --ventana: rgb(226 226 226 / 0.8);
+  /* Cuánto hace que no se trabaja un territorio, del más reciente al que más espera. */
+  --calor-0: #e8ab70;
+  --calor-1: #d98539;
+  --calor-2: #ba621d;
+  --calor-3: #91450d;
+  --calor-4: #632b05;
   /* Lo que ocupa el menú flotante, para que nada quede tapado. */
   --menu-abajo: 76px;
   --menu-costado: 0px;
@@ -52,6 +58,11 @@
   --vidrio-borde: rgb(255 255 255 / 0.16);
   --vidrio-elegido: rgb(255 255 255 / 0.17);
   --ventana: rgb(42 42 42 / 0.8);
+  --calor-0: #6b3a14;
+  --calor-1: #944f1b;
+  --calor-2: #c06a22;
+  --calor-3: #e8923f;
+  --calor-4: #ffc685;
 }
 @media (min-width: 768px) and (min-height: 560px) {
   :root {

@@ -58,6 +58,11 @@ export function lunesDe(fecha: string): string {
   return sumarDias(fecha, 1 - diaDe(fecha))
 }
 
+/** La pantalla Planilla llega hasta la semana pasada; las más viejas se miran en Reportes. */
+export function primerLunes(hoy: string): string {
+  return sumarDias(lunesDe(hoy), -7)
+}
+
 /** "14 al 20 de diciembre" o "28 de diciembre al 3 de enero". */
 export function rangoSemana(lunes: string): string {
   const domingo = sumarDias(lunes, 6)

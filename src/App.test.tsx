@@ -56,7 +56,8 @@ describe('Mi territorio: login y menú', () => {
   it('cada pantalla se abre como ventana encima del mapa y al cerrarla queda el mapa', async () => {
     const user = userEvent.setup()
     abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client)
-    await user.click(await screen.findByRole('link', { name: 'Usuarios' }))
+    await user.click(await screen.findByRole('button', { name: 'Expandir el menú' }))
+    await user.click(screen.getByRole('link', { name: 'Usuarios' }))
     expect(screen.getByRole('dialog', { name: 'Usuarios' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
 
@@ -77,8 +78,11 @@ describe('Mi territorio: login y menú', () => {
   it('el encargado ve el menú del encargado', async () => {
     abrir(supabaseFalso({ cuentas: [encargado], sesionDe: encargado.email }).client)
     const menu = await screen.findByRole('navigation', { name: 'Menú principal' })
-    expect(menu).toHaveTextContent('Usuarios')
     expect(menu).toHaveTextContent('Planilla')
+    // En la barra del celular no entran todas: Reportes, Congregación y Usuarios están al expandir.
+    expect(menu).not.toHaveTextContent('Reportes')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Expandir el menú' }))
+    expect(screen.getByRole('navigation', { name: 'Menú principal' })).toHaveTextContent('ReportesCongregaciónUsuarios')
     expect(menu).not.toHaveTextContent('Mis salidas')
   })
 

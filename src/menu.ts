@@ -5,6 +5,8 @@ export type OpcionMenu = {
   titulo: string
   /** Para el menú del celular. */
   corto: string
+  /** En el celular va solo en el menú expandido: en la barra no entran todas. */
+  soloExpandido?: boolean
 }
 
 const MAPA: OpcionMenu = { ruta: '/', titulo: 'Mapa de territorios', corto: 'Mapa' }
@@ -17,7 +19,9 @@ export const MENU: Record<Rol, OpcionMenu[]> = {
     { ruta: '/planilla', titulo: 'Planilla', corto: 'Planilla' },
     { ruta: '/pedidos', titulo: 'Pedidos de territorio extra', corto: 'Pedidos' },
     { ruta: '/avisos', titulo: 'Avisos', corto: 'Avisos' },
-    { ruta: '/usuarios', titulo: 'Usuarios', corto: 'Usuarios' },
+    { ruta: '/reportes', titulo: 'Reportes', corto: 'Reportes', soloExpandido: true },
+    { ruta: '/congregacion', titulo: 'Congregación', corto: 'Congregación', soloExpandido: true },
+    { ruta: '/usuarios', titulo: 'Usuarios', corto: 'Usuarios', soloExpandido: true },
   ],
   conductor: [MAPA, { ruta: '/mis-salidas', titulo: 'Mis salidas', corto: 'Mis salidas' }],
 }

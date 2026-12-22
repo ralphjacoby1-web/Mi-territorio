@@ -58,7 +58,7 @@ export function MenuFlotante({ perfil }: { perfil: Perfil }) {
 type Datos = { perfil: Perfil; pathname: string; pendientes: number; compu: boolean }
 
 function Plegado({ perfil, pathname, pendientes, compu, onExpandir }: Datos & { onExpandir: () => void }) {
-  const opciones = MENU[perfil.rol]
+  const opciones = MENU[perfil.rol].filter((o) => compu || !o.soloExpandido)
   const conNombre = !compu && opciones.length <= MAXIMO_CON_NOMBRE
   const botonExpandir = (
     <button type="button" aria-label="Expandir el menú" aria-expanded={false} onClick={onExpandir} className={compu ? redondo : `vidrio pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full ${foco}`}>
