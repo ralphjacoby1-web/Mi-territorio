@@ -3,13 +3,11 @@ import { useAuth } from '../auth/auth-context'
 import type { Territorio } from '../mapa/territorios'
 import { MapaSalida } from './MapaSalida'
 import {
-  crearPublicador,
   diasEntre,
   devolverPersonal,
   entregarPersonal,
   hoyLocal,
   textoDeError,
-  type Publicador,
   type TerritorioPersonal,
 } from './salidas'
 import { boton, botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
@@ -17,38 +15,37 @@ import { boton, botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
 type Props = {
   territorios: Territorio[]
   personales: TerritorioPersonal[]
-  publicadores: Publicador[]
+  /** Nombres para completar más rápido: los conductores. Se puede escribir cualquier otro. */
+  sugeridos: string[]
   onCambio: () => Promise<void>
-  onPublicadorNuevo: (p: Publicador) => void
 }
 
-/** Territorios entregados a un publicador en forma personal: entregar, ver quién los tiene y marcar la devolución. */
-export function TerritoriosPersonales({ territorios, personales, publicadores, onCambio, onPublicadorNuevo }: Props) {
+/** Territorios personales, con el nombre de quien los tiene: entregar, ver quién los tiene y marcar la devolución. */
+export function TerritoriosPersonales({ territorios, personales, sugeridos, onCambio }: Props) {
   const auth = useAuth()
   const [numero, setNumero] = useState('')
-  const [publicadorId, setPublicadorId] = useState('')
+  const [nombre, setNombre] = useState('')
   const [fecha, setFecha] = useState(hoyLocal())
-  const [nuevo, setNuevo] = useState('')
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [devolviendo, setDevolviendo] = useState<number | null>(null)
 
   const abiertos = personales.filter((p) => !p.fecha_devolucion)
   const hoy = hoyLocal()
+  const nombres = [...new Set([...sugeridos, ...abiertos.map((p) => p.publicador)])].sort((a, b) => a.localeCompare(b))
 
   async function entregar(e: FormEvent) {
     e.preventDefault()
     const n = Number(numero)
     if (!territorios.some((t) => t.numero === n)) return setMensaje({ ok: false, texto: 'Elegí el territorio: tocalo en el mapa o escribí el número.' })
-    if (!publicadorId) return setMensaje({ ok: false, texto: 'Elegí a quién se lo entregás.' })
+    if (!nombre.trim()) return setMensaje({ ok: false, texto: 'Escribí el nombre de quien lo recibe.' })
     setOcupado(true)
     try {
-      await entregarPersonal(auth.client, n, Number(publicadorId), fecha)
-      const quien = publicadores.find((p) => p.id === Number(publicadorId))?.nombre
+      await entregarPersonal(auth.client, n, nombre, fecha)
       await onCambio()
-      setMensaje({ ok: true, texto: `Se entregó el territorio ${n} a ${quien}.` })
+      setMensaje({ ok: true, texto: `Se entregó el territorio ${n} a ${nombre.trim()}.` })
       setNumero('')
-      setPublicadorId('')
+      setNombre('')
     } catch (err) {
       setMensaje({ ok: false, texto: textoDeError(err) })
     } finally {
@@ -70,17 +67,6 @@ export function TerritoriosPersonales({ territorios, personales, publicadores, o
     }
   }
 
-  async function agregarPublicador() {
-    try {
-      const p = await crearPublicador(auth.client, nuevo)
-      onPublicadorNuevo(p)
-      setPublicadorId(String(p.id))
-      setNuevo('')
-    } catch (err) {
-      setMensaje({ ok: false, texto: textoDeError(err) })
-    }
-  }
-
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
       <div className="flex flex-col gap-5">
@@ -97,25 +83,22 @@ export function TerritoriosPersonales({ territorios, personales, publicadores, o
             />
           </label>
           <label className={etiqueta}>
-            Publicador
-            <select value={publicadorId} onChange={(e) => setPublicadorId(e.target.value)} className={campo}>
-              <option value="">Elegí a quién</option>
-              {publicadores.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
+            A nombre de
+            <input
+              list="nombres-personales"
+              autoComplete="off"
+              maxLength={120}
+              placeholder="Nombre y apellido"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              className={campo}
+            />
           </label>
-          <div className="flex gap-2">
-            <label className="sr-only" htmlFor="publicador-nuevo">
-              Nombre del publicador nuevo
-            </label>
-            <input id="publicador-nuevo" placeholder="Publicador nuevo" value={nuevo} onChange={(e) => setNuevo(e.target.value)} className={campo} />
-            <button type="button" onClick={() => void agregarPublicador()} disabled={!nuevo.trim()} className={boton}>
-              Agregar
-            </button>
-          </div>
+          <datalist id="nombres-personales">
+            {nombres.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
           <label className={etiqueta}>
             Fecha de entrega
             <input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} className={campo} />
@@ -168,11 +151,11 @@ export function TerritoriosPersonales({ territorios, personales, publicadores, o
         </section>
       </div>
       <div className="lg:sticky lg:top-4 lg:self-start">
-        <p className="mb-2 text-lg font-medium">Tocá un territorio para elegirlo. Los naranjas ya están entregados.</p>
+        <p className="mb-2 text-lg font-medium">Tocá un territorio para elegirlo. Los rojos ya son de alguien.</p>
         <MapaSalida
           territorios={territorios}
           seleccionados={Number(numero) ? [Number(numero)] : []}
-          ocupados={abiertos.map((p) => p.numero)}
+          personales={abiertos}
           onTocarTerritorio={(n) => setNumero(String(n))}
         />
       </div>

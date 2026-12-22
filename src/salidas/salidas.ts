@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 export type Lugar = { id: number; nombre: string; direccion: string | null; lat: number | null; lng: number | null }
 export type Grupo = { id: number; nombre: string }
 export type Persona = { id: string; nombre: string; rol: 'encargado' | 'conductor' }
-export type Publicador = { id: number; nombre: string }
 
 export type Salida = {
   id: number
@@ -40,7 +39,7 @@ export type DatosSalida = {
 export type TerritorioPersonal = {
   territorio_id: number
   numero: number
-  publicador_id: number
+  /** El nombre de quien lo tiene. Es solo un texto: no hay una lista de publicadores. */
   publicador: string
   fecha_entrega: string
   fecha_devolucion: string | null
@@ -148,35 +147,30 @@ export async function cargarConductores(client: SupabaseClient): Promise<Persona
   return (data ?? []) as Persona[]
 }
 
-export async function cargarPublicadores(client: SupabaseClient): Promise<Publicador[]> {
-  const { data, error } = await client.from('publicadores').select('id, nombre').order('nombre')
-  if (error) throw error
-  return (data ?? []) as Publicador[]
-}
-
-export async function crearPublicador(client: SupabaseClient, nombre: string): Promise<Publicador> {
-  const { data, error } = await client.from('publicadores').insert({ nombre: nombre.trim() }).select('id, nombre').single()
-  if (error) {
-    if (error.code === '23514') throw new Error('Escribí el nombre del publicador.')
-    throw error
-  }
-  return data as Publicador
-}
-
+/** Los que están entregados ahora los ve toda la congregación; los devueltos, solo el encargado. */
 export async function cargarPersonales(client: SupabaseClient, conDevueltos = false): Promise<TerritorioPersonal[]> {
   const { data, error } = await client.rpc('territorios_personales', { p_con_devueltos: conDevueltos })
   if (error) throw error
   return (data ?? []) as TerritorioPersonal[]
 }
 
-export async function entregarPersonal(client: SupabaseClient, numero: number, publicadorId: number, fecha: string): Promise<void> {
-  const { error } = await client.rpc('entregar_territorio_personal', { p_numero: numero, p_publicador: publicadorId, p_fecha: fecha })
+export async function entregarPersonal(client: SupabaseClient, numero: number, nombre: string, fecha: string): Promise<void> {
+  const { error } = await client.rpc('entregar_territorio_personal', { p_numero: numero, p_nombre: nombre.trim(), p_fecha: fecha })
   if (error) throw error
 }
 
 export async function devolverPersonal(client: SupabaseClient, numero: number, fecha: string): Promise<void> {
   const { error } = await client.rpc('devolver_territorio_personal', { p_numero: numero, p_fecha: fecha })
   if (error) throw error
+}
+
+/** Los que tiene alguien ahora, por número. */
+export function personalesAbiertos(personales: TerritorioPersonal[]): Map<number, TerritorioPersonal> {
+  return new Map(personales.filter((p) => !p.fecha_devolucion).map((p) => [p.numero, p]))
+}
+
+export function textoBloqueado(p: TerritorioPersonal): string {
+  return `El ${p.numero} es el territorio personal de ${p.publicador}: está bloqueado para las salidas.`
 }
 
 /** El mensaje de un error de la base, para mostrarlo tal cual (las funciones ya los escriben en castellano). */

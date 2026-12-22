@@ -46,37 +46,6 @@ const metrosLng = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180)
 
 /** Hasta esta distancia del límite, una calle cuenta como borde (el límite va por el eje de la calle). */
 const MARGEN_BORDE = 12
-/** Menos metros que estos no alcanzan para nombrar la calle: es solo un cruce. */
-const MINIMO_DENTRO = 40
-const MINIMO_BORDE = 45
-const PASO = 8
-
-/** Las calles que rodean un territorio y las que tiene adentro. */
-export function callesDeTerritorio(limite: Polygon, { tramos }: Calles): { borde: string[]; dentro: string[] } {
-  const zona = prepararZona(limite)
-  const metros = new Map<string, { borde: number; dentro: number }>()
-  for (const { nombre, puntos } of tramos) {
-    const enMetros = puntos.map(zona.aMetros)
-    if (!zona.cerca(enMetros, MARGEN_BORDE)) continue
-    const suma = metros.get(nombre) ?? { borde: 0, dentro: 0 }
-    for (let i = 1; i < enMetros.length; i++) {
-      const [p, q] = [enMetros[i - 1], enMetros[i]]
-      const largo = Math.hypot(q[0] - p[0], q[1] - p[1])
-      const pasos = Math.max(1, Math.ceil(largo / PASO))
-      for (let k = 0; k < pasos; k++) {
-        const f = (k + 0.5) / pasos
-        const punto: Punto = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]
-        if (zona.distanciaAlLimite(punto) <= MARGEN_BORDE) suma.borde += largo / pasos
-        else if (zona.contiene(punto)) suma.dentro += largo / pasos
-      }
-    }
-    metros.set(nombre, suma)
-  }
-  const nombres = [...metros].sort(([a], [b]) => a.localeCompare(b, 'es'))
-  const dentro = nombres.filter(([, m]) => m.dentro > MINIMO_DENTRO).map(([n]) => n)
-  const borde = nombres.filter(([n, m]) => m.borde > MINIMO_BORDE && !dentro.includes(n)).map(([n]) => n)
-  return { borde, dentro }
-}
 
 /**
  * Esquinas recomendadas para encontrarse: las que están en los territorios elegidos (o a menos de

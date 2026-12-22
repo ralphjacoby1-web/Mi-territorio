@@ -68,7 +68,6 @@ select pruebas.falla($$select guardar_salida(null, current_date, '09:00', '00000
 select pruebas.ok(guardar_lugar_encuentro(null, 'Plaza', null, -37.11, -56.86) > 0, 'el conductor puede marcar un lugar nuevo');
 select pruebas.falla(format($$select guardar_lugar_encuentro(%s, 'Otro nombre', null, -37.1, -56.85)$$,
   (select id from lugares_encuentro_mapa() where nombre = 'Casa de los Gómez')), 'el conductor no cambia un lugar que ya existe');
-select pruebas.ok(pruebas.cuenta('select * from territorios_personales()') = 0, 'el conductor no ve los territorios personales');
 
 -- Otra congregación no ve la salida.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
@@ -77,21 +76,52 @@ select pruebas.ok(not exists (select 1 from salidas_lista(null) where id = curre
 
 -- Territorios personales.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a8', false);
-insert into publicadores (nombre) values ('Marta Ruiz'), ('Luis Díaz');
-select entregar_territorio_personal(30, (select id from publicadores where nombre = 'Marta Ruiz'), current_date - 10);
+select entregar_territorio_personal(30, ' Marta Ruiz ', current_date - 10);
 select pruebas.ok(
   (select publicador = 'Marta Ruiz' and fecha_entrega = current_date - 10 from territorios_personales() where numero = 30),
   'el encargado entrega un territorio a un publicador con fecha de entrega');
-select pruebas.falla(format('select entregar_territorio_personal(30, %s)', (select id from publicadores where nombre = 'Luis Díaz')),
+select pruebas.falla($$select entregar_territorio_personal(30, 'Luis Díaz')$$,
   'un territorio entregado no se entrega a otro hasta que se devuelve');
 select devolver_territorio_personal(30);
 select pruebas.ok(pruebas.cuenta('select * from territorios_personales() where numero = 30') = 0
   and pruebas.cuenta('select * from territorios_personales(true) where numero = 30 and fecha_devolucion = current_date') = 1,
   'al devolverlo queda en el historial con la fecha de devolución');
-select entregar_territorio_personal(30, (select id from publicadores where nombre = 'Luis Díaz'));
+select entregar_territorio_personal(30, 'Luis Díaz');
 select pruebas.ok((select publicador = 'Luis Díaz' from territorios_personales() where numero = 30), 'devuelto, se puede entregar a otro');
+select pruebas.falla($$select entregar_territorio_personal(31, '  ')$$, 'la entrega necesita un nombre');
+
+-- Personal y en una salida, las dos cosas no.
+select pruebas.falla($$select guardar_salida(null, current_date + 5, '09:30', '00000000-0000-0000-0000-0000000000a9', null, null,
+  array(select t.id from territorios t where t.numero = 30 and t.congregacion_id = mi_congregacion()))$$, 'un territorio personal no entra en una salida');
+select pruebas.ok(not exists (select 1 from salidas_lista() where fecha = current_date + 5 and hora = '09:30'), 'y la salida no queda a medio guardar');
+select set_config('pruebas.con_personal', guardar_salida(null, current_date + 5, '09:30', '00000000-0000-0000-0000-0000000000a9', null, null,
+  array(select t.id from territorios t where t.numero = 33 and t.congregacion_id = mi_congregacion()))::text, false);
+select pruebas.falla($$select entregar_territorio_personal(33, 'Luis Díaz')$$, 'uno que está en una salida que viene no se entrega');
+delete from salidas where id = current_setting('pruebas.con_personal')::int;
+select entregar_territorio_personal(33, 'Luis Díaz');
+select devolver_territorio_personal(33);
+select set_config('pruebas.con_personal', guardar_salida(null, current_date + 5, '09:30', '00000000-0000-0000-0000-0000000000a9', null, null,
+  array(select t.id from territorios t where t.numero = 33 and t.congregacion_id = mi_congregacion()))::text, false);
+select pruebas.ok(current_setting('pruebas.con_personal')::int > 0, 'devuelto, vuelve a entrar en las salidas');
+delete from salidas where id = current_setting('pruebas.con_personal')::int;
+-- Una salida ya hecha no se rompe si después el territorio pasa a ser personal.
+select set_config('pruebas.con_personal', guardar_salida(null, current_date - 5, '09:30', '00000000-0000-0000-0000-0000000000a9', null, null,
+  array(select t.id from territorios t where t.numero = 34 and t.congregacion_id = mi_congregacion()))::text, false);
+select entregar_territorio_personal(34, 'Luis Díaz');
+select pruebas.ok(guardar_salida(current_setting('pruebas.con_personal')::int, current_date - 5, '10:00', '00000000-0000-0000-0000-0000000000a9', null, null,
+  array(select t.id from territorios t where t.numero = 34 and t.congregacion_id = mi_congregacion())) > 0, 'una salida vieja se puede volver a guardar');
+delete from salidas where id = current_setting('pruebas.con_personal')::int;
+select devolver_territorio_personal(34);
+
+-- Quién los ve.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
+select pruebas.ok((select array_agg(numero || ' ' || publicador) = array['30 Luis Díaz'] from territorios_personales(true)),
+  'el conductor ve de quién es cada territorio personal, pero no los que ya se devolvieron');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
+select pruebas.ok(not exists (select 1 from territorios_personales() where publicador = 'Luis Díaz'), 'otra congregación no');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a8', false);
 select pruebas.falla('select devolver_territorio_personal(31)', 'no se devuelve un territorio que no está entregado');
-select pruebas.falla('select entregar_territorio_personal(9999, 1)', 'avisa si el territorio no existe');
+select pruebas.falla($$select entregar_territorio_personal(9999, 'Luis Díaz')$$, 'avisa si el territorio no existe');
 
 -- Borrar la salida se lleva sus grupos y territorios.
 select pruebas.ok(pruebas.filas(format('delete from salidas where id = %s', current_setting('pruebas.salida'))) = 1,

@@ -18,10 +18,9 @@ select guardar_salida(null, current_date - 120, '09:30', '00000000-0000-0000-000
 select guardar_salida(null, current_date - 121, '09:30', '00000000-0000-0000-0000-0000000000a9', null, null, array(select id from np_av where numero in (81, 82, 83)));
 select set_config('pruebas.futura', guardar_salida(null, current_date + 2, '09:30', '00000000-0000-0000-0000-0000000000a9', null, null,
   array(select id from np_av where numero = 82))::text, false);
-insert into publicadores (nombre) values ('Marta Avisos');
-select entregar_territorio_personal(83, (select id from publicadores where nombre = 'Marta Avisos'), (current_date - interval '2 months')::date);
-select entregar_territorio_personal(84, (select id from publicadores where nombre = 'Marta Avisos'), (current_date - interval '3 months')::date);
-select entregar_territorio_personal(85, (select id from publicadores where nombre = 'Marta Avisos'), (current_date - interval '2 months')::date + 1);
+select entregar_territorio_personal(83, 'Marta Avisos', (current_date - interval '2 months')::date);
+select entregar_territorio_personal(84, 'Marta Avisos', (current_date - interval '3 months')::date);
+select entregar_territorio_personal(85, 'Marta Avisos', (current_date - interval '2 months')::date + 1);
 
 select pruebas.revisar(0);
 select pruebas.ok((select array_agg(numero order by numero) = array[81] from avisos_lista() where tipo = 'sin_trabajar'),

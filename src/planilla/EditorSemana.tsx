@@ -11,6 +11,8 @@ import {
   cargarSalidas,
   fechaDeSalida,
   guardarLugar,
+  personalesAbiertos,
+  textoBloqueado,
   textoDeError,
   type Grupo,
   type Lugar,
@@ -400,6 +402,11 @@ function EditorFila({
   const [error, setError] = useState('')
   const [abierta, setAbierta] = useState(!fila.toda && fila.grupos.length === 0)
 
+  // Los que ya estaban en la salida guardada se quedan: pueden ser de antes de la entrega.
+  const [deAntes] = useState(fila.territorios)
+  const abiertos = personalesAbiertos(personales)
+  const bloqueado = (n: number) => abiertos.has(n) && !deAntes.includes(n)
+  const bloqueados = leerNumeros(texto).filter(bloqueado)
   const inexistentes = leerNumeros(texto).filter((n) => !territorios.some((t) => t.numero === n))
   const clave = fila.territorios.join('-')
   const recomendadas = useMemo(() => {
@@ -413,7 +420,7 @@ function EditorFila({
 
   const avisos = fila.territorios.flatMap((n) => {
     const lista: string[] = []
-    const p = personales.find((x) => x.numero === n && !x.fecha_devolucion)
+    const p = abiertos.get(n)
     if (p) lista.push(`El ${n} lo tiene ${p.publicador} en forma personal.`)
     return lista
   })
@@ -486,7 +493,7 @@ function EditorFila({
                 placeholder="Ej.: 4-5"
                 onChange={(e) => {
                   setTexto(e.target.value)
-                  onCambiar({ territorios: leerNumeros(e.target.value).filter((n) => territorios.some((t) => t.numero === n)) })
+                  onCambiar({ territorios: leerNumeros(e.target.value).filter((n) => territorios.some((t) => t.numero === n) && !bloqueado(n)) })
                 }}
                 className={campo}
               />
@@ -533,6 +540,7 @@ function EditorFila({
               <MapaSalida
                 territorios={territorios}
                 seleccionados={fila.territorios}
+                personales={personales}
                 lugares={lugares}
                 lugarElegido={fila.lugarId}
                 onElegirLugar={(id) => {
@@ -566,6 +574,13 @@ function EditorFila({
           )}
         </>
       )}
+      {!fila.telefono && bloqueados.length > 0 && (
+        <ul role="alert" className="rounded-xl bg-red-100 px-3 py-2 text-base text-red-900 dark:bg-red-950 dark:text-red-200">
+          {bloqueados.map((n) => (
+            <li key={n}>{textoBloqueado(abiertos.get(n)!)}</li>
+          ))}
+        </ul>
+      )}
       {!fila.telefono && (inexistentes.length > 0 || avisos.length > 0) && (
         <ul className="rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {inexistentes.map((n) => (
@@ -583,7 +598,7 @@ function EditorFila({
           hora={fila.hora}
           territorios={territorios}
           usos={usos}
-          excluidos={[...fila.territorios, ...personales.filter((p) => !p.fecha_devolucion).map((p) => p.numero)]}
+          excluidos={[...fila.territorios, ...abiertos.keys()]}
           onReemplazar={(n, por) => {
             const nuevos = fila.territorios.map((x) => (x === n ? por : x))
             setTexto(nuevos.join('-'))

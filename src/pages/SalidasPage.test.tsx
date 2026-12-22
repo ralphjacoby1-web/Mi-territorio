@@ -13,6 +13,7 @@ vi.mock('../salidas/MapaSalida', () => ({
     territorios,
     seleccionados,
     ocupados = [],
+    personales = [],
     onTocarTerritorio,
     marcandoPunto,
     onMarcarPunto,
@@ -21,13 +22,14 @@ vi.mock('../salidas/MapaSalida', () => ({
     territorios: { numero: number }[]
     seleccionados: number[]
     ocupados?: number[]
+    personales?: { numero: number }[]
     onTocarTerritorio?: (n: number) => void
     marcandoPunto?: boolean
     onMarcarPunto?: (lat: number, lng: number) => void
     lugarElegido?: number | null
   }) => (
     <div>
-      <div data-testid="mapa-salida" data-elegidos={seleccionados.join(',')} data-ocupados={ocupados.join(',')} data-lugar={lugarElegido ?? ''} />
+      <div data-testid="mapa-salida" data-elegidos={seleccionados.join(',')} data-ocupados={ocupados.join(',')} data-personales={personales.map((p) => p.numero).join(',')} data-lugar={lugarElegido ?? ''} />
       {onTocarTerritorio &&
         territorios.map((t) => (
           <button key={t.numero} type="button" onClick={() => onTocarTerritorio(t.numero)}>
@@ -135,19 +137,28 @@ describe('Salidas (encargado)', () => {
     expect(rpc).not.toHaveBeenCalledWith('guardar_salida', expect.anything())
   })
 
-  it('avisa si un territorio ya está en otra salida ese día o entregado en forma personal', async () => {
+  it('avisa si un territorio ya está en otra salida ese día, y no deja elegir uno personal', async () => {
     const user = userEvent.setup()
     abrir('/salidas', {
       cuentas: [encargado],
       sesionDe: encargado.email,
       salidas: [salidaDeLuis],
-      personales: [{ territorio_id: 20, numero: 2, publicador_id: 1, publicador: 'Marta', fecha_entrega: hoy, fecha_devolucion: null }],
+      personales: [{ territorio_id: 20, numero: 2, publicador: 'Marta', fecha_entrega: hoy, fecha_devolucion: null }],
     })
     await user.click(await screen.findByRole('button', { name: 'Una salida suelta' }))
     await user.click(screen.getByRole('button', { name: 'Tocar el 3' }))
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
     expect(screen.getByText('El 3 ya está en la salida de las 09:30 de Luis Díaz.')).toBeInTheDocument()
-    expect(screen.getByText('El 2 lo tiene Marta en forma personal.')).toBeInTheDocument()
+    const bloqueado = 'El 2 es el territorio personal de Marta: está bloqueado para las salidas.'
+    expect(screen.getByRole('alert')).toHaveTextContent(bloqueado)
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-elegidos', '3')
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-personales', '2')
+    await user.click(screen.getByRole('button', { name: 'Sacar el territorio 3' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Número de territorio'), '2')
+    await user.click(screen.getByRole('button', { name: 'Sumar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(bloqueado)
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-elegidos', '')
   })
 
   it('cambia una salida: saca un territorio y suma otro por número', async () => {
@@ -219,15 +230,15 @@ describe('Salidas (encargado)', () => {
 
   it('entrega un territorio personal tocándolo en el mapa y después lo marca devuelto', async () => {
     const user = userEvent.setup()
-    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email, publicadores: [{ id: 5, nombre: 'Marta Ruiz' }] })
+    const { rpc } = abrir('/salidas', { cuentas: [encargado], sesionDe: encargado.email })
     await user.click(await screen.findByRole('tab', { name: 'Territorios personales' }))
     await user.click(screen.getByRole('button', { name: 'Tocar el 2' }))
-    await user.selectOptions(screen.getByLabelText('Publicador'), '5')
+    await user.type(screen.getByLabelText('A nombre de'), ' Marta Ruiz ')
     await user.click(screen.getByRole('button', { name: 'Entregar' }))
-    expect(rpc).toHaveBeenCalledWith('entregar_territorio_personal', { p_numero: 2, p_publicador: 5, p_fecha: hoy })
+    expect(rpc).toHaveBeenCalledWith('entregar_territorio_personal', { p_numero: 2, p_nombre: 'Marta Ruiz', p_fecha: hoy })
     expect(await screen.findByText('Se entregó el territorio 2 a Marta Ruiz.')).toBeInTheDocument()
     expect(screen.getByText('Territorio 2 · Marta Ruiz')).toBeInTheDocument()
-    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-ocupados', '2')
+    expect(screen.getByTestId('mapa-salida')).toHaveAttribute('data-personales', '2')
 
     await user.click(screen.getByRole('button', { name: 'Marcar devuelto' }))
     await user.click(screen.getByRole('button', { name: 'Sí, lo devolvió hoy' }))

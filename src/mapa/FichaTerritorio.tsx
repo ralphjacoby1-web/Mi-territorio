@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { PlazoTerritorio } from '../avisos/PlazoTerritorio'
-import { calleCorta, callesDeTerritorio, cargarCalles, type Calles } from '../calles/calles'
 import { HistorialTerritorio } from '../historial/HistorialTerritorio'
+import type { TerritorioPersonal } from '../salidas/salidas'
 import { COLOR_SIN_TIPO, diasDesde, type Territorio } from './territorios'
 
 /** Ficha que aparece al tocar un territorio: número, tipo y la última vez que se trabajó. */
 export function FichaTerritorio({
   territorio,
+  personal,
   onCerrar,
   onPlazo,
 }: {
   territorio: Territorio
+  /** Quién lo tiene, si es un territorio personal. */
+  personal?: TerritorioPersonal
   onCerrar: () => void
   /** El encargado cambió después de cuántos días avisa. */
   onPlazo: (dias: number) => void
@@ -20,19 +22,6 @@ export function FichaTerritorio({
   const plazo = territorio.plazo_aviso_dias ?? 120
   const dias = territorio.ultima_vez ? diasDesde(territorio.ultima_vez) : null
   const haceMucho = dias == null || dias > plazo
-  const [mapaCalles, setMapaCalles] = useState<Calles | null>(null)
-  useEffect(() => {
-    let vigente = true
-    // Si no se pueden cargar, la ficha sale sin las calles.
-    cargarCalles().then(
-      (c) => vigente && setMapaCalles(c),
-      () => {},
-    )
-    return () => {
-      vigente = false
-    }
-  }, [])
-  const calles = useMemo(() => (mapaCalles ? callesDeTerritorio(territorio.limite, mapaCalles) : null), [mapaCalles, territorio.limite])
 
   return (
     <section
@@ -56,6 +45,12 @@ export function FichaTerritorio({
         </button>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-3">
+        {personal && (
+          <div className="mb-2 rounded-3xl bg-red-600 px-4 py-3 text-white">
+            <p className="text-lg leading-snug font-semibold">Territorio personal de {personal.publicador}</p>
+            <p className="text-base leading-snug">Desde el {fechaLarga(personal.fecha_entrega)}. No se usa en las salidas.</p>
+          </div>
+        )}
         <div className="rounded-3xl bg-tarjeta p-4">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-lg">
             <dt className="text-suave">Tipo</dt>
@@ -69,18 +64,6 @@ export function FichaTerritorio({
             </dd>
             <dt className="text-suave">Última vez</dt>
             <dd>{territorio.ultima_vez ? `${fechaLarga(territorio.ultima_vez)} (${haceCuanto(dias!)})` : 'Todavía no hay salidas registradas'}</dd>
-            {calles && calles.borde.length > 0 && (
-              <>
-                <dt className="text-suave">Entre</dt>
-                <dd>{calles.borde.map(calleCorta).join(', ')}</dd>
-              </>
-            )}
-            {calles && calles.dentro.length > 0 && (
-              <>
-                <dt className="text-suave">Adentro</dt>
-                <dd>{calles.dentro.map(calleCorta).join(', ')}</dd>
-              </>
-            )}
           </dl>
           {territorio.ultima_vez && haceMucho && (
             <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-base text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -92,7 +75,7 @@ export function FichaTerritorio({
               <PlazoTerritorio territorioId={territorio.id} dias={plazo} onCambio={onPlazo} />
             </div>
           )}
-          <HistorialTerritorio key={territorio.id} territorioId={territorio.id} />
+          <HistorialTerritorio key={`${territorio.id}-${personal?.fecha_entrega ?? ''}`} territorioId={territorio.id} />
         </div>
       </div>
     </section>

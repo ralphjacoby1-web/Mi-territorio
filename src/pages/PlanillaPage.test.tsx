@@ -82,6 +82,18 @@ describe('Planilla', () => {
     expect(within(tabla).getByRole('row', { name: 'Miércoles 19:30 Zoom Juan Pérez Cong Teléfono' })).toBeInTheDocument()
   })
 
+  it('un territorio personal no entra en la semana', async () => {
+    const user = userEvent.setup()
+    abrir({ personales: [{ territorio_id: 50, numero: 5, publicador: 'Marta Ruiz', fecha_entrega: '2026-12-01', fecha_devolucion: null }] })
+    const lunes = await screen.findByRole('article')
+    await user.type(within(lunes).getByLabelText('Territorios'), '5')
+    expect(within(lunes).getByRole('alert')).toHaveTextContent('El 5 es el territorio personal de Marta Ruiz: está bloqueado para las salidas.')
+    expect(within(lunes).getByText(/^Falta: .*territorio/)).toBeInTheDocument()
+    await user.clear(within(lunes).getByLabelText('Territorios'))
+    await user.type(within(lunes).getByLabelText('Territorios'), '4')
+    expect(within(lunes).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('la primera vez se cargan los horarios ahí mismo, día por día', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir({ fijas: [] })

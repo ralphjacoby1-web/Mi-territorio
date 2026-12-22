@@ -1,6 +1,6 @@
 import type { Polygon } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import { callesDeTerritorio, esquinasRecomendadas, leerCalles } from './calles'
+import { esquinasRecomendadas, leerCalles } from './calles'
 
 // Dos manzanas de unos 100 m, una al lado de la otra (coordenadas × 100.000).
 //   Norte ───────────
@@ -28,13 +28,6 @@ const calles = leerCalles({
 const caja = (a: number, b: number): Polygon => ({
   type: 'Polygon',
   coordinates: [[[a, y0], [b, y0], [b, y1], [a, y1], [a, y0]].map(([x, y]) => [x / 1e5, y / 1e5])],
-})
-
-describe('calles de un territorio', () => {
-  it('separa las del borde de las de adentro y no trae las que solo se cruzan', () => {
-    expect(callesDeTerritorio(caja(x0, x2), calles)).toEqual({ borde: ['Avenida Sur', 'Este', 'Norte', 'Oeste'], dentro: ['Medio'] })
-    expect(callesDeTerritorio(caja(x0, x1), calles)).toEqual({ borde: ['Avenida Sur', 'Medio', 'Norte', 'Oeste'], dentro: [] })
-  })
 })
 
 describe('esquinas recomendadas', () => {

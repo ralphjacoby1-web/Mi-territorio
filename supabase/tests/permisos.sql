@@ -73,9 +73,8 @@ insert into salidas (id, fecha, hora, conductor_id, lugar_encuentro_id) values
   (3, '2026-12-26', '09:30', '00000000-0000-0000-0000-0000000000e2', 3);
 insert into salida_grupos values (1, 1), (2, 1), (3, 2);
 insert into salida_territorios values (1, 1), (2, 2), (3, 3);
-insert into publicadores (id, congregacion_id, nombre) values (1, 1, 'Publicador'), (2, 2, 'Publicador Norte');
 select setval('grupos_id_seq', 10), setval('lugares_encuentro_id_seq', 10), setval('territorios_id_seq', 10),
-       setval('salidas_id_seq', 10), setval('publicadores_id_seq', 10), setval('congregaciones_id_seq', 10), setval('tipos_territorio_id_seq', 10);
+       setval('salidas_id_seq', 10), setval('congregaciones_id_seq', 10), setval('tipos_territorio_id_seq', 10);
 
 -- ===========================================================================
 -- Conductor Uno
@@ -89,8 +88,7 @@ select pruebas.ok(pruebas.cuenta('select * from territorios') = 2, 'conductor ve
 select pruebas.ok(pruebas.cuenta('select * from cuadras') = 2, 'conductor ve las cuadras de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from salidas') = 2, 'conductor ve las salidas de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from tipos_territorio') = 2, 'cada uno ve solo los tipos de su congregación');
-select pruebas.ok(pruebas.cuenta('select * from publicadores') = 0, 'conductor no ve publicadores');
-select pruebas.ok(pruebas.cuenta('select * from asignaciones_personales') = 0, 'conductor no ve asignaciones personales');
+select pruebas.falla($$insert into asignaciones_personales (territorio_id, nombre) values (2, 'Yo')$$, 'conductor no se queda con un territorio');
 
 select pruebas.ok(pruebas.filas($$update usuarios set nombre = 'Conductor 1' where id = '00000000-0000-0000-0000-0000000000c1'$$) = 1, 'conductor cambia su nombre');
 select pruebas.falla($$update usuarios set rol = 'encargado' where id = '00000000-0000-0000-0000-0000000000c1'$$, 'conductor no se pasa a encargado');
@@ -140,7 +138,6 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1
 
 select pruebas.ok(pruebas.cuenta($$select * from notificaciones where tipo = 'cambio_lugar'$$) = 1, 'el cambio de lugar le avisa al encargado');
 select pruebas.ok(pruebas.cuenta($$select * from notificaciones where tipo = 'pedido_extra'$$) = 1, 'el pedido extra le avisa al encargado');
-select pruebas.ok(pruebas.cuenta('select * from publicadores') = 1, 'encargado ve los publicadores de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from pedidos_extra') = 1, 'encargado ve los pedidos de su congregación');
 select pruebas.ok(pruebas.cuenta('select * from salidas') = 2, 'encargado no ve salidas de otra congregación');
 
@@ -167,8 +164,10 @@ select pruebas.falla($$insert into territorios (congregacion_id, numero) values 
 select pruebas.falla('delete from territorios where id = 1', 'no se borra un territorio con historial');
 select pruebas.ok(pruebas.filas('delete from territorios where numero = 99') = 1, 'se borra un territorio sin historial');
 
-select pruebas.ok(pruebas.filas($$insert into asignaciones_personales (territorio_id, publicador_id) values (2, 1)$$) = 1, 'encargado entrega un territorio personal');
-select pruebas.falla($$insert into asignaciones_personales (territorio_id, publicador_id) values (2, 2)$$, 'encargado no usa publicadores de otra congregación');
+insert into territorios (congregacion_id, numero) values (1, 98);
+select pruebas.ok(pruebas.filas($$insert into asignaciones_personales (territorio_id, nombre) select id, 'Publicador' from territorios where numero = 98$$) = 1, 'encargado entrega un territorio personal');
+select pruebas.falla($$insert into asignaciones_personales (territorio_id, nombre) values (3, 'Publicador')$$, 'encargado no entrega territorios de otra congregación');
+select pruebas.falla($$insert into asignaciones_personales (territorio_id, nombre) values (1, ' ')$$, 'una entrega siempre lleva nombre');
 
 select pruebas.ok(pruebas.filas($$update congregaciones set ciudad = 'Pinamar'$$) = 1, 'encargado edita nombre y ciudad de su congregación');
 select pruebas.falla('update congregaciones set id = 5', 'encargado no cambia el id de la congregación');

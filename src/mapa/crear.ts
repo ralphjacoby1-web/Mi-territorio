@@ -46,28 +46,49 @@ export function crearMapa(contenedor: HTMLElement, zoom: L.ControlPosition): { m
 /** Si un punto está en la parte del mapa que se puede ver. */
 export const estaEnElMapa = (lat: number, lng: number) => HASTA.contains([lat, lng])
 
+/** El rojo de los territorios personales. Ningún otro territorio se pinta así. */
+export const COLOR_PERSONAL = '#dc2626'
+
+/** El cartel de un territorio: su número y, si es personal, el nombre de quien lo tiene. */
+export function ponerCartel(capa: L.Polygon, numero: number, personal?: string) {
+  const texto = document.createElement('span')
+  texto.textContent = String(numero)
+  if (personal) {
+    const nombre = document.createElement('span')
+    nombre.className = 'nombre-personal'
+    nombre.textContent = personal
+    texto.append(nombre)
+  }
+  capa.unbindTooltip()
+  capa.bindTooltip(texto, { permanent: true, direction: 'center', className: `numero-territorio ${personal ? 'numero-personal' : ''}` })
+}
+
 /**
  * Muestra los números que entran sin pisarse: al alejar quedan algunos y al acercar aparecen todos.
- * Los destacados tienen prioridad.
+ * Los destacados tienen prioridad, y después los personales, que llevan el nombre abajo.
  */
-export function acomodarNumeros(mapa: L.Map, capas: Map<number, L.Polygon>, destacados: ReadonlySet<number>) {
+export function acomodarNumeros(mapa: L.Map, capas: Map<number, L.Polygon>, destacados: ReadonlySet<number>, personales: ReadonlyMap<number, string> = new Map()) {
   const zoom = mapa.getZoom()
   const contenedor = mapa.getContainer()
   contenedor.classList.toggle('numeros-chicos', zoom < 14.5)
   contenedor.classList.toggle('numeros-grandes', zoom >= 16.5)
   const [alto, digito, relleno] = zoom < 14.5 ? [17, 6.5, 9] : zoom < 16.5 ? [23, 8, 15] : [29, 9.5, 19]
-  const puestos: { x: number; y: number; ancho: number }[] = []
-  const orden = [...capas].sort(([a], [b]) => Number(destacados.has(b)) - Number(destacados.has(a)) || a - b)
+  const anchoNombre = zoom < 14.5 ? 76 : zoom < 16.5 ? 130 : Infinity
+  const puestos: { x: number; y: number; ancho: number; alto: number }[] = []
+  const prioridad = (n: number) => (destacados.has(n) ? 2 : personales.has(n) ? 1 : 0)
+  const orden = [...capas].sort(([a], [b]) => prioridad(b) - prioridad(a) || a - b)
   for (const [numero, capa] of orden) {
     const cartel = capa.getTooltip()
     const elemento = cartel?.getElement()
     const lugar = cartel?.getLatLng()
     if (!elemento || !lugar) continue
     const { x, y } = mapa.project(lugar, zoom)
-    const ancho = String(numero).length * digito + relleno
-    const pisa = puestos.some((p) => Math.abs(p.y - y) < alto && Math.abs(p.x - x) < (p.ancho + ancho) / 2)
+    const nombre = personales.get(numero)
+    const ancho = Math.max(String(numero).length * digito, Math.min((nombre?.length ?? 0) * digito * 0.8, anchoNombre)) + relleno
+    const suAlto = nombre ? alto * 1.8 : alto
+    const pisa = puestos.some((p) => Math.abs(p.y - y) < (p.alto + suAlto) / 2 && Math.abs(p.x - x) < (p.ancho + ancho) / 2)
     elemento.classList.toggle('numero-destacado', destacados.has(numero))
     elemento.classList.toggle('numero-oculto', pisa)
-    if (!pisa) puestos.push({ x, y, ancho })
+    if (!pisa) puestos.push({ x, y, ancho, alto: suAlto })
   }
 }

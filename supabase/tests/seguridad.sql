@@ -105,10 +105,11 @@ reset role;
 select set_config('request.jwt.claim.sub', '', false);
 update usuarios set activo = true where id = '00000000-0000-0000-0000-0000000000a9';
 
--- e1 es el encargado de Centro; el publicador 2 es de otra congregación.
+-- e1 es el encargado de Centro.
+select set_config('pruebas.ajeno', (select min(t.id)::text from territorios t join congregaciones c on c.id = t.congregacion_id where c.nombre = 'Norte Pinamar'), false);
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
-select pruebas.falla('update asignaciones_personales set publicador_id = 2', 'un territorio personal no pasa a un publicador de otra congregación');
+select pruebas.falla(format('update asignaciones_personales set territorio_id = %s', current_setting('pruebas.ajeno')), 'una entrega no pasa a un territorio de otra congregación');
 reset role;
 delete from salidas where id in (9001, 9002);
 

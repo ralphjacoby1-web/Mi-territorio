@@ -25,7 +25,6 @@ export function supabaseFalso({
   grupos = [],
   conductores = [],
   personales = [],
-  publicadores = [],
   fijas = [],
   semanas = [],
   historial = {},
@@ -53,7 +52,6 @@ export function supabaseFalso({
   /** Los usuarios de la congregación (activos si no se aclara). */
   conductores?: { id: string; nombre: string; rol: string; activo?: boolean }[]
   personales?: TerritorioPersonal[]
-  publicadores?: { id: number; nombre: string }[]
   /** Lo que devuelve salidas_fijas_lista. */
   fijas?: SalidaFija[]
   /** Las semanas ya armadas. */
@@ -87,7 +85,6 @@ export function supabaseFalso({
   const listaGrupos = [...grupos]
   const listaTerritorios = [...territorios]
   const listaPersonales = [...personales]
-  const listaPublicadores = [...publicadores]
   let proximoId = 500
   const listaTipos = [...tipos]
   let proximoTipo = 100
@@ -113,7 +110,6 @@ export function supabaseFalso({
   const from = vi.fn((tabla: string) => {
     if (tabla === 'tipos_territorio') return tablaTipos()
     if (tabla === 'grupos') return tablaSimple(listaGrupos)
-    if (tabla === 'publicadores') return tablaSimple(listaPublicadores)
     if (tabla === 'salidas') return { ...tablaSimple(listaSalidas as unknown as { id: number; nombre: string }[]), update: cambiarLugar }
     if (tabla === 'pedidos_extra') return tablaSimple(listaPedidos)
     if (tabla === 'salidas_fijas') return tablaSimple(listaFijas)
@@ -422,12 +418,10 @@ export function supabaseFalso({
       if (listaPersonales.some((p) => p.numero === a.p_numero && !p.fecha_devolucion))
         return { data: null, error: { code: '23505', message: `El territorio ${a.p_numero} ya lo tiene otro publicador.` } }
       const t = (territorios as { id: number; numero: number }[]).find((x) => x.numero === a.p_numero)
-      const p = listaPublicadores.find((x) => x.id === a.p_publicador)
       listaPersonales.push({
         territorio_id: t?.id ?? 0,
         numero: a.p_numero as number,
-        publicador_id: p?.id ?? 0,
-        publicador: p?.nombre ?? '',
+        publicador: a.p_nombre as string,
         fecha_entrega: a.p_fecha as string,
         fecha_devolucion: null,
       })

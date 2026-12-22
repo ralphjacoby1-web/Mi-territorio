@@ -183,6 +183,28 @@ body {
   background: #fff;
   color: #161616;
 }
+.leaflet-tooltip.numero-territorio.numero-personal {
+  border-radius: 12px;
+  background: #dc2626;
+  color: #fff;
+  text-align: center;
+}
+.nombre-personal {
+  display: block;
+  margin-top: -3px;
+  max-width: 130px;
+  overflow: hidden;
+  font-size: 0.85em;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+/* Los anchos también están en acomodarNumeros. De cerca, el nombre va entero. */
+.numeros-chicos .nombre-personal {
+  max-width: 76px;
+}
+.numeros-grandes .nombre-personal {
+  max-width: none;
+}
 .leaflet-tooltip.numero-territorio.numero-oculto {
   visibility: hidden;
 }
