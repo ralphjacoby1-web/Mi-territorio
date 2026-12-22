@@ -284,7 +284,7 @@ function PlanillaArmada({
           La planilla no se puede sacar todavía: hay salidas incompletas.
         </p>
         <button type="button" onClick={onCambiar} className={`${botonGrande} compu:max-w-xs`}>
-          Cambiar la semana
+          Cambiar o borrar salidas
         </button>
         <Lista>
           {incompletas.map(({ s, falta }) => (
@@ -305,7 +305,7 @@ function PlanillaArmada({
       <VistaPlanilla lunes={lunes} salidas={salidas} grupos={grupos} />
       <Lista className="mt-4 max-w-md">
         <RenglonAccion icono="lapiz" onClick={onCambiar}>
-          Cambiar la semana
+          Cambiar o borrar salidas
         </RenglonAccion>
         <RenglonAccion icono="borrar" peligro onClick={() => setBorrando(true)}>
           Borrar la semana

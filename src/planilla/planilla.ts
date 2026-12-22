@@ -35,6 +35,8 @@ export type FilaSemana = {
   territorios: number[]
   /** Lo que completó la app y nadie cambió todavía. */
   propuesto?: Propuesto[]
+  /** Esta semana no se hace: al guardar se saca. El horario fijo queda. */
+  sacada?: boolean
 }
 
 export type Propuesto = 'conductorId' | 'territorios' | 'lugarId'
@@ -209,8 +211,8 @@ export function filasNuevas(fijas: SalidaFija[], lunes: string, usuarioId: strin
     if (!guardada) return nueva
     if (guardada.base === JSON.stringify(nueva)) return guardada.fila
     // El horario fijo cambió después: manda el nuevo, pero no se pierde lo demás.
-    const { conductorId, lugarId, lugarNuevo, territorios, propuesto } = guardada.fila
-    return { ...nueva, conductorId, lugarId, lugarNuevo, territorios, propuesto }
+    const { conductorId, lugarId, lugarNuevo, territorios, propuesto, sacada } = guardada.fila
+    return { ...nueva, conductorId, lugarId, lugarNuevo, territorios, propuesto, sacada }
   })
 }
 
@@ -282,6 +284,7 @@ export async function guardarSemana(
     p_salidas: filas.map((f) => ({
       fija_id: f.fijaId,
       salida_id: f.salidaId,
+      sacada: f.sacada ?? false,
       hora: f.hora,
       conductor_id: f.conductorId || null,
       lugar_id: f.lugarId,

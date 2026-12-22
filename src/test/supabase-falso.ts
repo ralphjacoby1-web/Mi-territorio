@@ -419,6 +419,10 @@ export function supabaseFalso({
       if (!listaSemanas.includes(semana)) listaSemanas.push(semana)
       for (const f of a.p_salidas as Record<string, unknown>[]) {
         const anterior = listaSalidas.find((s) => s.id === f.salida_id)
+        if (f.sacada) {
+          if (anterior) listaSalidas.splice(listaSalidas.indexOf(anterior), 1)
+          continue
+        }
         const fija = listaFijas.find((x) => x.id === f.fija_id)
         const salida: Salida = {
           id: anterior?.id ?? proximoId++,

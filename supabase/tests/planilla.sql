@@ -58,6 +58,22 @@ select pruebas.ok((select count(*) = 17 and bool_or(hora = '16:00') from salidas
   'se cambia el horario de una semana sin duplicar salidas');
 select pruebas.ok(exists (select 1 from salidas_fijas_lista() where dia = 1 and hora = '17:15'), 'el horario fijo queda como estaba');
 
+-- Borrar una salida de la semana: viene marcada, y el horario fijo queda.
+select set_config('pruebas.sacada', (select id::text from salidas_lista('2027-02-02', '2027-02-02') limit 1), false);
+create temp view con_sacada as
+  select jsonb_agg(case when d ->> 'salida_id' = current_setting('pruebas.sacada') then d || '{"sacada": true}' else d end) as datos
+  from guardada, jsonb_array_elements(datos) d;
+select guardar_semana('2027-02-01', (select datos from con_sacada));
+select pruebas.ok(pruebas.cuenta($$select * from salidas_lista('2027-02-01', '2027-02-07')$$) = 16
+  and not exists (select 1 from salidas where id = current_setting('pruebas.sacada')::int), 'se borra una salida de la semana y quedan las otras 16');
+select pruebas.ok(pruebas.cuenta('select * from salidas_fijas_lista()') = 17, 'los horarios fijos quedan los 17');
+select pruebas.falla($$select guardar_semana('2027-02-01', (select jsonb_agg(d || '{"sacada": true}') from guardada, jsonb_array_elements(datos) d))$$,
+  'no se borran todas: para eso se borra la semana');
+select pruebas.ok(pruebas.cuenta($$select * from salidas_lista('2027-02-01', '2027-02-07')$$) = 16, 'si falla, no se borra ninguna');
+select guardar_semana('2027-02-15', (select jsonb_set(jsonb_set(datos, '{5,sacada}', 'true'), '{5,conductor_id}', 'null') from completa));
+select pruebas.ok(pruebas.cuenta($$select * from salidas_lista('2027-02-15', '2027-02-21')$$) = 16, 'una semana nueva se crea sin la salida que no se hace');
+delete from semanas where lunes = '2027-02-15';
+
 -- El conductor mira, pero no arma.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
 select pruebas.falla($$select guardar_semana('2027-02-08', '[]')$$, 'el conductor no arma la semana');

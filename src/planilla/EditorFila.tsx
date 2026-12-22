@@ -38,6 +38,7 @@ export function EditorFila({
   onGrupoNuevo,
   onCambiar,
   onCerrar,
+  onSacar,
 }: {
   fila: FilaSemana
   usos: Uso[]
@@ -53,6 +54,8 @@ export function EditorFila({
   onGrupoNuevo: (g: Grupo) => void
   onCambiar: (c: Partial<FilaSemana>) => void
   onCerrar: () => void
+  /** Esta semana no se hace. */
+  onSacar: () => void
 }) {
   const auth = useAuth()
   const [texto, setTexto] = useState(fila.territorios.join('-'))
@@ -282,9 +285,15 @@ export function EditorFila({
           {error}
         </p>
       )}
-      <p className={`text-base ${falta.length ? 'text-suave' : 'font-semibold text-bien'}`}>
-        {falta.length ? `Todavía ${decirFalta(falta)}.` : 'Completa.'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className={`text-base ${falta.length ? 'text-suave' : 'font-semibold text-bien'}`}>
+          {falta.length ? `Todavía ${decirFalta(falta)}.` : 'Completa.'}
+        </p>
+        <button type="button" onClick={onSacar} className={`${boton} text-peligro!`}>
+          <Icono de="borrar" className="size-[18px]" />
+          Borrar de esta semana
+        </button>
+      </div>
     </article>
   )
 }

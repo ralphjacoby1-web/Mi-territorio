@@ -201,7 +201,7 @@ describe('Planilla', () => {
   it('cambia el horario de esa semana sin tocar el fijo', async () => {
     const user = userEvent.setup()
     const { rpc } = abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida] })
-    await user.click(await screen.findByRole('button', { name: 'Cambiar la semana' }))
+    await user.click(await screen.findByRole('button', { name: 'Cambiar o borrar salidas' }))
     await user.click(screen.getByRole('button', { name: /18:00, Juan Pérez/ }))
     await user.click(screen.getByRole('button', { name: 'Cambiar hora o grupos' }))
     await user.clear(screen.getByLabelText('Hora de esta semana'))
@@ -209,6 +209,43 @@ describe('Planilla', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByRole('row', { name: /Lunes 17:00/ })).toBeInTheDocument()
     expect(rpc).not.toHaveBeenCalledWith('guardar_salida_fija', expect.anything())
+  })
+
+  it('borra una salida de una semana ya creada, y hasta guardar se puede volver a poner', async () => {
+    const user = userEvent.setup()
+    abrir({ semanas: [{ id: 1, lunes: '2026-12-14' }], salidas: [salida, { ...salida, id: 91, fecha: '2026-12-15', territorios: [{ id: 50, numero: 5 }] }] })
+    await user.click(await screen.findByRole('button', { name: 'Cambiar o borrar salidas' }))
+    const martes = screen.getByRole('listitem', { name: 'Martes 15' })
+    const borrar = async () => {
+      await user.click(within(martes).getByRole('button', { name: /^18:00/ }))
+      await user.click(within(martes).getByRole('button', { name: 'Borrar de esta semana' }))
+    }
+    await borrar()
+    expect(screen.getByText('La salida está completa.')).toBeInTheDocument()
+    await user.click(within(martes).getByRole('button', { name: /Volver a poner/ }))
+    expect(screen.getByText('Las 2 salidas están completas.')).toBeInTheDocument()
+    await borrar()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText(/^lunes$/i)).toBeInTheDocument()
+    expect(within(tabla).queryByText(/^martes$/i)).not.toBeInTheDocument()
+  })
+
+  it('una semana nueva se crea sin la salida que no se hace', async () => {
+    const user = userEvent.setup()
+    abrir()
+    await screen.findByText(/^Ya está armada/)
+    const lunes = screen.getByRole('listitem', { name: 'Lunes 14' })
+    const miercoles = screen.getByRole('listitem', { name: 'Miércoles 16' })
+    await user.click(within(miercoles).getByRole('button', { name: /^19:30/ }))
+    await user.click(within(screen.getByRole('dialog', { name: /¿Quién sale/ })).getByRole('button', { name: 'Cerrar' }))
+    await user.click(within(miercoles).getByRole('button', { name: 'Borrar de esta semana' }))
+    expect(within(miercoles).getByText('No se hace esta semana.')).toBeInTheDocument()
+    await user.click(within(lunes).getByRole('button', { name: /^18:00/ }))
+    await user.click(within(screen.getByRole('dialog', { name: /¿Quién sale/ })).getByRole('button', { name: /Juan Pérez/ }))
+    await user.click(screen.getByRole('button', { name: 'Crear la semana' }))
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).queryByText('Teléfono')).not.toBeInTheDocument()
   })
 
   it('cambia un horario fijo', async () => {

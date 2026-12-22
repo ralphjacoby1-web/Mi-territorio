@@ -69,7 +69,9 @@ export function EditorSemana({
   onCancelar,
 }: Props) {
   const auth = useAuth()
-  const [filas, setFilas] = useState(filasIniciales)
+  /** Todas las de la semana, también las que se sacaron: hasta guardar se pueden volver a poner. */
+  const [todas, setTodas] = useState(filasIniciales)
+  const filas = useMemo(() => todas.filter((f) => !f.sacada), [todas])
   /** La salida abierta, por su clave, o un día entero ("dia-3"). */
   const [mirando, setMirando] = useState('')
   const [sinConductor, setSinConductor] = useState('')
@@ -91,7 +93,7 @@ export function EditorSemana({
 
   /** Completa lo que falta con lo que conviene. */
   function proponer(a: FilaSemana[], salidas: Salida[], conCalles: Calles | null, evitar?: ReadonlySet<number>): FilaSemana[] {
-    const usos = usosDe(salidas.filter((s) => !a.some((f) => f.salidaId === s.id)))
+    const usos = usosDe(salidas.filter((s) => !todas.some((f) => f.salidaId === s.id)))
     return proponerSemana(a, { territorios, lugares, calles: conCalles, conductores, cercanas: salidas, usos, bloqueados: new Set(personalesAbiertos(personales).keys()) }, evitar)
   }
   const alLlegar = useRef(proponer)
@@ -112,16 +114,21 @@ export function EditorSemana({
       setCercanas(salidas ?? [])
       setCalles(lasCalles)
       // Una semana nueva arranca armada, si no se había empezado a completar.
-      if (nueva) setFilas((f) => (f.every(estaVacia) ? alLlegar.current(f, salidas ?? [], lasCalles) : f))
+      if (nueva) setTodas((t) => (t.every(estaVacia) ? conCambios(t, alLlegar.current(t.filter((f) => !f.sacada), salidas ?? [], lasCalles)) : t))
     })
     return () => {
       vigente = false
     }
   }, [auth.client, lunes, nueva])
 
-  function poner(nuevas: FilaSemana[]) {
-    setFilas(nuevas)
+  function poner(cambiadas: FilaSemana[]) {
+    const nuevas = conCambios(todas, cambiadas)
+    setTodas(nuevas)
     onFilas?.(nuevas)
+  }
+  function sacar(f: FilaSemana, sacada: boolean) {
+    poner([{ ...f, sacada }])
+    setMirando('')
   }
   function cambiar(clave: string, cambio: Partial<FilaSemana>) {
     poner(
@@ -156,7 +163,7 @@ export function EditorSemana({
   const incompletas = filas.filter((f) => faltaEnFila(f).length > 0)
   const lista = filas.length > 0 && incompletas.length === 0
 
-  const usosGuardados = useMemo(() => usosDe((cercanas ?? []).filter((s) => !filas.some((f) => f.salidaId === s.id))), [cercanas, filas])
+  const usosGuardados = useMemo(() => usosDe((cercanas ?? []).filter((s) => !todas.some((f) => f.salidaId === s.id))), [cercanas, todas])
   /** También el de alguien que ya no está en la lista, en una semana que se había guardado con esa persona. */
   const conductorDe = (id: string) => conductores.find((c) => c.id === id)?.nombre ?? cercanas?.find((s) => s.conductor_id === id)?.conductor
   /** Los usos que ve una salida: las guardadas de alrededor y las otras de esta semana. */
@@ -199,7 +206,7 @@ export function EditorSemana({
     setPreguntando('')
     setGuardando(true)
     try {
-      await guardarSemana(auth.client, lunes, await guardarEsquinas(), numeroAId)
+      await guardarSemana(auth.client, lunes, [...(await guardarEsquinas()), ...todas.filter((f) => f.sacada)], numeroAId)
       onGuardada()
     } catch (err) {
       setError(textoDeError(err))
@@ -218,7 +225,7 @@ export function EditorSemana({
       grupos: h.toda ? [] : grupos.filter((g) => h.grupos.includes(g.id)),
     }
     const fila = filaDeFija(fija, lunes)
-    setFilas([...filas, fila].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)))
+    setTodas([...todas, fila].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)))
     setMirando(fila.clave)
     onFijaNueva?.(fija)
   }
@@ -240,14 +247,14 @@ export function EditorSemana({
 
   const eligiendo = filas.find((f) => f.clave === sinConductor)
   const { total, viejos, sinRegistro } = resumirSemana(filas, territorios)
-  const estado = decirEstado(filas, incompletas)
+  const estado = filas.length === 0 && todas.length > 0 ? 'Tiene que quedar al menos una salida.' : decirEstado(filas, incompletas)
 
   return (
     <div className="flex flex-col gap-3">
       {nueva && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-1">
           <p className="min-w-0 flex-1 basis-72 text-lg text-suave">
-            {filas.length === 0
+            {todas.length === 0
               ? 'Cargá los horarios de salida de cada día. Quedan para todas las semanas.'
               : cercanas == null
                 ? 'Armando la semana…'
@@ -267,6 +274,7 @@ export function EditorSemana({
         {DIAS.map((nombre, i) => {
           const numero = i + 1
           const delDia = filas.filter((f) => diaDe(f.fecha) === numero)
+          const sacadas = todas.filter((f) => f.sacada && diaDe(f.fecha) === numero)
           const abierta = delDia.find((f) => f.clave === mirando)
           const elDia = mirando === `dia-${numero}`
           const fecha = Number(sumarDias(lunes, i).slice(8))
@@ -288,7 +296,7 @@ export function EditorSemana({
                   </button>
                   {nueva && <AgregarHorario dia={numero} grupos={grupos} onGrupoNuevo={onGrupoNuevo} onAgregar={agregarHorario} />}
                 </div>
-                {delDia.length === 0 ? (
+                {delDia.length === 0 && sacadas.length > 0 ? null : delDia.length === 0 ? (
                   <p className="flex min-h-11 items-center px-2 text-base text-suave">Sin salidas</p>
                 ) : (
                   <div className="grid min-w-0 flex-1 gap-2 compu:grid-cols-[2fr_1fr]">
@@ -297,6 +305,19 @@ export function EditorSemana({
                   </div>
                 )}
               </div>
+              {sacadas.map((f) => (
+                <div key={f.clave} className="mt-1 flex flex-wrap items-center justify-between gap-x-3 py-1 pl-2 text-base text-suave compu:ml-[132px]">
+                  <span>
+                    <span className="line-through">
+                      {f.hora ? horaSinCero(f.hora) : 'Sin hora'}, {quienes(f, grupos)}
+                    </span>{' '}
+                    {f.salidaId == null ? 'No se hace esta semana.' : 'Se borra al guardar.'}
+                  </span>
+                  <button type="button" aria-label={`Volver a poner la salida del ${nombre.toLowerCase()} a las ${horaSinCero(f.hora)}`} onClick={() => sacar(f, false)} className="min-h-11 px-3 font-semibold text-enlace">
+                    Volver a poner
+                  </button>
+                </div>
+              ))}
               {abierta && (
                 <div className="mt-2">
                   <EditorFila
@@ -307,6 +328,7 @@ export function EditorSemana({
                     {...{ territorios, lugares, grupos, conductores, personales, calles, onLugarNuevo, onGrupoNuevo }}
                     onCambiar={(c) => cambiar(abierta.clave, c)}
                     onCerrar={() => setMirando('')}
+                    onSacar={() => sacar(abierta, true)}
                   />
                 </div>
               )}
@@ -383,6 +405,8 @@ export function EditorSemana({
   )
 }
 
+/** Las filas de la semana con las que cambiaron en su lugar. */
+const conCambios = (todas: FilaSemana[], cambiadas: FilaSemana[]) => todas.map((f) => cambiadas.find((c) => c.clave === f.clave) ?? f)
 const estaVacia = (f: FilaSemana) => !f.conductorId && f.lugarId == null && !f.lugarNuevo && f.territorios.length === 0
 const tiene = (f: FilaSemana, que: Propuesto) => f.propuesto?.includes(que) ?? false
 

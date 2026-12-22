@@ -42,6 +42,7 @@ pnpm lint
    - `20270104000000_territorios_personales.sql`: los territorios personales guardan solo un nombre (sin lista de publicadores) y quedan bloqueados para las salidas. **Correrla después de publicar la app con este cambio.**
    - `20270106000000_permisos_y_grupos.sql`: administrador y grupo de cada usuario. **Correrla antes de publicar la app con
      este cambio** y antes de volver a pegar la función `usuarios`; después, marcar al administrador (ver [Usuarios](#usuarios)).
+   - `20270107000000_borrar_salida_de_la_semana.sql`: borrar una salida de una semana sin tocar el horario fijo.
 3. En **SQL Editor**, pegá y corré `supabase/seeds/territorios-norte-pinamar.sql`: crea la congregación
    "Norte Pinamar" (si no existe) con sus 134 territorios. Para ver su id:
    ```sql
@@ -175,7 +176,8 @@ cada horario fijo la app propone (`src/planilla/proponer.ts`)
 **Armar otra** propone otros territorios y deja como está lo que se eligió a mano. Al tocar una salida se
 abre para cambiarla y, en la compu, se ve en el mapa. Los horarios que se repiten se agregan con el + de
 cada día o en **Planilla > Horarios fijos**. La semana se guarda toda junta: si a una salida le falta algo,
-`guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar sin tocar el fijo. La planilla
+`guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar sin tocar el fijo, y una
+salida que no se hace se saca con **Borrar de esta semana** (se puede volver a poner hasta guardar). La planilla
 se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
 
 La pantalla llega hasta la semana pasada. Las planillas más viejas se miran, se bajan y se imprimen en **Reportes**.
