@@ -132,6 +132,8 @@ completa entera (conductor, grupos, territorios y lugar de cada salida) y se gua
 una salida le falta algo, `guardar_semana` no guarda ninguna. El horario de una semana se puede cambiar
 sin tocar el fijo. La planilla se llena sola y se baja en JPG, PDF o Excel, o se imprime en una hoja.
 
+La pantalla llega hasta la semana pasada. Las planillas más viejas se miran, se bajan y se imprimen en **Reportes**.
+
 Los lugares de encuentro recomendados y las calles de la ficha salen de
 `public/datos/calles-norte-pinamar.json` (calles con nombre y esquinas de OpenStreetMap, vía Overture
 Maps, con coordenadas × 100.000), cruzado en la app con los límites guardados en Supabase.
@@ -146,6 +148,16 @@ territorios y figura "sin cerrar". Una salida cerrada no se cambia ni se borra; 
 Al asignar, la app avisa si el territorio tiene otra salida (hecha o programada) a menos de 14 días en la
 misma franja (mañana hasta las 13, o tarde) o a menos de 7 en la otra. Recomienda tres del mismo tipo que
 hace más que no se trabajan y pide confirmar al guardar. No bloquea.
+
+### Reportes
+
+Solo para el encargado, con un selector de año:
+
+- **El año:** cuántos territorios se trabajaron, los que más esperan y un mapa por mes, donde cada territorio tiene
+  un color más fuerte cuanto más hace que no se trabaja. **Descargar el informe** baja un Excel con una fila por territorio.
+- **Historial:** una tabla con cada territorio trabajado (con la misma regla que la ficha) y otra con los territorios
+  personales. La de salidas se filtra tocando los gráficos por mes, conductor y grupo, o con las listas, y se baja en Excel.
+- **Planillas:** todas las semanas armadas, ordenadas por mes.
 
 ### Territorio extra
 

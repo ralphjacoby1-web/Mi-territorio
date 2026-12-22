@@ -26,6 +26,9 @@ export type Salida = {
   cerrada?: boolean
 }
 
+/** Si lleva territorios: las de por teléfono no, y por eso no se cierran. */
+export const llevaTerritorios = (s: Salida) => !s.por_telefono && s.territorios.length > 0
+
 export type DatosSalida = {
   id: number | null
   fecha: string
