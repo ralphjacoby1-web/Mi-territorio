@@ -3,9 +3,18 @@ import type { Trecho } from './recorrido'
 /** Un punto en la pantalla, en píxeles, con la `y` para abajo. */
 export type Pixel = { x: number; y: number }
 
+/** Un pedacito de la línea, tan corto que con un color cada uno se ve un degradado. */
+export type Pedazo = {
+  puntos: Pixel[]
+  /** Cuánto se lleva caminado: 0 al arrancar, 1 al terminar. */
+  avance: number
+  /** Píxeles desde donde empieza la cuadra, para que el punteado no se corte. */
+  desde: number
+}
+
 export type Dibujo = {
-  /** Una por cuadra. `avance` es cuánto se lleva caminado: 0 al arrancar, 1 al terminar. */
-  lineas: { puntos: Pixel[]; dePaso: boolean; avance: number }[]
+  /** Una por cuadra. */
+  lineas: { puntos: Pixel[]; dePaso: boolean; pedazos: Pedazo[] }[]
   /** Hacia dónde se camina, con el contorno de cada flecha. */
   flechas: { contorno: Pixel[]; avance: number }[]
 }
@@ -16,6 +25,8 @@ const SEPARACION = 5
 const ESQUINA = 15
 /** Entre una flecha y la siguiente de la misma cuadra. */
 const ENTRE_FLECHAS = 110
+/** En cuántos colores se reparte el camino entero. */
+const COLORES = 300
 /** Con menos camino que esto desde la anterior, no hace falta otra. */
 const FLECHAS_JUNTAS = 34
 
@@ -38,7 +49,7 @@ export function dibujar(trechos: Trecho[], aPixel: (p: Trecho['linea'][number]) 
     const puntos = [...r.puntos, ...doblar(r.puntos, sigue.puntos, Math.max(r.saca, sigue.saca))]
     const antes = caminado
     caminado += r.largo
-    lineas.push({ puntos, dePaso: r.dePaso, avance: (antes + r.largo / 2) / total })
+    lineas.push({ puntos, dePaso: r.dePaso, pedazos: partir(puntos, antes / total, caminado / total) })
 
     desdeUltima += r.largo
     if (desdeUltima < FLECHAS_JUNTAS * tamano) return
@@ -53,6 +64,16 @@ export function dibujar(trechos: Trecho[], aPixel: (p: Trecho['linea'][number]) 
     }
   })
   return { lineas, flechas }
+}
+
+function partir(puntos: Pixel[], antes: number, despues: number): Pedazo[] {
+  const largo = largoDe(puntos)
+  const cuantos = Math.max(1, Math.ceil((despues - antes) * COLORES))
+  return Array.from({ length: cuantos }, (_, i) => ({
+    puntos: entre(puntos, (i / cuantos) * largo, ((i + 1) / cuantos) * largo),
+    avance: antes + ((i + 0.5) / cuantos) * (despues - antes),
+    desde: (i / cuantos) * largo,
+  }))
 }
 
 /** La curva de una esquina: desde donde termina una cuadra hasta donde empieza la otra. */

@@ -15,7 +15,14 @@ describe('dibujar', () => {
       const a = lineas.at(i - 1)!.puntos.at(-1)!
       expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.1)
     })
-    // El color avanza parejo desde el arranque hasta el final.
+    // Un degradado: el color avanza de a muy poco, sin saltos entre una cuadra y otra.
+    const avances = lineas.flatMap((l) => l.pedazos.map((p) => p.avance))
+    expect(avances[0]).toBeLessThan(0.01)
+    expect(avances.at(-1)).toBeGreaterThan(0.99)
+    avances.slice(1).forEach((a, i) => {
+      expect(a).toBeGreaterThan(avances[i])
+      expect(a - avances[i]).toBeLessThan(0.01)
+    })
     expect(flechas.map((f) => f.avance)).toEqual([0.125, 0.375, 0.625, 0.875])
   })
 

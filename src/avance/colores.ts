@@ -8,7 +8,7 @@ export const COLOR_NO_VISITAR = 'var(--rojo)'
 /** El color del recorrido según cuánto se lleva caminado: 0 al arrancar, 1 al terminar. */
 export function colorRecorrido(avance: number): string {
   const [de, a, parte] = avance < 0.5 ? ['inicio', 'medio', avance * 2] : ['medio', 'fin', avance * 2 - 1]
-  return `color-mix(in oklab, var(--recorrido-${a}) ${Math.round(parte * 100)}%, var(--recorrido-${de}))`
+  return `color-mix(in oklab, var(--recorrido-${a}) ${(parte * 100).toFixed(1)}%, var(--recorrido-${de}))`
 }
 /** Los mismos colores, todos juntos, para la referencia. */
 export const DEGRADE_RECORRIDO = 'linear-gradient(in oklab to right, var(--recorrido-inicio), var(--recorrido-medio), var(--recorrido-fin))'

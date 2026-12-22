@@ -246,8 +246,16 @@ export function MapaAvance(props: Props) {
       const enMapa = (ps: Pixel[]) => ps.map(({ x, y }) => m.unproject([x, y], zoom))
       const fija = { interactive: false, smoothFactor: 0 }
       trazo.clearLayers()
-      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: '#ffffff', weight: 7.5 * tamano, opacity: 0.95 }).addTo(trazo)
-      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: colorRecorrido(l.avance), weight: 4 * tamano, dashArray: l.dePaso ? `${2 * tamano} ${7 * tamano}` : undefined }).addTo(trazo)
+      for (const l of lineas) L.polyline(enMapa(l.puntos), { ...fija, color: '#ffffff', weight: 8.5 * tamano, opacity: 0.95 }).addTo(trazo)
+      for (const { dePaso, pedazos } of lineas)
+        for (const { puntos, avance, desde } of pedazos)
+          L.polyline(enMapa(puntos), {
+            ...fija,
+            color: colorRecorrido(avance),
+            weight: 5 * tamano,
+            dashArray: dePaso ? `${2 * tamano} ${8 * tamano}` : undefined,
+            dashOffset: dePaso ? String(desde) : undefined,
+          }).addTo(trazo)
       for (const f of flechas) L.polygon(enMapa(f.contorno), { ...fija, pane: 'flechas', color: '#ffffff', weight: 1.5, fillColor: colorRecorrido(f.avance), fillOpacity: 1 }).addTo(trazo)
     }
     encuadrar(L.latLngBounds(recorrido.flatMap((t) => t.linea.map(aLatLng))))
