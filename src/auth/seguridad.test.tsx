@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MemoryRouter } from 'react-router'
@@ -51,7 +51,7 @@ describe('cierre de sesión por inactividad', () => {
     try {
       hace(8 * DIA)
       const { unmount } = abrir(conSesion().client)
-      expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
       unmount()
       hace(31 * DIA)
       abrir(conSesion().client)
@@ -76,6 +76,8 @@ describe('cierre de sesión por inactividad', () => {
   it('al despertar la compu, el primer movimiento no revive una sesión vencida', async () => {
     abrir(conSesion().client)
     await screen.findByRole('heading', { name: 'Mapa de territorios' })
+    // El título aparece un instante antes de que se empiece a mirar el uso.
+    await waitFor(() => expect(localStorage.getItem('mi-territorio:actividad')).not.toBeNull())
     // La compu durmió: pasó el tiempo pero el reloj de la página no corrió.
     const ahora = Date.now()
     vi.spyOn(Date, 'now').mockReturnValue(ahora + 3 * HORA)

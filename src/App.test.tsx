@@ -41,7 +41,7 @@ describe('Mi territorio: login y menú', () => {
     abrir(client)
     await ingresar(' Juan.Perez ', 'clave-juan')
 
-    expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
       email: 'juan.perez@mi-territorio.local',
       password: 'clave-juan',
@@ -128,7 +128,7 @@ describe('Mi territorio: login y menú', () => {
 
   it('el conductor no puede abrir pantallas del encargado', async () => {
     abrir(supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email }).client, '/usuarios')
-    expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
   })
 
   it('sin internet sigue adentro con el último perfil guardado', async () => {
@@ -139,7 +139,7 @@ describe('Mi territorio: login y menú', () => {
     unmount()
 
     abrir(supabaseFalso({ cuentas: [conductor], sesionDe: conductor.email, sinInternet: true }).client)
-    expect(await screen.findByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mapa de territorios' })).toBeInTheDocument())
   })
 
   it('sin internet y sin perfil guardado no deja entrar', async () => {
