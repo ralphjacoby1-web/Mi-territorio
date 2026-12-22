@@ -122,44 +122,79 @@ body {
   font-size: 18px;
 }
 
-/* Número de cada territorio en el mapa: sin el globo del tooltip de Leaflet. */
+/* Número de cada territorio: una píldora en lugar del globo de Leaflet. */
 .leaflet-tooltip.numero-territorio {
-  background: transparent;
   border: none;
-  box-shadow: none;
-  padding: 0;
-  font-weight: 700;
-  font-size: 13px;
-  color: #1e3a8a;
-  text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: #fff;
+  color: #161616;
+  font: 600 13px/19px "Geist Variable", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.28);
 }
 .leaflet-tooltip.numero-territorio::before {
   display: none;
 }
-
-.dark .leaflet-tooltip.numero-territorio {
-  color: #fff;
-  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000;
+.numeros-chicos .leaflet-tooltip.numero-territorio {
+  padding: 0 5px;
+  font-size: 10.5px;
+  line-height: 16px;
+}
+.numeros-grandes .leaflet-tooltip.numero-territorio {
+  padding: 3px 11px;
+  font-size: 16px;
+  line-height: 22px;
+}
+.dark .leaflet-tooltip.numero-territorio,
+.leaflet-tooltip.numero-territorio.numero-destacado {
+  background: #0c0c0c;
+  color: #f5f5f5;
+}
+.dark .leaflet-tooltip.numero-territorio.numero-destacado {
+  background: #fff;
+  color: #161616;
+}
+.leaflet-tooltip.numero-territorio.numero-oculto {
+  visibility: hidden;
 }
 
-/* En modo oscuro el mapa también es oscuro: se invierten las calles, no los territorios. */
-.dark .leaflet-tile-pane {
-  filter: invert(0.92) hue-rotate(180deg) brightness(1.7) contrast(0.95) saturate(0.45);
-}
-.dark .leaflet-container {
-  background: #1b1b1b;
-}
 .dark .limite-territorio {
   stroke: #9db7ff;
 }
-.dark .leaflet-container .leaflet-bar a,
-.dark .leaflet-container .leaflet-control-attribution {
-  border-color: #3a3a3a;
-  background: rgb(24 24 24 / 0.88);
-  color: #d4d4d4;
+/* El :root es para ganarle a leaflet.css, que se carga después. */
+:root .leaflet-container {
+  font-family: inherit;
 }
-.dark .leaflet-container .leaflet-control-attribution a {
-  color: #d4d4d4;
+:root .leaflet-container .leaflet-bar {
+  overflow: hidden;
+  border: 1px solid var(--vidrio-borde);
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+}
+:root .leaflet-container .leaflet-bar a,
+:root .leaflet-container .leaflet-bar a:hover {
+  width: 40px;
+  height: 40px;
+  border-color: var(--vidrio-borde);
+  border-radius: 0;
+  background: var(--vidrio);
+  color: var(--texto);
+  font-size: 22px;
+  line-height: 38px;
+  backdrop-filter: blur(18px);
+}
+:root .leaflet-container .leaflet-bar a.leaflet-disabled {
+  color: var(--suave);
+  opacity: 0.6;
+}
+:root .leaflet-container .leaflet-control-attribution {
+  background: transparent;
+  color: var(--suave);
+  font-size: 11px;
+}
+:root .leaflet-container .leaflet-control-attribution a {
+  color: inherit;
 }
 /* Con el mapa en toda la pantalla, los controles van más arriba que el menú. */
 .mapa-entero .leaflet-bottom {

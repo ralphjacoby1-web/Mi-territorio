@@ -43,7 +43,7 @@ export function elegirTema(esquema: Esquema) {
   avisos.forEach((avisar) => avisar())
 }
 
-function suscribir(avisar: () => void) {
+export function alCambiarTema(avisar: () => void) {
   const media = window.matchMedia?.(consulta)
   const alCambiarSistema = () => {
     aplicarTema()
@@ -58,5 +58,5 @@ function suscribir(avisar: () => void) {
 }
 
 export function useTema(): Esquema {
-  return useSyncExternalStore(suscribir, esquemaActual, () => 'dark')
+  return useSyncExternalStore(alCambiarTema, esquemaActual, () => 'dark')
 }

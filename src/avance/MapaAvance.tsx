@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import type { Punto } from '../calles/calles'
 import { contiene, correr, largoDe, puntoA, recortar, sentidoDe, type Manzana } from '../calles/manzanas'
 import type { Paso } from '../recorrido/recorrido'
@@ -9,7 +8,7 @@ import type { Posicion } from '../salidas/ubicacion'
 import { claveCuadra, type NoVisitar } from './avance'
 import { COLOR_ANTERIOR, COLOR_FALTA, COLOR_HECHA, COLOR_NO_VISITAR, COLOR_RECORRIDO, COLOR_YO } from './colores'
 import type { TerritorioEnSalida } from './useAvance'
-import { desarmarMapa } from '../mapa/desarmar'
+import { crearMapa } from '../mapa/crear'
 
 /** Más lejos que esto las cuadras quedan muy juntas para el dedo: se marca la manzana entera. */
 const ZOOM_CUADRAS = 17
@@ -49,13 +48,7 @@ export function MapaAvance(props: Props) {
 
   useEffect(() => {
     if (!contenedor.current) return
-    const m = L.map(contenedor.current, { zoomControl: true })
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 20,
-      maxNativeZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m)
-    m.setView([-37.1, -56.86], 14)
+    const { mapa: m, desarmar } = crearMapa(contenedor.current, 'topleft')
     m.on('click', (e: L.LeafletMouseEvent) => {
       const { marcandoPunto: marcando, onMarcarPunto } = llamadas.current
       if (marcando) onMarcarPunto?.(redondear(e.latlng.lat), redondear(e.latlng.lng))
@@ -64,11 +57,8 @@ export function MapaAvance(props: Props) {
     capaRecorrido.current = L.layerGroup().addTo(m)
     capaYo.current = L.layerGroup().addTo(m)
     mapa.current = m
-    const observador = new ResizeObserver(() => m.invalidateSize())
-    observador.observe(contenedor.current)
     return () => {
-      observador.disconnect()
-      desarmarMapa(m)
+      desarmar()
       mapa.current = null
     }
   }, [])

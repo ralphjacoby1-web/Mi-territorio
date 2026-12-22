@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import type { Polygon } from 'geojson'
 import type { Territorio } from '../mapa/territorios'
 import type { Lugar } from './salidas'
 import type { Posicion } from './ubicacion'
-import { desarmarMapa } from '../mapa/desarmar'
+import { acomodarNumeros, crearMapa, estaEnElMapa } from '../mapa/crear'
 
 export const COLOR_ELEGIDO = '#7c3aed'
 const COLOR_LIBRE = '#64748b'
@@ -65,13 +64,7 @@ export function MapaSalida({
 
   useEffect(() => {
     if (!contenedor.current) return
-    const m = L.map(contenedor.current, { zoomControl: true })
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 20,
-      maxNativeZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m)
-    m.setView([-37.1, -56.86], 14)
+    const { mapa: m, desarmar } = crearMapa(contenedor.current, 'topleft')
     m.on('click', (e: L.LeafletMouseEvent) => {
       const { marcandoPunto: marcando, onMarcarPunto: marcar } = llamadas.current
       if (marcando && marcar) marcar(redondear(e.latlng.lat), redondear(e.latlng.lng))
@@ -79,11 +72,8 @@ export function MapaSalida({
     capaLugares.current = L.layerGroup().addTo(m)
     mapa.current = m
     const porNumero = capas.current
-    const observador = new ResizeObserver(() => m.invalidateSize())
-    observador.observe(contenedor.current)
     return () => {
-      observador.disconnect()
-      desarmarMapa(m)
+      desarmar()
       mapa.current = null
       puntoYo.current = null
       porNumero.clear()
@@ -136,6 +126,14 @@ export function MapaSalida({
       } else {
         capa.setStyle({ color: COLOR_LIBRE, fillColor: COLOR_LIBRE, weight: 1.5, fillOpacity: 0.08, dashArray: undefined })
       }
+    }
+    const m = mapa.current
+    if (!m) return
+    const acomodar = () => acomodarNumeros(m, capas.current, elegidos)
+    acomodar()
+    m.on('zoomend', acomodar)
+    return () => {
+      m.off('zoomend', acomodar)
     }
     // clave resume las dos listas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,6 +212,8 @@ export function MapaSalida({
       .bindTooltip('Vos', { permanent: true, direction: 'bottom', offset: [0, 8] })
       .addTo(m)
     puntoYo.current = { punto, margen }
+    // Fuera de Pinamar el punto no entra en el mapa: queda donde estaba.
+    if (!estaEnElMapa(yo.lat, yo.lng)) return
     const vista = L.latLngBounds([[yo.lat, yo.lng]])
     if (lugar?.lat != null && lugar.lng != null) vista.extend([lugar.lat, lugar.lng])
     m.fitBounds(vista, { padding: [50, 50], maxZoom: 17 })
@@ -224,7 +224,7 @@ export function MapaSalida({
   useEffect(() => {
     const m = mapa.current
     const donde = puntoYo.current?.punto.getLatLng()
-    if (centrarEnYo && m && donde) m.setView(donde, Math.max(m.getZoom(), 17))
+    if (centrarEnYo && m && donde && estaEnElMapa(donde.lat, donde.lng)) m.setView(donde, Math.max(m.getZoom(), 17))
   }, [centrarEnYo])
 
   useEffect(() => {

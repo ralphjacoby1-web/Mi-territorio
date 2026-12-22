@@ -229,7 +229,11 @@ El inicio es el mapa a pantalla completa y cada pantalla se abre como una ventan
 desde el título). El menú flota abajo en el celular y al costado en la compu; se expande para ver los nombres, quién
 entró y **Cerrar sesión**. Los colores de los dos modos se cambian en `src/index.css`.
 Si faltan las variables de Supabase, la app muestra una pantalla que explica qué configurar.
-El **Mapa de territorios** ya anda: muestra los territorios de la congregación sobre OpenStreetMap,
+El **Mapa de territorios** ya anda: muestra los territorios de la congregación sobre un fondo propio de Pinamar,
 con su número, y se puede buscar uno por número.
+
+El fondo (calles, mar, playa y bosques) se dibuja en la app con `public/datos/base-pinamar.json`, que sale de
+OpenStreetMap vía Overture Maps. No pide imágenes a ningún servidor. Las calles nuevas aparecen recién al volver a
+generar ese archivo. Los límites para alejar y arrastrar están en `src/mapa/crear.ts`.
 
 Pruebas: `pnpm test` (usa un Supabase simulado, no hace falta uno de verdad).

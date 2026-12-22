@@ -1,12 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import L from 'leaflet'
 import '@geoman-io/leaflet-geoman-free'
-import 'leaflet/dist/leaflet.css'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import type { Polygon } from 'geojson'
 import { COLOR_SIN_TIPO, colorDe, type Territorio } from './territorios'
 import { borrarArista, moverArista, aristaCercana } from './aristas'
-import { desarmarMapa } from './desarmar'
+import { acomodarNumeros, crearMapa } from './crear'
 
 /** Qué hace un toque sobre el territorio que se está editando. */
 export type Herramienta = 'vertices' | 'borrar-vertice' | 'mover-arista' | 'borrar-arista'
@@ -70,22 +69,12 @@ export function MapaTerritorios({
 
   useEffect(() => {
     if (!contenedor.current) return
-    const m = L.map(contenedor.current, { zoomControl: false })
+    const { mapa: m, desarmar } = crearMapa(contenedor.current, 'bottomright')
     const porNumero = capas.current
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 20,
-      maxNativeZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m)
-    L.control.zoom({ position: 'bottomright' }).addTo(m)
     m.pm.setLang('es')
     mapa.current = m
-    // Si el contenedor cambia de tamaño (por ejemplo, al pasar a pantalla completa), Leaflet se reacomoda.
-    const observador = new ResizeObserver(() => m.invalidateSize())
-    observador.observe(contenedor.current)
     return () => {
-      observador.disconnect()
-      desarmarMapa(m)
+      desarmar()
       mapa.current = null
       porNumero.clear()
     }
@@ -99,7 +88,7 @@ export function MapaTerritorios({
     capas.current.clear()
     for (const t of territorios) {
       const color = pintarPorTipo ? (t.tipo_color ?? COLOR_SIN_TIPO) : colorDe(t.numero)
-      const capa = L.polygon(anillo(t.limite), { color, weight: 2, fillColor: color, fillOpacity: 0.18 })
+      const capa = L.polygon(anillo(t.limite), { color, weight: 2, fillColor: color, fillOpacity: 0.16 })
       capa.bindTooltip(String(t.numero), { permanent: true, direction: 'center', className: 'numero-territorio' })
       capa.on('click', () => {
         const { edicion: e } = llamadas.current
@@ -123,10 +112,16 @@ export function MapaTerritorios({
     const m = mapa.current
     if (!m) return
     for (const [numero, capa] of capas.current) {
-      capa.setStyle({ weight: numero === enfocado ? 5 : 2, fillOpacity: numero === enfocado ? 0.35 : 0.18 })
+      capa.setStyle({ weight: numero === enfocado ? 5 : 2, fillOpacity: numero === enfocado ? 0.35 : 0.16 })
     }
+    const acomodar = () => acomodarNumeros(m, capas.current, new Set(enfocado != null ? [enfocado] : []))
+    acomodar()
+    m.on('zoomend', acomodar)
     const capa = enfocado != null ? capas.current.get(enfocado) : undefined
     if (capa) m.fitBounds(capa.getBounds(), { ...(llamadas.current.conCosasEncima ? margenes(m, true) : { padding: [30, 30] as L.PointTuple }), maxZoom: 18 })
+    return () => {
+      m.off('zoomend', acomodar)
+    }
   }, [enfocado, territorios, pintarPorTipo])
 
   // El polígono que se está editando: uno existente o el que se dibujó.
