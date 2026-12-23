@@ -19,7 +19,12 @@ export default defineConfig({
         display: 'standalone',
         background_color: '#0a0a0a',
         theme_color: '#0a0a0a',
-        icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: '/icono-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          // Android recorta este en círculo, gota, etc.: el dibujo va más chico, dentro de la zona segura.
+          { src: '/icono-adaptable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
         // La letra también, para que se vea igual sin internet.
